@@ -87,11 +87,11 @@ describe("customer sign-in by SMS code", () => {
     assert.equal((await verify(agent, { phoneNumber: nextMobile(), code: "123456" })).status, 403);
   });
 
-  it("a signed-in customer cannot change their number", async () => {
+  it("a signed-in customer's code for another number is no second sign-in; changing the number says so (security.test.ts)", async () => {
     const { agent, userId, phone } = await customerAgent(app);
     const other = nextMobile();
     assert.equal((await sendOtp(agent, other)).status, 200);
-    const res = await verify(agent, { phoneNumber: other, code: (await lastOutbox(other, "sms")).body, updatePhoneNumber: true });
+    const res = await verify(agent, { phoneNumber: other, code: (await lastOutbox(other, "sms")).body });
     assert.equal(res.status, 403, JSON.stringify(res.body));
     assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).phoneNumber, phone);
     assert.equal(await prisma.user.count({ where: { phoneNumber: other } }), 0);

@@ -220,24 +220,24 @@ function PasswordSection({ open, onOpen, onClose }: Edit) {
   const { me, refresh } = useSession();
   const first = me?.hasPassword === false;   // a customer who signed in by SMS so far
   const [f, setF] = useState(EMPTY_PASSWORDS);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState("");
   const [mismatch, setMismatch] = useState(false);
   const act = useAction();
   async function save(e: FormEvent) {
     e.preventDefault();
-    setDone(false);
+    setDone("");
     setMismatch(f.next !== f.repeat);
     if (f.next !== f.repeat) return;
     await act.run(async () => {
       if (first) await api("/api/account/password", { method: "POST", json: { password: f.next } });
       else await api("/api/auth/change-password", { method: "POST", json: { currentPassword: f.current, newPassword: f.next } });
       if (first) await refresh();
-      setF(EMPTY_PASSWORDS); setDone(true); onClose();
+      setF(EMPTY_PASSWORDS); setDone(first ? "رمز ذخیره شد." : "رمز عوض شد."); onClose();
     });
   }
   return (
     <Row title="رمز عبور">
-      {!open ? <div className="spread"><p className="muted">{first ? "هنوز رمز نگذاشته‌ای." : "رمز عبور تنظیم شده است."}</p><EditButton what="رمز عبور" onOpen={() => { setDone(false); onOpen(); }} /></div> : <form onSubmit={save}>
+      {!open ? <div className="spread"><p className="muted">{first ? "هنوز رمز نگذاشته‌ای." : "رمز عبور تنظیم شده است."}</p><EditButton what="رمز عبور" onOpen={() => { setDone(""); onOpen(); }} /></div> : <form onSubmit={save}>
         {!first && <label className="field"><span>رمز فعلی</span>
           <input type="password" autoComplete="current-password" required maxLength={128} value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} /></label>}
         <label className="field"><span>رمز جدید</span>
@@ -250,7 +250,7 @@ function PasswordSection({ open, onOpen, onClose }: Edit) {
         <div className="row"><button className="btn-ghost" disabled={act.busy}>{first ? "ذخیرهٔ رمز" : "تغییر رمز"}</button>
           <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button></div>
       </form>}
-      {done && !open && <div className="note ok" role="status">رمز عوض شد. از بقیهٔ دستگاه‌ها خارج شدی.</div>}
+      {done && !open && <div className="note ok" role="status">{done} از بقیهٔ دستگاه‌ها خارج شدی.</div>}
     </Row>
   );
 }

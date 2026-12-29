@@ -155,12 +155,13 @@ describe("«ورود و امنیت»: password, second step, email and number (l
     assert.equal((await t.agent.delete("/api/account/email").set("Origin", ORIGIN)).status, 403);
   });
 
-  it("a customer changes the number: the account, the open request and the messages follow; the old number is free again", async () => {
+  for (const named of [true, false]) it(`a customer ${named ? "with" : "without"} a name changes the number: the account, the open request and the messages follow; the old number is free again`, async () => {
     const cast = await jobCast(app, "sec"), { c, request: r } = await claimedRequest(app, cast.t1).then((x: any) => ({ c: x.customer, request: x.request })), to = nextMobile(), from = c.phone;
+    await prisma.user.update({ where: { id: c.userId }, data: { name: named ? "سارا محمدی" : from } });
     const res = await setNumber(c.agent, to);
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const u = await user(c.userId);
-    assert.deepEqual([u.phoneNumber, u.email], [to, customerEmail(to)]);
+    assert.deepEqual([u.phoneNumber, u.email, u.name], [to, customerEmail(to), named ? "سارا محمدی" : to], "without a name yet, the number stands in for it");
     assert.equal((await c.agent.get("/api/customer/me")).body.phone, to);
     assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).customerPhone, to);
     assert.match((await lastOutbox(from, "sms", /./)).subject, /Number changed/);

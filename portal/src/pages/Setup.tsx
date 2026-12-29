@@ -116,7 +116,7 @@ function AppSetup({ back }: { back?: { text: string; go: () => void } }) {
               <input type="password" dir="ltr" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
             <ErrorNote error={act.error} />
             <button className="btn-primary block" disabled={act.busy}>ادامه</button>
-            {back && <button type="button" className="btn-ghost block" onClick={back.go}>{back.text}</button>}
+            {back && <button type="button" className="btn-ghost block mt-14" onClick={back.go}>{back.text}</button>}
           </form>
         ) : (
           <div className="card totp">

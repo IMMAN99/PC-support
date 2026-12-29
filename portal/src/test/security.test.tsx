@@ -54,6 +54,7 @@ describe("«ورود و امنیت»", () => {
     expect(await screen.findByText("رمز جدید و تکرارش یکی نیستند.")).toBeInTheDocument();
     type("تکرار رمز جدید", "a-long-password-1"); click("ذخیرهٔ رمز");
     expect(await screen.findByRole("button", { name: "ویرایش مرحلهٔ دوم ورود" })).toBeInTheDocument();
+    expect(screen.getByText("رمز ذخیره شد. از بقیهٔ دستگاه‌ها خارج شدی.")).toBeInTheDocument();
     expect(sent("POST", "/api/account/password")).toEqual([{ password: "a-long-password-1" }]);
   });
 

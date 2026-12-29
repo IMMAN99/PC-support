@@ -16,9 +16,10 @@ export async function changeNumber(userId: string, to: string): Promise<void> {
   try {
     await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE`;
-      const u = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneNumber: true, phoneNumberVerified: true, email: true } });
+      const u = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneNumber: true, phoneNumberVerified: true, email: true, name: true } });
       // the placeholder is made of the number: left behind, it would keep the old number from making an account
-      await tx.user.update({ where: { id: userId }, data: { phoneNumber: to, phoneNumberVerified: true, ...(isPlaceholder(u.email) ? { email: customerEmail(to) } : {}) } });
+      await tx.user.update({ where: { id: userId }, data: { phoneNumber: to, phoneNumberVerified: true, ...(isPlaceholder(u.email) ? { email: customerEmail(to) } : {}),
+        ...(u.name === u.phoneNumber ? { name: to } : {}) } }); // no name given yet
       if (u.phoneNumber === to || !u.phoneNumber || !u.phoneNumberVerified) return; // an unconfirmed number may be somebody else's: nothing of it moves
       // before the keys: accepting a price holds the request row, so its keys are written before they move
       await tx.serviceRequest.updateMany({ where: { customerId: userId, status: { in: OPEN } }, data: { customerPhone: to } });
