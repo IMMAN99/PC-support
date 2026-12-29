@@ -351,9 +351,9 @@ export const auth = betterAuth({
       update: {
         /** The library only sets the number here; what belongs to it moves in the same moment (number-change.ts). */
         before: async (user, ctx) => {
-          const to = (user as { phoneNumber?: string | null }).phoneNumber, userId = ctx ? sessionOf(ctx)?.userId : undefined;
-          if (!to || !userId || ctx?.path !== "/phone-number/verify") return;
-          await changeNumber(userId, to);
+          const to = (user as { phoneNumber?: string | null }).phoneNumber, session = ctx ? sessionOf(ctx) : undefined;
+          if (!to || !session || ctx?.path !== "/phone-number/verify") return;
+          await changeNumber(session.userId, to, session.id);
           return { data: { phoneNumber: undefined, phoneNumberVerified: undefined } }; // written already; again, outside that transaction, it could undo a second change
         },
         // Email and mobile verification both update the user row; when both are done the application opens.

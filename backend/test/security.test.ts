@@ -220,8 +220,9 @@ describe("«ورود و امنیت»: password, second step, email and number (l
     const c = await customerAgent(app);
     await setMail(c.agent, MAIL);
     await prisma.devOutbox.deleteMany();
-    const to = nextMobile();
+    const to = nextMobile(), lost = await customerAgent(app, c.phone);
     assert.equal((await setNumber(c.agent, to)).status, 200);
+    assert.deepEqual([(await lost.agent.get("/api/me")).status, (await c.agent.get("/api/me")).status], [401, 200], "the lost phone is signed out, this device isn't");
     assert.equal((await user(c.userId)).email, MAIL);
     const mail = await lastOutbox(MAIL, "email");
     assert.equal(mail.subject, "شمارهٔ حسابت عوض شد");

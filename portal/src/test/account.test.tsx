@@ -99,7 +99,7 @@ describe("account page", () => {
     fireEvent.click(screen.getByRole("button", { name: "ارسال کد" }));
     fireEvent.change(await screen.findByLabelText("کد پیامک"), { target: { value: "۶۵۴۳۲۱" } });
     fireEvent.click(screen.getByRole("button", { name: "تأیید شماره" }));
-    expect(await screen.findByText("شمارهٔ موبایل عوض شد.")).toBeInTheDocument();
+    expect(await screen.findByText("شمارهٔ موبایل عوض شد. از بقیهٔ دستگاه‌ها خارج شدی.")).toBeInTheDocument();
     expect(sent("POST", "/api/auth/phone-number/send-otp")[0].body).toEqual({ phoneNumber: "09120000002" });
     expect(sent("POST", "/api/auth/phone-number/verify")[0].body).toEqual({ phoneNumber: "09120000002", code: "654321", updatePhoneNumber: true });
   });
@@ -154,7 +154,7 @@ describe("account page", () => {
       expect(screen.getByText(HINT)).toBeInTheDocument();
       fireEvent.change(screen.getByLabelText("کد پیامک"), { target: { value: "654321" } });
       fireEvent.click(screen.getByRole("button", { name: "تأیید شماره" }));
-      expect(await screen.findByText("شمارهٔ موبایل عوض شد.")).toBeInTheDocument();
+      expect(await screen.findByText("شمارهٔ موبایل عوض شد. از بقیهٔ دستگاه‌ها خارج شدی.")).toBeInTheDocument();
       expect(screen.queryByText(HINT)).toBeNull();
       await afterMinutes(5);
       expect(screen.queryByText(HINT)).toBeNull();

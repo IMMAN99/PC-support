@@ -193,7 +193,7 @@ export function MobileSection({ open, onOpen, onClose, quiet }: Omit<Edit, "onCl
   return (
     <Row title="موبایل">
       <div className="spread"><Value v={me?.phoneNumber && faDigits(me.phoneNumber)} />{!open && <EditButton what="موبایل" onOpen={() => { setDone(false); onOpen(); }} />}</div>
-      {done && !open && !quiet && <div className="note ok" role="status">شمارهٔ موبایل عوض شد.</div>}
+      {done && !open && !quiet && <div className="note ok" role="status">شمارهٔ موبایل عوض شد. از بقیهٔ دستگاه‌ها خارج شدی.</div>}
       {!open ? null : !sentTo ? (
         <form onSubmit={send}>
           <label className="field"><span>{me?.phoneNumber ? "شمارهٔ موبایل جدید" : "شمارهٔ موبایل"}</span>

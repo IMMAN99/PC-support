@@ -12,7 +12,7 @@ const isPlaceholder = (email: string) => email.endsWith("@customer.invalid");
 export const realEmail = (email: string | null | undefined) => (email && !isPlaceholder(email) ? email : null);
 
 /** Everything that hangs on a person's number changes with it, all or nothing. Called after the new number's code was right. */
-export async function changeNumber(userId: string, to: string): Promise<void> {
+export async function changeNumber(userId: string, to: string, sessionId: string): Promise<void> {
   try {
     await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`number:${userId}`}))`; // two changes of one person: one after the other
@@ -22,6 +22,7 @@ export async function changeNumber(userId: string, to: string): Promise<void> {
         await tx.$queryRaw`SELECT q.id FROM quote q JOIN service_request r ON r.id = q."requestId" WHERE r."customerId" = ${userId} OR q.phone = ${onceKey(from.phoneNumber)} ORDER BY q.id FOR UPDATE OF q`;
         await tx.serviceRequest.updateMany({ where: { customerId: userId, status: { in: OPEN } }, data: { customerPhone: to } });
         await moveOnceKeys(tx, from.phoneNumber, to);
+        await tx.session.deleteMany({ where: { userId, id: { not: sessionId } } }); // a lost phone may still be signed in
       }
       await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE`;
       const u = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, email: true } });
