@@ -197,7 +197,7 @@ async def main():
             await pp.get_by_role("button", name="تأیید", exact=True).click()
             await pp.get_by_label("نام و نام خانوادگی").fill("مشتری تمرین")   # a first sign-in asks for a name, then goes on
             await pp.get_by_role("button", name="ادامه").click()
-            await pp.wait_for_url("**/customer", timeout=15000)
+            await pp.wait_for_url("**/dashboard/my", timeout=15000)
             await pp.goto(PORTAL_URL + "/dashboard/my/credits", wait_until="load")
             await pp.get_by_role("button", name="پرداخت با زرین‌پال").first.click()
             try:

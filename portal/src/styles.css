@@ -90,7 +90,7 @@ details[open] > summary > .menu-dot { display: none; }
 @media (max-width: 1099px) { .pill-online { display: none; } }
 @media (max-width: 1599px) { .topbar .btn-ghost { white-space: nowrap; flex: none; } }
 @media (max-width: 700px) { .topbar .hdr-cta { display: none; } }   /* the page has its own button then (.cta-phone) */
-@media (max-width: 359px) { .topbar .brand svg { display: none; } .topbar .right { gap: 0; } }
+@media (max-width: 374px) { .topbar .brand svg { display: none; } .topbar .right { gap: 0; } }
 .topbar-menu[hidden] { display: none; }
 .topbar-menu a, .topbar-menu button { display: flex; align-items: center; min-height: 48px; width: 100%; padding: 0 4px; color: #fff; text-decoration: none;
   font: inherit; font-weight: 700; background: transparent; border: 0; border-bottom: 1px solid var(--frame-line); border-radius: 0; justify-content: flex-start; }

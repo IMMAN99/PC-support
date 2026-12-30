@@ -677,7 +677,7 @@
     "api.error.generic": "Something went wrong. Try again or call 021-88972211.",
     "api.error.invalid": "Check what you entered.",
     "api.error.phoneNeeded": "First confirm your mobile number in “My details”.",
-    "api.error.customersOnly": "This sign-in is for customers. Staff should use the technician portal.",
+    "api.error.customersOnly": "This sign-in is for customers. Staff should use the dashboard.",
     "api.error.notEnoughCredits": "You don't have enough credit. Buy credit in your dashboard first.",
     "api.error.notfound": "Not found.",
     "api.error.offline": "You seem to be offline. Check your internet and try again.",

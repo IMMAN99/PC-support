@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { SOURCES, useAdminQueues } from "../adminCounts";
 import { api, faRelative } from "../api";
 import { AUDIT_LABEL, STAFF_ROLE } from "../fa";
+import { OFFICE } from "../menu";
 import { usePermissions } from "../session";
 import { OfficeClosed } from "../components/OfficeClosed";
 import { Icon, StatusBadge, type IconName } from "../components/ui";
@@ -59,7 +60,7 @@ export function AdminHome() {
     <main className="wide">
       <h1>نمای کلی</h1>
       <p className="muted">کارهایی که منتظر تصمیم تو هستند.</p>
-      {tiles.length === 0 && !can("stats.view") && !can("onsite.view") && !can("payments.view") && <section className="card ov-block">
+      {!OFFICE.some(([, pages]) => pages.some(([page, , needs]) => page && needs.some(can))) && <section className="card ov-block">
         <h2>بخش‌های نقش تو در حال آماده‌سازی است.</h2>
         <ul className="plain">{roles.map((r) => <li key={r}>{STAFF_ROLE[r] ?? r}</li>)}</ul>
         <p className="muted">تا آن موقع «اطلاعات من» را ببین؛ اگر کار دیگری لازم داری، به مدیر بگو.</p>

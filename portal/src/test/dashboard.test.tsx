@@ -88,6 +88,22 @@ describe("a page opens only for those who may", () => {
     show("/dashboard/office/requests/r1");
     expect(await screen.findByText("PC-7K2M9Q")).toBeInTheDocument();
   });
+  it("a capital letter in the address changes nothing", async () => {
+    serve(staff, ["stats.view"]);
+    show("/Dashboard/Office/admins");
+    expect(await screen.findByRole("heading", { name: NO })).toBeInTheDocument();
+    expect(urls).not.toContain("/api/admin/admins");
+  });
+  it.each([
+    ["suspended", "leave", false], ["suspended", "requests/r1", false], ["suspended", "wallet", true], ["revoked", "wallet", true], ["submitted", "wallet", false], ["submitted", "leave", false], ["approved", "leave", true],
+  ])("a technician who is %s at /dashboard/tech/%s: opens %s", async (applicationStatus, page, opens) => {
+    serve({ ...tech, applicationStatus });
+    show(`/dashboard/tech/${page}`);
+    await side();
+    if (opens) await waitFor(() => expect(urls.some((u) => u.startsWith("/api/technician/") || u.startsWith("/api/leave"))).toBe(true));
+    else expect(await screen.findByRole("heading", { name: NO })).toBeInTheDocument();
+    if (opens) expect(screen.queryByText(NO)).toBeNull();
+  });
   it("still loading: neither the page nor the refusal", async () => {
     serve(staff, "wait");
     show("/dashboard/office/requests");
@@ -153,6 +169,45 @@ describe("inside a page only the person's own buttons", () => {
     expect(await screen.findByRole("button", { name: "سپردن" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "لغو" })).toBeNull();
   });
+  it("a request that is no longer theirs leads a worker back to their own queue", async () => {
+    serve(staff, ["requests.work"]);
+    const answer = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url: string) => (String(url) === "/api/requests/r9" ? new Response(JSON.stringify({ message: "FORBIDDEN" }), { status: 403 }) : answer(url))) as unknown as typeof fetch;
+    show("/dashboard/office/requests/r9");
+    expect(await screen.findByRole("link", { name: "بازگشت" })).toHaveAttribute("href", "/dashboard/office/work");
+  });
+  it("the activity report links only to requests the person may open", async () => {
+    const found = { "/api/admin/audit/search": { items: [{ id: "e1", action: "request.viewed", target: "r9-aaaaaaaa", actorId: null, actorName: null, details: null, ip: null, createdAt: "2026-12-30T08:00:00Z" }], nextCursor: null, total: 1, mode: "all" } };
+    serve(staff, ["audit.read", "requests.work"], found);
+    const { unmount } = render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/office/audit"]}><App /></MemoryRouter></SessionProvider>);
+    await screen.findByText("r9-aaaaa");
+    expect(screen.queryByRole("link", { name: "باز کردن" })).toBeNull();
+    unmount();
+    serve(staff, ["audit.read", "requests.view_all"], found);
+    show("/dashboard/office/audit");
+    expect(await screen.findByRole("link", { name: "باز کردن" })).toBeInTheDocument();
+  });
+  it("only an approver can refuse a withdrawal that is already approved", async () => {
+    const row = (id: string, status: string) => ({ id, status, credits: 10, amountToman: 70000, sheba: "IR820540102680020817909002", holderName: "x", createdAt: "2026-12-24T08:00:00Z", preparedBy: "w", approvedBy: "w", customerName: "x", customerPhone: null });
+    const rows = { "/api/admin/cashouts": [row("c1", "prepared"), row("c2", "approved")] };
+    for (const [role, n] of [["billing", 1], ["finance_manager", 2]] as const) {
+      serve(staff, ROLES[role], rows);
+      const { unmount } = render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/office/cashouts"]}><App /></MemoryRouter></SessionProvider>);
+      await waitFor(() => expect(screen.getAllByRole("button", { name: "رد" })).toHaveLength(n));
+      unmount();
+    }
+  });
+  it("the overview says «در حال آماده‌سازی» only to somebody with no page at all", async () => {
+    serve(staff, ["audit.read"]);
+    const { unmount } = render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/office"]}><App /></MemoryRouter></SessionProvider>);
+    await screen.findByRole("heading", { level: 1, name: "نمای کلی" });
+    await waitFor(() => expect(urls.length).toBeGreaterThan(2));
+    expect(screen.queryByText(/در حال آماده‌سازی/)).toBeNull();
+    unmount();
+    serve(staff, []);
+    show("/dashboard/office");
+    expect(await screen.findByText(/در حال آماده‌سازی/)).toBeInTheDocument();
+  });
   it.each([
     ["leave", "leave.view", "leave.decide", "/dashboard/office/leave", { "/api/admin/leave": [leave] }, "تأیید", "علی"],
     ["a correction", "change_requests.view", "change_requests.decide", "/dashboard/office/change-requests/c1", { "/api/admin/change-requests/c1": change }, "تأیید", "غلط است"],
@@ -180,6 +235,11 @@ describe("the frame", () => {
     expect(menu.querySelectorAll("details[open]")).toHaveLength(1);
     fireEvent.click(work);
     expect(work.closest("details")!.open).toBe(true);
+  });
+  it.each(["/dashboard/my/new", "/dashboard/my/requests/PC-7K2M9Q"])("staff at %s: their own group is open", async (path) => {
+    serve(staff, ["payments.view"]);
+    show(path);
+    expect((await side()).querySelector("details[open] > summary")).toHaveTextContent("حساب من");
   });
   it("a worker has «درخواست جدید» on their own pages, not on the work pages", async () => {
     serve(tech);

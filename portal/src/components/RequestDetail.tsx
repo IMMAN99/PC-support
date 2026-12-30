@@ -67,7 +67,8 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
     return () => ro.disconnect();
   }, []);
 
-  if (loadError) return <main><ErrorNote error={loadError} /><Link to={role === "admin" ? "/dashboard/office/requests" : "/dashboard/tech"}>بازگشت</Link></main>;
+  const back = role === "technician" ? "/dashboard/tech" : d?.assignee?.id === me?.id || !can("requests.view_all") ? "/dashboard/office/work" : "/dashboard/office/requests";
+  if (loadError) return <main><ErrorNote error={loadError} /><Link to={back}>بازگشت</Link></main>;
   if (!d) return <main><p className="muted">در حال بارگذاری…</p></main>;
 
   const doMove = (to: string, extra: Record<string, unknown> = {}) => act.run(async () => {
@@ -99,7 +100,6 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   // An admin on a request assigned to them works it like a technician; on anyone else's they keep the admin view.
   const mineAsAdmin = role === "admin" && !!me && d.assignee?.id === me.id;
   const isTech = role === "technician" || mineAsAdmin;
-  const back = role === "technician" ? "/dashboard/tech" : mineAsAdmin ? "/dashboard/office/work" : "/dashboard/office/requests";
 
   // urgent design §9 rule 6: a cancel gives a paid urgent fee back unless the customer asked for it
   const paidUrgent = d.urgent && d.money?.quotes.some((q) => q.kind === "urgent_fee" && q.status === "charged" && !q.refundedAt);
@@ -107,7 +107,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const toQueue = !isTech && can("reservations.handle") && (s === "awaiting_choice" || (s === "new" && d.type === "onsite" && d.handedOverAt));
   const working = !["resolved", "cancelled"].includes(s) && (closes || assigns || toQueue);
   return (
-    <main className={working ? "has-actions" : undefined}>
+    <main className={working && closes ? "has-actions" : undefined}>
       <p className="small"><Link to={back}>→ بازگشت</Link></p>
       <div className="spread">
         <h1><span className="mono">{d.code}</span> · {REQUEST_TYPE[d.type]}</h1>

@@ -145,7 +145,7 @@ export function AdminCashouts() {
         <label className="field"><span>شمارهٔ پیگیری بانک</span><input dir="ltr" value={bankRef[c.id] ?? ""} onChange={(e) => setBankRef({ ...bankRef, [c.id]: e.target.value })} /></label>
         <button type="button" className="btn btn-primary" disabled={act.busy || (bankRef[c.id] ?? "").trim().length < 3} onClick={() => post(c.id, "paid", { bankRef: bankRef[c.id].trim() })}>ثبت واریز</button>
       </> : <span className="muted small">خودت تأییدش کرده‌ای؛ کس دیگری باید واریز را ثبت کند.</span>)}
-      {(can("cashouts.prepare") || can("cashouts.approve")) && <button type="button" className="btn-ghost" onClick={() => setReject({ id: c.id, reason: "" })}>رد</button>}
+      {(can("cashouts.approve") || (can("cashouts.prepare") && c.status !== "approved")) && <button type="button" className="btn-ghost" onClick={() => setReject({ id: c.id, reason: "" })}>رد</button>}
     </div>}
     {reject?.id === c.id && <div className="onsite-panel">
       <label className="field"><span>دلیل رد</span><input value={reject.reason} onChange={(e) => setReject({ ...reject, reason: e.target.value })} /></label>

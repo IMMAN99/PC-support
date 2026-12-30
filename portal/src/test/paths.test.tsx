@@ -7,7 +7,7 @@ describe("the addresses from before the one dashboard", () => {
     ["/customer/credits?need=20&lang=fa", "/dashboard/my/credits?need=20&lang=fa"], ["/customer#from-site", "/dashboard/my#from-site"], ["/customer/info", "/dashboard/my/info"], ["/customer/signin", "/login"],
     ["/technician", "/dashboard/tech"], ["/technician/requests/r1", "/dashboard/tech/requests/r1"], ["/technician/wallet", "/dashboard/tech/wallet"], ["/technician/account", "/dashboard/my/info"],
     ["/admin", "/dashboard/office"], ["/admin/requests?status=new", "/dashboard/office/requests?status=new"], ["/admin/applications/a1", "/dashboard/office/applications/a1"], ["/admin/account", "/dashboard/my/info"],
-    ["/admin/totp", "/setup"], ["/apply", "/dashboard/apply"],
+    ["/admin/totp", "/setup"], ["/apply", "/dashboard/apply"], ["/Customer/credits", "/dashboard/my/credits"], ["/ADMIN", "/dashboard/office"],
   ])("%s leads to %s", (old, now) => expect(newPath(old)).toBe(now));
   it.each(["/", "/login?next=/customer", "/dashboard/my", "/customers", "/administrator", "/applying"])("%s stays", (p) => expect(newPath(p)).toBeNull());
   it("the page to return to after signing in is the new one; another site's is still ignored", () => {

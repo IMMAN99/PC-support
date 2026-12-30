@@ -1,6 +1,6 @@
 import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
-import { type Group, type Item, mayOpen, menuFor } from "./menu";
+import { type Group, type Item, mayOpen, mayWork, menuFor } from "./menu";
 import { newPath } from "./paths";
 import { homeFor, usePermissions, useSession } from "./session";
 import { landingFor } from "./roleHome";
@@ -65,7 +65,7 @@ function Require({ role, children }: { role: "admin" | "technician" | "customer"
   if (!me || me.more) return <Navigate to={`/login?next=${encodeURIComponent(at.pathname + at.search)}`} replace />;   // more: signed in, but a proof is missing
   if (me.nameNeeded) return <Navigate to={`/welcome?next=${encodeURIComponent(at.pathname + at.search)}`} replace />;
   if (role === "customer") return <>{children}</>;
-  if (me.role !== role) return <NoAccess />;
+  if (me.role !== role || (role === "technician" && !mayWork(at.pathname, me.applicationStatus))) return <NoAccess />;
   if (me.numberNeeded) return <Navigate to="/dashboard/my/info" replace />; // the server refuses the rest until the number is confirmed
   if (role === "admin") {
     if (failed) return <main><ErrorCard error={new Error("permissions")} onRetry={() => window.location.reload()} /></main>; // never a page with buttons that may not be theirs
@@ -127,7 +127,7 @@ export function TopBar() {
   const menuBtn = useRef<HTMLButtonElement>(null);
   const role = me?.more ? null : me?.role;   // a sign-in with a missing proof has no menu: every page would ask for it
   const admin = role === "admin", customer = role === "customer", technician = role === "technician";
-  const { can, loading: permsLoading, failed: permsFailed } = usePermissions();
+  const { can, loading: permsLoading } = usePermissions();
   const groups = me && !me.more ? menuFor(me, can) : null;
   useEffect(() => { setOpen(false); }, [location.pathname]);
   useEffect(() => {
@@ -150,7 +150,7 @@ export function TopBar() {
   const link = ([to, text, end]: Item) => <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}>{text}
     {!!counts[to] && <><span className="menu-count" aria-hidden="true">{counts[to].toLocaleString("fa-IR")}</span><span className="sr-only"> ({counts[to].toLocaleString("fa-IR")} مورد تازه)</span></>}</NavLink>;
   const home = me ? homeFor(me) : "/login";
-  const holds = (items: Item[]) => items.some(([to, , end]) => !!matchPath({ path: to, end: !!end }, location.pathname));
+  const holds = (items: Item[]) => items.some(([to]) => !!matchPath({ path: to, end: to === "/dashboard/office" }, location.pathname));
   /** Staff may have twenty pages: their groups close, the one with the open page stays open. */
   const section = ({ name, items }: Group) => !admin
     ? <div key={name} role="group" aria-label={name}><div className="menu-group" aria-hidden="true">{name}</div>{items.map(link)}</div>
@@ -205,7 +205,7 @@ export function TopBar() {
 function OldSignIn() { return <Navigate to={`/login${useLocation().search}`} replace />; }
 function OldAddress() {
   const { pathname, search, hash } = useLocation();
-  return <Navigate to={newPath(pathname + search + hash)!} replace />;
+  return <Navigate to={newPath(pathname + search + hash) ?? "/dashboard"} replace />;
 }
 
 function Home() {
