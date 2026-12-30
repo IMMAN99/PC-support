@@ -314,6 +314,44 @@ describe("forgotten password by a code (login step 2c)", () => {
       assert.equal((await confirm(t.admin, t.userId, to, code)).body.message, "WRONG_CODE");
     });
 
+    it("staff without a number: old sign-ins end too, and the email is told", async () => {
+      const { agent: admin } = await adminWithTotp(app, "adm-nn@example.test"), to = nextMobile();
+      await post(admin, "/api/admin/admins", { email: "no-number@example.test", name: "همکار بی‌شماره" });
+      const id = (await prisma.user.findUniqueOrThrow({ where: { email: "no-number@example.test" } })).id;
+      await by("email", "no-number@example.test", "no-number@example.test");
+      const { agent } = await signIn(app, "no-number@example.test", NEW);
+      assert.equal((await agent.get("/api/me")).status, 200);
+      await ask(admin, id, to); assert.equal((await confirm(admin, id, to, await texted(to))).status, 204);
+      assert.equal((await agent.get("/api/me")).status, 401);
+      await lastOutbox("no-number@example.test", "email", /شمارهٔ حسابت/);
+    });
+
+    it("after an SMS reset on the old number, the new number signs in", async () => {
+      const t = await worker(), to = nextMobile();
+      await by("sms", t.phone, t.phone);
+      await ask(t.admin, t.userId, to); assert.equal((await confirm(t.admin, t.userId, to, await texted(to))).status, 204);
+      assert.deepEqual((await signInFull(app, t.mail, NEW)).body, { done: true });
+    });
+
+    it("two changes at once are recorded one after the other, and each replaced number is told", async () => {
+      const t = await worker(), { agent: owner } = await adminWithTotp(app, "own-two@example.test"), x = nextMobile(), y = nextMobile();
+      await ask(t.admin, t.userId, x); await ask(owner, t.userId, y);
+      const [cx, cy] = [await texted(x), await texted(y)];
+      assert.deepEqual((await Promise.all([confirm(t.admin, t.userId, x, cx), confirm(owner, t.userId, y, cy)])).map((r) => r.status), [204, 204]);
+      const now = (await user(t.userId)).phoneNumber!, between = now === x ? y : x;
+      await quiet();
+      for (const old of [t.phone, between]) assert.equal(await prisma.devOutbox.count({ where: { recipient: old, subject: "Number changed" } }), 1, old === t.phone ? "first" : "between");
+    });
+
+    it("needs the admin's sign-in from the last 10 minutes, and leaves a trace of each question and each taken number", async () => {
+      const t = await worker(), c = await customer(), to = nextMobile(), admin = await prisma.user.findUniqueOrThrow({ where: { email: `adm-${t.mail}` } });
+      await ask(t.admin, t.userId, c.phone); await confirm(t.admin, t.userId, c.phone, await texted(c.phone));
+      const rows = async (action: string) => prisma.auditLog.count({ where: { action, actorId: admin.id, target: t.userId } });
+      assert.deepEqual([await rows("account.desk_code_asked"), await rows("account.mobile_conflict")], [1, 1]);
+      await prisma.session.updateMany({ where: { userId: admin.id }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
+      for (const r of [await ask(t.admin, t.userId, to), await recover(t.admin, t.userId)]) assert.deepEqual([r.status, r.body.message], [403, "FRESH_SIGN_IN_REQUIRED"]);
+    });
+
     it("who may change a number is who may give the code, at both steps", async () => {
       const t = await worker(), c = await customer(), idOf = async (email: string) => (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
       await createAdmin("adm-n@example.test", "Second Admin", PASSWORD); await adminWithTotp(app, "own-m@example.test"); await setOwner("own-m@example.test", true);

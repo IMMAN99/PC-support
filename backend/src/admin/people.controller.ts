@@ -7,6 +7,7 @@ import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { auth } from "../auth/auth.js";
 import { accountOf } from "../auth/proofs.js";
+import { assertFreshSignIn } from "../auth/fresh.js";
 import { changeNumberAtDesk, textDeskCode } from "../auth/desk-number.js";
 import { giveRecoveryCode } from "../auth/recovery-code.js";
 import { config } from "../config.js";
@@ -18,7 +19,7 @@ import { Prisma } from "../generated/prisma/client.js";
 import { searchPage } from "../search/engine.js";
 import { orderedByIds, runSearch } from "../search/run.js";
 
-type AdminReq = Request & { session: { user: { id: string } } };
+type AdminReq = Request & { session: { user: { id: string }; session: { createdAt: Date | string } } };
 
 @Controller("admin")
 @AdminOnly()
@@ -74,7 +75,9 @@ export class AdminPeopleController {
   @Can("accounts.recover")
   @HttpCode(201)
   async recover(@Param("userId") userId: string, @Body() body: { reason?: unknown }, @Req() req: AdminReq) {
-    return { code: await giveRecoveryCode(userId, req.session.user.id, await this.atDesk(userId, body, req)) };
+    const reason = await this.atDesk(userId, body, req);
+    assertFreshSignIn(req.session); // a computer left open must not hand out somebody's account
+    return { code: await giveRecoveryCode(userId, req.session.user.id, reason) };
   }
 
   /** A worker at the desk whose old phone is gone: texts a code to the new number (number-change.ts). */
@@ -83,6 +86,7 @@ export class AdminPeopleController {
   @HttpCode(204)
   async askNumber(@Param("userId") userId: string, @Body() body: { reason?: unknown; phone?: unknown }, @Req() req: AdminReq) {
     await this.atDesk(userId, body, req);
+    assertFreshSignIn(req.session);
     await textDeskCode(req.session.user.id, userId, body.phone, req.ip ?? null);
   }
 

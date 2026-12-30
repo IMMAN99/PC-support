@@ -90,7 +90,7 @@ export function AdminAdmins() {
         {sentTo && <div className="note ok" role="status">مدیر اضافه شد. پیوند گذاشتن رمز به {sentTo} فرستاده شد و یک ساعت اعتبار دارد؛ بعد از آن با «رمزم را فراموش کرده‌ام» و کد ایمیلی رمز می‌گذارد.</div>}
         <button className="btn-primary" disabled={act.busy}>افزودن</button>
       </form>
-      {can("accounts.recover") && <><RecoverCode people={atDesk} /><DeskNumber people={atDesk} /></>}
+      {can("accounts.recover") && <><RecoverCode people={atDesk} /><DeskNumber people={atDesk} onDone={() => void load()} /></>}
       {can("staff.grant_role") && <RolesCard meId={me?.id} owner={!!me?.isOwner} />}
     {dialog}
     </main>

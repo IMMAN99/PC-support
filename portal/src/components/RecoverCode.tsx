@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { api, faDigits, latinDigits } from "../api";
-import { CodeInput, ErrorNote, Icon, useAction } from "./ui";
+import { api, ApiError, faDigits, latinDigits } from "../api";
+import { FreshError } from "./FreshError";
+import { CodeInput, Icon, useAction } from "./ui";
 
 type People = { id: string; name: string }[];
 const Who = ({ people, who, onPick, disabled }: { people: People; who: string; onPick: (id: string) => void; disabled?: boolean }) => (people.length === 1 ? <p>برای <strong className="user-text">{people[0].name}</strong></p> : <label className="field"><span>برای چه کسی</span>
@@ -28,7 +29,7 @@ export function RecoverCode({ people }: { people: People }) {
       <Who people={people} who={who} onPick={(id) => { setPicked(id); setCode(""); }} />
       <label className="field"><span>دلیل</span>
         <input type="text" required minLength={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
-      <ErrorNote error={act.error} />
+      <FreshError error={act.error} />
       {code && <div className="note ok" role="status"><strong className="mono" dir="ltr">{faDigits(code)}</strong><br />
         ۱۵ دقیقه و فقط یک بار کار می‌کند و دیگر نشان داده نمی‌شود. در صفحهٔ «فراموشی رمز عبور» «کد حضوری دارم» را بزند.</div>}
       <button className="btn-ghost" disabled={act.busy || !who}>ساختن کد</button>
@@ -37,16 +38,20 @@ export function RecoverCode({ people }: { people: People }) {
 }
 
 /** The same person, but the old phone is gone: the admin writes the new number, and the code texted to it saves it. */
-export function DeskNumber({ people }: { people: People }) {
+export function DeskNumber({ people, onDone }: { people: People; onDone?: () => void }) {
   const [picked, setPicked] = useState(""), who = people.length === 1 ? people[0].id : picked;
   const [f, setF] = useState({ phone: "", reason: "" }), [code, setCode] = useState("");
-  const [sent, setSent] = useState(false), [done, setDone] = useState(false);
+  const [sent, setSent] = useState(false), [done, setDone] = useState(false), [taken, setTaken] = useState(false);
   const act = useAction();
   if (people.length === 0) return null;
   const phone = latinDigits(f.phone.trim());
   const post = (path: string, json: object) => api(`/api/admin/people/${who}/${path}`, { method: "POST", json: { phone, reason: f.reason, ...json } });
-  const ask = () => act.run(async () => { setDone(false); setCode(""); await post("number", {}); setSent(true); });
-  const save = () => act.run(async () => { await post("number/confirm", { code }); setSent(false); setDone(true); setPicked(""); setF({ phone: "", reason: "" }); });
+  const ask = () => act.run(async () => { setDone(false); setTaken(false); setCode(""); await post("number", {}); setSent(true); });
+  const save = () => act.run(async () => {
+    try { await post("number/confirm", { code }); }
+    catch (e) { if (e instanceof ApiError && e.code === "MOBILE_TAKEN") { setSent(false); setTaken(true); return; } throw e; }   // its code is spent: another number, or free this one
+    setSent(false); setDone(true); setPicked(""); setF({ phone: "", reason: "" }); onDone?.();
+  });
   return (
     <form onSubmit={(e) => { e.preventDefault(); void (sent ? save() : ask()); }} className="card form-card">
       <h2><Icon name="phone" />شمارهٔ تازه، حضوری</h2>
@@ -57,7 +62,8 @@ export function DeskNumber({ people }: { people: People }) {
       <label className="field"><span>دلیل</span>
         <input type="text" required minLength={3} maxLength={500} readOnly={sent} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>
       {sent && <div className="field"><span>کدی که به شمارهٔ تازه پیامک شد</span><CodeInput label="کد شمارهٔ تازه" value={code} onChange={setCode} autoFocus /></div>}
-      <ErrorNote error={act.error} />
+      <FreshError error={act.error} />
+      {taken && <div className="note bad" role="alert">این شماره به حساب دیگری وصل است. اگر خودش با این شماره حساب مشتری ساخته، اول وارد آن شود و در «اطلاعات من» حذفش کند.</div>}
       {done && <div className="note ok" role="status">شماره عوض شد و از همهٔ دستگاه‌ها خارج شد. حالا با رمز و کد پیامکی شمارهٔ تازه وارد می‌شود.</div>}
       <div className="row">
         <button className="btn-ghost" disabled={act.busy || !who || (sent && code.length < 6)}>{sent ? "ثبت شماره" : "فرستادن کد"}</button>
