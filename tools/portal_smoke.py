@@ -151,7 +151,7 @@ def main():
         tech.get_by_label("نام و نام خانوادگی").fill("کارشناس آزمایشی")
         shot(tech, "02-welcome")
         tech.get_by_role("button", name="ادامه").click()
-        tech.wait_for_url("**/apply")
+        tech.wait_for_url("**/dashboard/apply")
         tech.get_by_label("نام کاربری").fill(user_a)
         tech.get_by_role("button", name="ذخیرهٔ نام کاربری").click()
         tech.get_by_label("رمز جدید", exact=True).fill(PASSWORD)
@@ -254,10 +254,10 @@ def main():
 
         # ---- T: an approved technician lands on /dashboard/tech; header «داشبورد · name»; account page, username, leave
         tech.goto(PORTAL + "/")
-        tech.wait_for_url("**/technician")
+        tech.wait_for_url("**/dashboard/tech")
         expect(tech.locator("header.topbar")).to_contain_text("داشبورد · کارشناس آزمایشی")
         tech.get_by_role("link", name="اطلاعات من").first.click()
-        tech.wait_for_url("**/technician/account")
+        tech.wait_for_url("**/dashboard/my/info")
         expect(tech.locator("section", has_text="نام کاربری").get_by_text(user_a, exact=True)).to_be_visible()
         tech.get_by_role("button", name="ویرایش نام کاربری").click()
         expect(tech.get_by_role("textbox", name="نام کاربری")).to_have_value(user_a)
@@ -269,7 +269,7 @@ def main():
         jalali = tech.evaluate("""iso => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', {year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC'})
             .formatToParts(new Date(iso + 'T12:00:00Z')).map(x => [x.type, x.value])); return `${p.year}/${p.month}/${p.day}`; }""", tomorrow)
         tech.get_by_role("link", name="مرخصی").first.click()
-        tech.wait_for_url("**/technician/leave")
+        tech.wait_for_url("**/dashboard/tech/leave")
         tech.get_by_label("تاریخ").fill(jalali)
         tech.get_by_label("ساعت شروع").fill("10:00")
         tech.get_by_label("مدت").select_option("2")
@@ -329,7 +329,7 @@ def main():
         expect(card).to_contain_text("•••")
         shot(tech, "07-technician-queue")
         card.get_by_role("button", name="برداشتن").click()
-        tech.wait_for_url("**/technician/requests/**")
+        tech.wait_for_url("**/dashboard/tech/requests/**")
         tech.get_by_role("button", name="نمایش شماره").click()
         expect(tech.get_by_role("link", name=cust_fa)).to_be_visible()
         tech.get_by_role("button", name="شروع کار").click()
@@ -345,7 +345,7 @@ def main():
         expect(cust.get_by_role("heading", name="سلام مشتری")).to_be_visible()
         shot(cust, "07c-customer-home")
         cust.locator("li.req-card", has_text=code).get_by_role("link", name="باز کردن").click()
-        cust.wait_for_url(f"**/customer/requests/{code}")
+        cust.wait_for_url(f"**/dashboard/my/requests/{code}")
         expect(cust.locator(".badge", has_text="در حال انجام")).to_be_visible()
         expect(cust.get_by_role("button", name="لغو")).to_have_count(0)   # cancel only while new
         cust.get_by_label("یادداشت برای کارشناس").fill("لپ‌تاپ را روشن گذاشتم")
@@ -396,7 +396,7 @@ def main():
         tech.get_by_label("شمارهٔ موبایل، نام کاربری یا ایمیل").fill(user_b)   # T: sign in by the new username (mixed case on purpose)
         tech.get_by_role("button", name="ادامه").click()
         second_step(tech)
-        tech.wait_for_url("**/technician")   # approved technicians land on the queue, not /apply
+        tech.wait_for_url("**/dashboard/tech")   # approved technicians land on the queue, not /apply
         tech.goto(f"{PORTAL}/dashboard/tech")
         expect(tech.get_by_role("switch", name="در دسترس هستم")).to_have_attribute("aria-checked", "false")   # away again after a new sign-in
         admin.goto(f"{PORTAL}/dashboard/office/requests")
@@ -439,7 +439,7 @@ def main():
         cust.get_by_role("checkbox", name="اجازه می‌دهم").check()
         shot(cust, "09a-customer-new")
         cust.get_by_role("button", name="ثبت درخواست").click()
-        cust.wait_for_url("**/customer/requests/PC-*")
+        cust.wait_for_url("**/dashboard/my/requests/PC-*")
         code2 = cust.url.rsplit("/", 1)[1]
         assert code2 != code, code2
         expect(cust.get_by_role("button", name="لغو")).to_be_visible()   # still new
@@ -455,7 +455,7 @@ def main():
         shot(cust, "07e-customer-credits")
         tech.goto(f"{PORTAL}/dashboard/tech")
         tech.locator("table.pv-q tr", has_text=code2).get_by_role("button", name="برداشتن").click()
-        tech.wait_for_url("**/technician/requests/**")
+        tech.wait_for_url("**/dashboard/tech/requests/**")
         tech.locator("select", has_text="مبلغ دلخواه").select_option("custom")
         tech.get_by_label("تعداد اعتبار").fill("۴۰")
         tech.get_by_label("دلیل قیمت").fill("تنظیم صدا")
