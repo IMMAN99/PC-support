@@ -51,8 +51,7 @@ export function JobsCard({ meId, owner }: { meId?: string; owner: boolean }) {
           const comes = new Set(held.flatMap(([, , needs]) => needs ?? [])), n = d.jobs.filter(([j]) => jobs.includes(j) || comes.has(j)).length;
           return <details key={`${was.userId}${d.id}`} className="jobs-dept">
             <summary>{d.name}<span className="muted small">{manager ? "مدیر این بخش" : faDigits(`${n} از ${d.jobs.length}`)}</span></summary>
-            <fieldset className="chips">
-              <legend className="sr-only">{d.name}</legend>
+            <fieldset className="chips" aria-label={d.name}>
               <label className="chip"><input type="checkbox" checked={manager} onChange={() => toggle(`manager:${d.id}`)} />مدیر این بخش (همهٔ کارها، کارهای بعدی هم)</label>
               {d.jobs.map(([job, text]) => <label key={job} className="chip">
                 <input type="checkbox" checked={manager || jobs.includes(job) || comes.has(job)} disabled={manager || comes.has(job)} onChange={() => toggle(job)} />{text}</label>)}
