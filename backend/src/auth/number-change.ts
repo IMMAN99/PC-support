@@ -11,8 +11,8 @@ const isPlaceholder = (email: string) => email.endsWith("@customer.invalid");
 /** The person's own address, or null for a customer who gave none. */
 export const realEmail = (email: string | null | undefined) => (email && !isPlaceholder(email) ? email : null);
 
-/** Everything that hangs on a person's number changes with it, all or nothing. Called after the new number's code was right. */
-export async function changeNumber(userId: string, to: string, sessionId: string): Promise<void> {
+/** Everything that hangs on a person's number changes with it, all or nothing. Called after the new number's code was right. `sessionId`: the sign-in that stays, if any. */
+export async function changeNumber(userId: string, to: string, sessionId: string | null): Promise<void> {
   try {
     await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`number:${userId}`}))`; // two changes of one person: one after the other
@@ -22,7 +22,7 @@ export async function changeNumber(userId: string, to: string, sessionId: string
         await tx.$queryRaw`SELECT q.id FROM quote q JOIN service_request r ON r.id = q."requestId" WHERE r."customerId" = ${userId} OR q.phone = ${onceKey(from.phoneNumber)} ORDER BY q.id FOR UPDATE OF q`;
         await tx.serviceRequest.updateMany({ where: { customerId: userId, status: { in: OPEN } }, data: { customerPhone: to } });
         await moveOnceKeys(tx, from.phoneNumber, to);
-        await tx.session.deleteMany({ where: { userId, id: { not: sessionId } } }); // a lost phone may still be signed in
+        await tx.session.deleteMany({ where: { userId, ...(sessionId ? { id: { not: sessionId } } : {}) } }); // a lost phone may still be signed in
         await tx.signInTry.deleteMany({ where: { userId } }); // or be on its way in
       }
       await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE`;

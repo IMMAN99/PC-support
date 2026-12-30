@@ -99,6 +99,8 @@ const MATRIX: Record<string, Cells> = {
   "POST /api/admin/applications/search":                 ADMIN_ONLY(200),
   "POST /api/admin/people/search":                       ADMIN_ONLY(200),
   "POST /api/admin/people/:userId/recover":              ADMIN_ONLY(400), // a reason first
+  "POST /api/admin/people/:userId/number":               ADMIN_ONLY(400),
+  "POST /api/admin/people/:userId/number/confirm":       ADMIN_ONLY(400),
   "POST /api/admin/audit/search":                        ADMIN_ONLY(200),
   "GET /api/admin/documents/:id":                        ADMIN_ONLY(404),
   "GET /api/technician/leave":                           row(401, 403, 200, 403, 403),
@@ -308,6 +310,8 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/admin/applications/search":                    [403, 403],
   "POST /api/admin/people/search":                          [403, 403],
   "POST /api/admin/people/:userId/recover":                 [403, 403],
+  "POST /api/admin/people/:userId/number":                  [403, 403],
+  "POST /api/admin/people/:userId/number/confirm":          [403, 403],
   "POST /api/admin/audit/search":                           [403, 403],
   "GET /api/admin/documents/:id":                           [403, 403],
   "GET /api/technician/leave":                              [403, 403],

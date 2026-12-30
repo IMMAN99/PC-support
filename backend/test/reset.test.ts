@@ -266,6 +266,64 @@ describe("forgotten password by a code (login step 2c)", () => {
       assert.equal((await recover(t.agent, t.userId)).status, 403);
     });
 
+    const ask = (a: Agent, id: string, phone: unknown, reason: unknown = "شماره‌اش گم شده") => post(a, `/api/admin/people/${id}/number`, { phone, reason });
+    const confirm = (a: Agent, id: string, phone: string, code: string, reason: unknown = "شماره‌اش گم شده") => post(a, `/api/admin/people/${id}/number/confirm`, { phone, code, reason });
+    const texted = async (to: string) => (await lastOutbox(to, "sms")).body;
+
+    it("a worker without the old phone gets a new number: its code confirms it, old sign-ins end, the old number is told", async () => {
+      const t = await worker(), to = nextMobile(), reason = "شماره‌اش گم شده";
+      assert.equal((await ask(t.admin, t.userId, to)).status, 204);
+      assert.equal((await user(t.userId)).phoneNumber, t.phone, "not before its code");
+      const code = await texted(to);
+      assert.equal((await confirm(t.admin, t.userId, nextMobile(), code)).body.message, "WRONG_CODE", "a code belongs to its number");
+      assert.equal((await confirm(t.admin, t.userId, to, "000000")).body.message, "WRONG_CODE");
+      assert.equal((await confirm(t.admin, t.userId, to, code)).status, 204);
+      assert.deepEqual([(await user(t.userId)).phoneNumber, (await user(t.userId)).phoneNumberVerified], [to, true]);
+      assert.equal((await t.agent.get("/api/me")).status, 401);
+      await lastOutbox(t.phone, "sms", /./); await quiet();
+      assert.equal(await prisma.devOutbox.count({ where: { recipient: t.phone, subject: "Number changed" } }), 1);
+      assert.equal((await confirm(t.admin, t.userId, to, code)).status, 400, "once");
+      assert.deepEqual((await signInFull(app, t.mail)).body, { done: true });
+      const log = await prisma.auditLog.findFirstOrThrow({ where: { action: "account.mobile_changed_in_person", target: t.userId } });
+      assert.equal((log.details as any).reason, reason); assert.ok(log.actorId && log.actorId !== t.userId);
+      assert.doesNotMatch(JSON.stringify(log.details), new RegExp(`${to}|${t.phone}`));
+    });
+
+    it("the new number and a code for the password work together, in either order", async () => {
+      const t = await worker(), to = nextMobile(), value = (await recover(t.admin, t.userId)).body.code;
+      await ask(t.admin, t.userId, to); assert.equal((await confirm(t.admin, t.userId, to, await texted(to))).status, 204);
+      const a = await start(to);
+      assert.deepEqual((await reset(a, "prove", { way: "person", value })).body, { done: true });
+      assert.equal((await reset(a, "finish", { password: NEW })).status, 200);
+      assert.deepEqual((await signInFull(app, t.mail, NEW)).body, { done: true });
+    });
+
+    it("a new number is refused: taken, the same, not a number, without a reason, too many wrong codes, another admin's code", async () => {
+      const t = await worker(), c = await customer(), to = nextMobile();
+      assert.equal((await ask(t.admin, t.userId, t.phone)).body.message, "MOBILE_SAME");
+      for (const phone of ["123", undefined, "+989121234567"]) assert.equal((await ask(t.admin, t.userId, phone)).body.message, "FIELD_INVALID:phone");
+      assert.equal((await ask(t.admin, t.userId, to, " ")).body.message, "REASON_REQUIRED");
+      await ask(t.admin, t.userId, c.phone);
+      const taken = await confirm(t.admin, t.userId, c.phone, await texted(c.phone));
+      assert.deepEqual([taken.status, taken.body.message], [409, "MOBILE_TAKEN"]);
+      assert.equal((await user(t.userId)).phoneNumber, t.phone);
+      await ask(t.admin, t.userId, to); const code = await texted(to);
+      const { agent: owner } = await adminWithTotp(app, "own-n@example.test"); await setOwner("own-n@example.test", true);
+      assert.equal((await confirm(owner, t.userId, to, code)).body.message, "WRONG_CODE");
+      for (let i = 0; i < 5; i++) await confirm(t.admin, t.userId, to, "000000");
+      assert.equal((await confirm(t.admin, t.userId, to, code)).body.message, "WRONG_CODE");
+    });
+
+    it("who may change a number is who may give the code, at both steps", async () => {
+      const t = await worker(), c = await customer(), idOf = async (email: string) => (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
+      await createAdmin("adm-n@example.test", "Second Admin", PASSWORD); await adminWithTotp(app, "own-m@example.test"); await setOwner("own-m@example.test", true);
+      for (const [id, why] of [[await idOf(`adm-${t.mail}`), "POLICY_DENIED:no-self-recovery"], [await idOf("adm-n@example.test"), "POLICY_DENIED:admin-by-owner-only"], [await idOf("own-m@example.test"), "POLICY_DENIED:owner-by-command-only"], [c.userId, "NOT_A_WORKER"]]) {
+        assert.equal((await ask(t.admin, id, nextMobile())).body.message, why);
+        assert.equal((await confirm(t.admin, id, nextMobile(), "123456")).body.message, why);
+      }
+      assert.equal((await ask(t.agent, t.userId, nextMobile())).status, 403);
+    });
+
     it("the server command gives one to anybody, an owner too", async () => {
       const { secret } = await adminWithTotp(app, "own-cli@example.test"); await setOwner("own-cli@example.test", true);
       const value = await recoverByName("OWN-CLI@example.test"), a = await start("own-cli@example.test");
