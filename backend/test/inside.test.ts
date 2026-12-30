@@ -4,8 +4,13 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
 import { setOwner } from "../src/cli/owner.js";
+import { CustomerController } from "../src/customers/customer.controller.js";
+import { GuideQuestionsController } from "../src/guide-questions/guide-questions.controller.js";
+import { OpenInside } from "../src/auth/full-sign-in.guard.js";
+import { prisma as db } from "../src/prisma.js";
+import { acting } from "../src/auth/acting.js";
 import { pruneExpiredAuth } from "../src/retention/retention.js";
-import { adminWithTotp, type Agent, approvedTechnician, customerAgent, lastOutbox, loginPost, makeApp, ORIGIN, PASSWORD, prisma, prove, request, resetAll, resetRequests, totp, withHumanCheck } from "./helpers.js";
+import { adminWithTotp, type Agent, approvedTechnician, createRequest, customerAgent, lastOutbox, loginPost, makeApp, ORIGIN, PASSWORD, prisma, prove, request, resetAll, resetRequests, totp, withHumanCheck } from "./helpers.js";
 import { staff } from "./money-helpers.js";
 
 type Owner = { agent: Agent; secret: string; id: string };
@@ -15,12 +20,14 @@ const said = (r: { status: number; body: { message?: string } }) => [r.status, r
 const jar = (a: Agent) => (a as unknown as { jar: { getCookie(n: string, i: object): { value: string } | undefined; setCookie(c: string, d?: string, p?: string): void } }).jar;
 const cookie = (a: Agent, name: string) => jar(a).getCookie(`better-auth.${name}`, { path: "/", domain: "127.0.0.1", secure: false, script: false })?.value || null;
 const put = (a: Agent, name: string, value: string | null) => jar(a).setCookie(`better-auth.${name}=${value ?? ""}; Path=/`, "127.0.0.1", "/");
+/** The route is marked in its controller by the list in permissions.test.ts; these tests need only these two. */
+const open = (proto: object, name: string) => OpenInside()(proto, name, Object.getOwnPropertyDescriptor(proto, name)!);
 
 describe("an owner inside another account (auth/inside.ts)", () => {
   let app: INestApplication, owner: Owner, tech: { agent: Agent; userId: string }, customer: Awaited<ReturnType<typeof customerAgent>>;
   const makeOwner = async (email: string): Promise<Owner> => ({ ...await adminWithTotp(app, email), id: await setOwner(email, true) });
-  before(async () => { app = await makeApp(); });
-  after(async () => { await app.close(); });
+  before(async () => { app = await makeApp(); open(CustomerController.prototype, "cancel"); open(GuideQuestionsController.prototype, "save"); });
+  after(async () => { config.guideQuestions = false; await app.close(); });
   beforeEach(async () => {
     await resetRequests(); await resetAll();
     owner = await makeOwner("in-owner@example.test");
@@ -39,6 +46,7 @@ describe("an owner inside another account (auth/inside.ts)", () => {
   const insides = () => prisma.session.findMany({ where: { impersonatedBy: { not: null } } });
   const ownSession = () => prisma.session.findFirstOrThrow({ where: { userId: owner.id }, orderBy: { createdAt: "desc" } });
   const age = (id: string, ms: number) => prisma.session.update({ where: { id }, data: { createdAt: new Date(Date.now() - ms) } });
+  const rows = (action: string, where: object = {}) => prisma.auditLog.findMany({ where: { action, ...where }, orderBy: { createdAt: "asc" } });
 
   describe("going in and coming back", () => {
     it("an owner goes into a technician's account and comes back to the same sign-in", async () => {
@@ -241,6 +249,88 @@ describe("an owner inside another account (auth/inside.ts)", () => {
       put(a, "owner_session", cookie(customer.agent, "session_token"));
       assert.deepEqual((await leave(a)).body, { back: false });
       assert.equal(await me(a), 401);
+    });
+  });
+
+  describe("who really did it, and no traces", () => {
+    it("going in and coming back are recorded, with the reason", async () => {
+      await goIn(tech.userId);
+      await leave();
+      const [i, o] = [await rows("owner.entered", { target: tech.userId }), await rows("owner.left", { target: tech.userId })];
+      assert.deepEqual(i.map((r) => [r.actorId, r.details]), [[owner.id, { reason: REASON }]]);
+      assert.deepEqual(o.map((r) => r.actorId), [owner.id]);
+      await goIn(tech.userId);
+      await age((await insides())[0].id, 31 * MIN);
+      await leave();
+      assert.equal((await rows("owner.left", { target: tech.userId, actorId: owner.id })).length, 2, "also after the time is over");
+    });
+
+    it("an action inside carries the owner's name; the same one from outside doesn't", async () => {
+      const [r1, r2] = [await createRequest(app, {}, customer), await createRequest(app, {}, customer)];
+      await goIn(customer.userId);
+      assert.equal((await post(owner.agent, `/api/customer/requests/${r1.code}/cancel`)).status, 200);
+      const [row] = await rows("customer.request_cancelled", { target: r1.id });
+      assert.deepEqual([row.actorId, row.details], [owner.id, { insideOf: customer.userId }]);
+      assert.equal((await post(customer.agent, `/api/customer/requests/${r2.code}/cancel`)).status, 200);
+      const [own] = await rows("customer.request_cancelled", { target: r2.id });
+      assert.deepEqual([own.actorId, own.details], [customer.userId, {}]);
+      assert.equal((await rows("owner.inside_action", { actorId: owner.id })).length, 0, "it had its own record");
+      await leave();
+      const found = await post(owner.agent, "/api/admin/audit/search", { person: owner.id, action: "customer.request_cancelled" });
+      const c = await prisma.user.findUniqueOrThrow({ where: { id: customer.userId } });
+      assert.deepEqual(found.body.items.map((i: { insideOfName: string | null }) => i.insideOfName), [c.name]);
+      const plain = await post(owner.agent, "/api/admin/audit/search", { person: customer.userId, action: "customer.request_cancelled" });
+      assert.deepEqual(plain.body.items.map((i: { insideOfName: string | null }) => i.insideOfName), [null]);
+    });
+
+    it("also inside a transaction, and a row that names nobody", async () => {
+      const target = `in-${customer.userId}`;
+      await acting.run({ inside: { ownerId: owner.id, holderId: customer.userId } }, async () => {
+        await db.$transaction(async (tx) => { await tx.auditLog.create({ data: { action: "test.tx", target, details: { a: 1 } } }); });
+        await db.$transaction([db.auditLog.create({ data: { action: "test.list", target, actorId: customer.userId } })]);
+        assert.equal(acting.getStore()?.recorded, true);
+      });
+      await db.auditLog.create({ data: { action: "test.outside", target } });
+      const got = await prisma.auditLog.findMany({ where: { target }, orderBy: { action: "asc" } });
+      assert.deepEqual(got.map((r) => [r.action, r.actorId, r.details]), [["test.list", owner.id, { insideOf: customer.userId }], ["test.outside", null, {}], ["test.tx", owner.id, { a: 1, insideOf: customer.userId }]]);
+    });
+
+    it("a change with no record of its own gets one; a refused one and a search don't", async () => {
+      config.guideQuestions = true;
+      await goIn(customer.userId);
+      const ask = (text: string) => post(owner.agent, "/api/guide-questions", { text });
+      assert.equal((await ask("x")).status, 400);
+      assert.equal((await rows("owner.inside_action", { actorId: owner.id })).length, 0);
+      assert.equal((await ask("چطور چاپگر را وصل کنم؟")).status, 204);
+      const got = await rows("owner.inside_action", { actorId: owner.id });
+      assert.deepEqual(got.map((r) => r.details), [{ method: "POST", route: "/api/guide-questions", insideOf: customer.userId }]);
+      await owner.agent.get("/api/customer/me").expect(200);
+      assert.equal((await rows("owner.inside_action", { actorId: owner.id })).length, 1, "looking isn't a change");
+      await post(customer.agent, "/api/guide-questions", { text: "چطور چاپگر را وصل کنم؟" });
+      assert.equal((await rows("owner.inside_action", { actorId: customer.userId })).length, 0);
+    });
+
+    it("opening a request inside leaves the technician's message unread", async () => {
+      const r = await createRequest(app, {}, customer);
+      await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "assigned", assigneeId: tech.userId } });
+      await prisma.staffMessage.deleteMany();
+      await prisma.staffMessage.create({ data: { userId: tech.userId, kind: "customer_note", target: r.id } });
+      const unread = () => prisma.staffMessage.count({ where: { userId: tech.userId, readAt: null } });
+      await goIn(tech.userId);
+      assert.equal((await owner.agent.get(`/api/requests/${r.id}`)).status, 200);
+      assert.equal(await unread(), 1);
+      await tech.agent.get(`/api/requests/${r.id}`).expect(200);
+      assert.equal(await unread(), 0);
+    });
+
+    it("a customer's last visit is not moved", async () => {
+      const old = new Date(Date.now() - 40 * 86_400_000), last = async () => (await prisma.customerProfile.findUniqueOrThrow({ where: { userId: customer.userId } })).lastActiveAt;
+      await prisma.customerProfile.update({ where: { userId: customer.userId }, data: { lastActiveAt: old } });
+      await goIn(customer.userId);
+      await owner.agent.get("/api/customer/me").expect(200);
+      assert.deepEqual(await last(), old);
+      await customer.agent.get("/api/customer/me").expect(200);
+      assert.ok(await last() > old);
     });
   });
 });

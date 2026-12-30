@@ -54,10 +54,11 @@ export class AuditController {
         { person: set(person) ? person : undefined, action: set(action) ? action : undefined,
           from: set(from) ? from : undefined, to: set(to) ? to : undefined });
       const rows = orderedByIds(page.ids, await prisma.auditLog.findMany({ where: { id: { in: page.ids } } }));
-      const actors = await prisma.user.findMany({ where: { id: { in: rows.flatMap((r) => r.actorId ?? []) } }, select: { id: true, name: true, role: true } });
+      const insideOf = (r: { details: unknown }) => (r.details as { insideOf?: string } | null)?.insideOf; // an owner acted from inside this person's account (src/prisma.ts)
+      const people = await prisma.user.findMany({ where: { id: { in: rows.flatMap((r) => [r.actorId ?? [], insideOf(r) ?? []].flat()) } }, select: { id: true, name: true, role: true } });
       const items = rows.map((r) => {
-        const u = actors.find((a) => a.id === r.actorId);
-        return { ...r, actorName: u?.name ?? null, actorRole: u?.role ?? null };
+        const u = people.find((p) => p.id === r.actorId);
+        return { ...r, actorName: u?.name ?? null, actorRole: u?.role ?? null, insideOfName: people.find((p) => p.id === insideOf(r))?.name ?? null };
       });
       return { mode: page.mode, results: items.length, response: { items, nextCursor: page.nextCursor, total: page.total, mode: page.mode } };
     }, { validate: ({ person, action, from, to }) => {

@@ -4,6 +4,7 @@ import type { Request } from "express";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { RequestStatus } from "../generated/prisma/enums.js";
 import { writeAudit } from "../audit/audit.js";
+import { insideNow } from "../auth/acting.js";
 import { prisma } from "../prisma.js";
 import { assertNotOwnRequest, canDoTechWork, TechWorkGuard, techActor } from "../technicians/tech-work.js";
 import { claim, move, release, type MoveInput, type RequestActor } from "./moves.js";
@@ -90,7 +91,7 @@ export class RequestDetailController {
   async detail(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
     const { actor, r, closed } = await this.visible(id, s);
     await writeAudit({ action: "request.viewed", actorId: actor.id, target: r.id, ip: req.ip ?? null });
-    await prisma.staffMessage.updateMany({ where: { userId: actor.id, target: r.id, readAt: null }, data: { readAt: new Date() } }); // whoever has the request open has seen its messages
+    if (!insideNow()) await prisma.staffMessage.updateMany({ where: { userId: actor.id, target: r.id, readAt: null }, data: { readAt: new Date() } }); // whoever has the request open has seen its messages, but not an owner in their account
     const assignee = r.assigneeId ? await prisma.user.findUnique({ where: { id: r.assigneeId }, select: { id: true, name: true } }) : null;
     const customerDevices = r.customerId && !closed ? await prisma.customerDevice.findMany({ where: { userId: r.customerId }, orderBy: { createdAt: "asc" } }) : undefined;
     const customerUsername = actor.kind === "admin" && r.customerId
