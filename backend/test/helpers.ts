@@ -212,3 +212,9 @@ export async function createRequest(app: INestApplication, overrides: Record<str
 export async function resetRequests() {
   await prisma.serviceRequest.deleteMany();
 }
+
+/** Turns this person's sign-in into one an owner made to look into their account (src/auth/inside.ts), without going through the portal's window. */
+export async function makeInside(holderId: string, ownerId: string) {
+  const [holder, owner] = await Promise.all([holderId, ownerId].map((userId) => prisma.session.findFirstOrThrow({ where: { userId }, orderBy: { createdAt: "desc" } })));
+  await prisma.session.update({ where: { id: holder.id }, data: { impersonatedBy: owner.id } });
+}
