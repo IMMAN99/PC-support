@@ -14,7 +14,7 @@ beforeEach(() => {
     const u = String(url), json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 });
     if (u === "/api/human-check") return puzzleResponse();
     if (u.endsWith("/api/me")) return json({ id: "a1", email: "s@example.test", name: "پشتیبانی", role: "admin", isSenior: false, twoFactorEnabled: true, phoneNumber: needed ? null : "09120000002", numberNeeded: needed });
-    if (u.endsWith("/api/me/permissions")) return json({ roles: ["support"], actions: needed ? [] : ["requests.view_all"] });
+    if (u.endsWith("/api/me/permissions")) return json({ admin: false, jobs: [], actions: needed ? [] : ["requests.view_all"] });
     if (u.endsWith("/phone-number/verify")) { needed = false; return json({ status: true }); }
     if (u.endsWith("/api/messages")) return json({ unread: 0, items: [] });
     return json([]);

@@ -18,7 +18,7 @@ function open(list: unknown = FULL, actions = ["requests.view_all", "reservation
     const u = String(url), json = (v: unknown, s = 200) => new Response(JSON.stringify(v), { status: s });
     if (init?.method === "POST") { posts.push([u, JSON.parse(String(init.body))]); return json(u.endsWith("/phone") ? { customerPhone: "09121234567" } : {}); }
     if (u.endsWith("/api/me")) return json(ME);
-    if (u.endsWith("/api/me/permissions")) return json({ roles: ["support"], actions });
+    if (u.endsWith("/api/me/permissions")) return json({ admin: false, jobs: [], actions });
     if (u.endsWith("/api/admin/reservations")) return json(list);
     return json([]);
   }) as unknown as typeof fetch;

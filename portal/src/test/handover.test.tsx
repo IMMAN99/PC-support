@@ -173,14 +173,14 @@ describe("staff and a handover", () => {
 
   it("customer service returns a mistaken one; who may not, doesn't see the button", async () => {
     me = ADMIN; routes["GET /api/requests/r1"] = () => [200, detail({ status: "awaiting_choice", assignee: null })];
-    routes["GET /api/me/permissions"] = () => [200, { roles: ["support"], actions: ["requests.view_all", "reservations.handle"] }];
+    routes["GET /api/me/permissions"] = () => [200, { admin: false, jobs: [], actions: ["requests.view_all", "reservations.handle"] }];
     const page = show("/dashboard/office/requests/r1");
     expect(await screen.findByText("منتظر انتخاب مشتری")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "برگشت به صف آنلاین" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "برگشت به صف آنلاین" }));
     await waitFor(() => expect(sent("/api/admin/requests/r1/online")).toHaveLength(1));
     page.unmount();
-    routes["GET /api/me/permissions"] = () => [200, { roles: ["dispatcher"], actions: ["requests.view_all", "requests.assign"] }];
+    routes["GET /api/me/permissions"] = () => [200, { admin: false, jobs: [], actions: ["requests.view_all", "requests.assign"] }];
     show("/dashboard/office/requests/r1");
     await screen.findByText("منتظر انتخاب مشتری");
     await waitFor(() => expect(screen.queryByRole("button", { name: "برگشت به صف آنلاین" })).toBeNull());

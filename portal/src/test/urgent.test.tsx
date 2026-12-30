@@ -22,7 +22,7 @@ beforeEach(() => {
     "GET /api/presence": () => [200, PRESENCE],
     "GET /api/customer/me": () => [200, PROFILE],
     "GET /api/customer/plan": () => [200, { active: null, paidAhead: [], plans: {} }],
-    "GET /api/me/permissions": () => [200, { roles: ["md"], actions: ["requests.view_all", "requests.cancel", "requests.assign"] }],
+    "GET /api/me/permissions": () => [200, { admin: true, jobs: [], actions: ["requests.view_all", "requests.cancel", "requests.assign"] }],
     "GET /api/admin/technicians": () => [200, []],
   };
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {

@@ -6,7 +6,7 @@ import { SessionProvider } from "../session";
 const ME = { id: "me1", email: "f@example.test", name: "مالی", role: "admin", isSenior: false, twoFactorEnabled: true };
 type H = (method: string, body: unknown) => [number, unknown];
 let calls: { url: string; method: string; body?: unknown }[] = [];
-function serve(perms: { roles: string[]; actions: string[] }, routes: Record<string, H> = {}) {
+function serve(perms: { admin: boolean; jobs: string[]; actions: string[] }, routes: Record<string, H> = {}) {
   calls = [];
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url), method = init?.method ?? "GET", body = init?.body ? JSON.parse(String(init.body)) : undefined;
@@ -21,8 +21,8 @@ function serve(perms: { roles: string[]; actions: string[] }, routes: Record<str
 }
 const show = (p: string) => render(<SessionProvider><MemoryRouter initialEntries={[p]}><App /></MemoryRouter></SessionProvider>);
 const SHEBA = "IR820540102680020817909002";
-const BILLING = { roles: ["billing"], actions: ["cashouts.view", "wallets.view", "payouts.view", "payouts.prepare", "payouts.mark_paid", "jobs.view"] };
-const FINANCE = { roles: ["finance_manager"], actions: ["wallets.view", "payouts.view", "payouts.approve", "debts.record", "jobs.view"] };
+const BILLING = { admin: false, jobs: [], actions: ["cashouts.view", "wallets.view", "payouts.view", "payouts.prepare", "payouts.mark_paid", "jobs.view"] };
+const FINANCE = { admin: false, jobs: [], actions: ["wallets.view", "payouts.view", "payouts.approve", "debts.record", "jobs.view"] };
 const WALLETS = [{ technicianId: "t2", name: "رضا", available: -300000, waiting: 0, owed: 300000 }, { technicianId: "t1", name: "سارا", available: 705000, waiting: 441000, owed: 0 }];
 const P = (status: string, extra: Record<string, unknown> = {}) => ({ id: `p-${status}`, technicianId: "t1", technicianName: "سارا", amountToman: 600000, sheba: SHEBA, shebaHolder: "سارا محمدی",
   status, preparedBy: status === "requested" ? null : "b1", approvedBy: ["approved", "paid"].includes(status) ? "f1" : null, createdAt: "2026-12-19T08:00:00Z", ...extra });
@@ -111,7 +111,7 @@ describe("staff wallets and payouts", () => {
     expect((await screen.findAllByText("همکاری لغو شده")).length).toBe(1);
   });
   it("whoever approves a gift sees what it can cost the company", async () => {
-    serve({ roles: ["finance_manager"], actions: ["balances.view", "adjustments.approve"] }, { "/api/admin/adjustments": () => [200, [
+    serve({ admin: false, jobs: [], actions: ["balances.view", "adjustments.approve"] }, { "/api/admin/adjustments": () => [200, [
       { id: "g", kind: "goodwill", credits: 30, reason: "جبران", status: "prepared", preparedBy: "x", createdAt: "2026-12-19T08:00:00Z", maxCostToman: 163800 },
       { id: "r", kind: "refund", credits: 30, reason: "بازگشت", status: "prepared", preparedBy: "x", createdAt: "2026-12-19T08:00:00Z", maxCostToman: null }]] });
     show("/dashboard/office/adjustments");

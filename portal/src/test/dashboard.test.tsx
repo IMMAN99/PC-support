@@ -5,7 +5,7 @@ import source from "../App.tsx?raw";
 import { App } from "../App";
 import { mayOpen, OFFICE } from "../menu";
 import { SessionProvider } from "../session";
-import { ACTIONS, ROLES } from "./perms";
+import { ACTIONS, GRANTS } from "./perms";
 
 const BASE = { id: "u1", email: "u@example.test", name: "علی رضایی", isSenior: false, twoFactorEnabled: true, username: null, displayUsername: null, phoneNumber: "09120000000", applicationStatus: null as string | null };
 const REQUEST = { id: "r1", code: "PC-7K2M9Q", type: "remote", status: "new", category: "اینترنت", description: "وصل نمی‌شود", createdAt: "2026-12-30T08:00:00Z", assignee: null, hasPhone: false, events: [], publicNote: null, urgent: false, isSample: false };
@@ -16,7 +16,7 @@ function serve(me: object | null, actions: string[] | "fail" | "wait" = [], more
     const u = String(url).split("?")[0], json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status });
     urls.push(String(url));
     if (u === "/api/me") return me ? json({ ...BASE, ...me }) : json({}, 401);
-    if (u === "/api/me/permissions") return actions === "wait" ? new Promise<Response>(() => {}) : actions === "fail" ? json({}, 500) : json({ roles: ["x"], actions });
+    if (u === "/api/me/permissions") return actions === "wait" ? new Promise<Response>(() => {}) : actions === "fail" ? json({}, 500) : json({ admin: false, jobs: [], actions });
     if (u in more) return json(more[u]);
     return json([]);
   }) as unknown as typeof fetch;
@@ -126,23 +126,25 @@ describe("a page opens only for those who may", () => {
   });
 });
 
-describe("every role of the server × every office page", () => {
+describe("every job of the server × every office page", () => {
   const pages = OFFICE.flatMap(([, p]) => p);
-  it("reads the roles and actions from the server's rules", () => {
-    expect(Object.keys(ROLES).sort()).toEqual(["billing", "city_lead", "dispatcher", "finance_manager", "growth", "head_of_ops", "md", "product_tech", "quality_trust", "recruiter_training", "support", "technician_work"]);
+  it("reads the jobs and actions from the server's files", () => {
+    expect(Object.keys(GRANTS)).toHaveLength(1 + 38 + 5);
     for (const [path, , needs] of pages) for (const a of needs) expect(ACTIONS, path).toContain(a);
   });
-  it.each(Object.keys(ROLES))("%s: a link for each page that opens, «دسترسی نداری» for the others", async (role) => {
-    const may = (a: string) => ROLES[role].includes(a);
-    serve(staff, ROLES[role]);
+  it.each(Object.keys(GRANTS))("%s: a link for each page that opens, «دسترسی نداری» for the others", async (role) => {
+    const may = (a: string) => GRANTS[role].includes(a);
+    serve(staff, GRANTS[role]);
     const { unmount } = render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/my"]}><App /></MemoryRouter></SessionProvider>);
     const menu = await side();
-    await waitFor(() => expect(menu.querySelectorAll("details").length).toBeGreaterThan(1));
+    const opens = pages.some(([, , needs]) => needs.some(may));
+    expect(opens, "a job alone leads to its page").toBe(role !== "search.stats");   // nothing shows the search statistics yet
+    if (opens) await waitFor(() => expect(menu.querySelectorAll("details").length).toBeGreaterThan(1));
     expect(links(menu)).toEqual([...OWN, ...pages.filter(([, , needs]) => needs.some(may)).map(([, text]) => text)]);
     unmount();
     const closed = pages.filter(([p, , needs]) => p && !needs.some(may));
     for (const [page] of closed) {
-      serve(staff, ROLES[role]);
+      serve(staff, GRANTS[role]);
       const { unmount } = render(<SessionProvider><MemoryRouter initialEntries={[`/dashboard/office/${page}`]}><App /></MemoryRouter></SessionProvider>);
       await screen.findByRole("heading", { name: NO });
       expect(urls.filter((u) => u.startsWith(`/api/admin/${page}`)), page).toEqual([]);
@@ -190,23 +192,23 @@ describe("inside a page only the person's own buttons", () => {
   it("only an approver can refuse a withdrawal that is already approved", async () => {
     const row = (id: string, status: string) => ({ id, status, credits: 10, amountToman: 70000, sheba: "IR820540102680020817909002", holderName: "x", createdAt: "2026-12-24T08:00:00Z", preparedBy: "w", approvedBy: "w", customerName: "x", customerPhone: null });
     const rows = { "/api/admin/cashouts": [row("c1", "prepared"), row("c2", "approved")] };
-    for (const [role, n] of [["billing", 1], ["finance_manager", 2]] as const) {
-      serve(staff, ROLES[role], rows);
+    for (const [actions, n] of [[["cashouts.view", "cashouts.prepare", "cashouts.mark_paid"], 1], [["cashouts.view", "cashouts.approve"], 2]] as const) {
+      serve(staff, [...actions], rows);
       const { unmount } = render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/office/cashouts"]}><App /></MemoryRouter></SessionProvider>);
       await waitFor(() => expect(screen.getAllByRole("button", { name: "رد" })).toHaveLength(n));
       unmount();
     }
   });
-  it("the overview says «در حال آماده‌سازی» only to somebody with no page at all", async () => {
+  it("the overview says «هنوز هیچ بخشی» only to somebody with no page at all", async () => {
     serve(staff, ["audit.read"]);
     const { unmount } = render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/office"]}><App /></MemoryRouter></SessionProvider>);
     await screen.findByRole("heading", { level: 1, name: "نمای کلی" });
     await waitFor(() => expect(urls.length).toBeGreaterThan(2));
-    expect(screen.queryByText(/در حال آماده‌سازی/)).toBeNull();
+    expect(screen.queryByText(/هنوز هیچ بخشی برایت باز نیست/)).toBeNull();
     unmount();
     serve(staff, []);
     show("/dashboard/office");
-    expect(await screen.findByText(/در حال آماده‌سازی/)).toBeInTheDocument();
+    expect(await screen.findByText(/هنوز هیچ بخشی برایت باز نیست/)).toBeInTheDocument();
   });
   it.each([
     ["leave", "leave.view", "leave.decide", "/dashboard/office/leave", { "/api/admin/leave": [leave] }, "تأیید", "علی"],

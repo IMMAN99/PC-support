@@ -121,15 +121,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [own]);
   useEffect(() => { const first = arrive(); void (first ? first.then(refresh) : refresh()); }, [refresh]);
   const staff = me?.role === "admin" && !me.more ? me.id : null;
-  const [perms, setPerms] = useState<{ roles: string[]; actions: string[] } | null>(null);
+  const [perms, setPerms] = useState<Access | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     setPerms(null);
     setFailed(false);
     if (!staff) return;
     let live = true;
-    api<{ roles?: unknown; actions?: unknown }>("/api/me/permissions").then((p) => {
-      if (live && Array.isArray(p?.roles) && Array.isArray(p?.actions)) setPerms({ roles: p.roles as string[], actions: p.actions as string[] });
+    api<Partial<Access>>("/api/me/permissions").then((p) => {
+      if (live && Array.isArray(p?.jobs) && Array.isArray(p?.actions)) setPerms({ admin: p.admin === true, jobs: p.jobs, actions: p.actions });
       else if (live) setFailed(true);
     }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
@@ -141,14 +141,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
 export const useSession = () => useContext(Ctx);
 
-const PermCtx = createContext<{ perms: { roles: string[]; actions: string[] } | null | undefined; failed: boolean }>({ perms: undefined, failed: false }); // undefined: no provider, a page shown on its own (tests)
+/** GET /api/me/permissions: the admin level, the jobs given, and every action they open. */
+interface Access { admin: boolean; jobs: string[]; actions: string[] }
+const PermCtx = createContext<{ perms: Access | null | undefined; failed: boolean }>({ perms: undefined, failed: false }); // undefined: no provider, a page shown on its own (tests)
 /**
  * What the policy engine lets this staff member do (GET /api/me/permissions), for hiding menu links and sections.
  * Until the answer arrives, or if it fails, nothing does: nobody sees a button that isn't theirs. The server refuses what is not allowed anyway.
  */
-export function usePermissions(): { roles: string[]; can: (action: string) => boolean; loading: boolean; failed: boolean } {
+export function usePermissions(): { admin: boolean; jobs: string[]; can: (action: string) => boolean; loading: boolean; failed: boolean } {
   const { perms: p, failed } = useContext(PermCtx);
-  return { roles: p?.roles ?? [], can: (a) => (p === undefined ? true : !!p?.actions.includes(a)), loading: p === null && !failed, failed };
+  return { admin: !!p?.admin, jobs: p?.jobs ?? [], can: (a) => (p === undefined ? true : !!p?.actions.includes(a)), loading: p === null && !failed, failed };
 }
 
 /** Where a signed-in person lands. Staff pass /dashboard/office/start, which sends each role to its own job's page. */

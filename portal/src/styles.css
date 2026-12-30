@@ -142,6 +142,13 @@ textarea { min-height: 90px; resize: vertical; }
 .chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; border: 1px solid var(--field); border-radius: 999px; padding: 4px 14px;
   background: var(--card); font-size: 14px; cursor: pointer; }
 .chip input { margin: 0; accent-color: var(--accent); }
+.jobs-dept { border-top: 1px solid var(--line); }
+.jobs-dept > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; font-weight: 700; cursor: pointer; list-style: none; }
+.jobs-dept > summary .muted { margin-inline-start: auto; font-weight: 400; }
+.jobs-dept > summary::after { content: "▾"; color: var(--soft); }
+.jobs-dept[open] > summary::after { content: "▴"; }
+.jobs-dept > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.jobs-dept .chip:has(input:disabled) { color: var(--soft); }
 fieldset.chips { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
 fieldset.chips legend { width: 100%; padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
 

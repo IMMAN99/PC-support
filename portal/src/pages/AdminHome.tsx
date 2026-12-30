@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { SOURCES, useAdminQueues } from "../adminCounts";
 import { api, faRelative } from "../api";
-import { AUDIT_LABEL, STAFF_ROLE } from "../fa";
+import { AUDIT_LABEL } from "../fa";
 import { OFFICE } from "../menu";
 import { usePermissions } from "../session";
 import { OfficeClosed } from "../components/OfficeClosed";
@@ -34,7 +34,7 @@ interface Audit { id: string; action: string; actorName?: string | null; created
 
 /** DES-01 + V3 phase 3: stat cards, what waits (newest first), recent activity. */
 export function AdminHome() {
-  const { roles, can, loading, failed } = usePermissions();
+  const { can, loading, failed } = usePermissions();
   const { counts, rows } = useAdminQueues(!loading || failed, undefined, can);
   const tiles = TILES.filter(([p]) => can(SOURCES.find(([sp]) => sp === p)![2])); // a role sees only the queues it may open
   const canAudit = can("audit.read");
@@ -61,9 +61,8 @@ export function AdminHome() {
       <h1>نمای کلی</h1>
       <p className="muted">کارهایی که منتظر تصمیم تو هستند.</p>
       {!OFFICE.some(([, pages]) => pages.some(([page, , needs]) => page && needs.some(can))) && <section className="card ov-block">
-        <h2>بخش‌های نقش تو در حال آماده‌سازی است.</h2>
-        <ul className="plain">{roles.map((r) => <li key={r}>{STAFF_ROLE[r] ?? r}</li>)}</ul>
-        <p className="muted">تا آن موقع «اطلاعات من» را ببین؛ اگر کار دیگری لازم داری، به مدیر بگو.</p>
+        <h2>هنوز هیچ بخشی برایت باز نیست.</h2>
+        <p className="muted">از مدیر کل بخواه در «دسترسی‌ها» کارهایت را مشخص کند. تا آن موقع «اطلاعات من» را ببین.</p>
       </section>}
       <div className="tiles">{tiles.map(([path, to, icon, label]) => {
         const n = counts[path];

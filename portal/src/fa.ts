@@ -196,7 +196,8 @@ const ERRORS: Record<string, string> = {
   INVALID_ITEMS: "حداقل یک مورد را انتخاب کن.",
   LAST_ADMIN: "آخرین مدیر فعال را نمی‌شود حذف کرد.",
   LAST_MD: "آخرین مدیر کل را نمی‌شود برداشت.",
-  INVALID_ROLE: "فهرست نقش‌ها تغییر کرده است. صفحه را دوباره بارگذاری کن و دوباره ذخیره کن.",
+  CHANGED_MEANWHILE: "دسترسی‌های این نفر همین حالا عوض شد؛ دوباره ببین و ذخیره کن.",
+  INVALID_JOB: "فهرست کارها تغییر کرده است. صفحه را دوباره بارگذاری کن و دوباره ذخیره کن.",
   MORE_PROOF: "برای باز کردن این بخش، یک بار دیگر هویتت را تأیید کن.",
   OWNER_NEEDS_APP: "حساب مالک بدون برنامهٔ کدساز باز نمی‌شود؛ خاموش کردنش ممکن نیست.",
   WAY_NOT_OFFERED: "این راه برای این ورود باز نیست.",
@@ -265,27 +266,6 @@ export const LEAVE_STATUS: Record<string, string> = { pending: "در انتظا�
 /** NOT_CANCELLABLE is shared with the customer's cancel; on the leave page it means this. */
 export const LEAVE_ERRORS: Record<string, string> = { NOT_CANCELLABLE: "این مرخصی دیگر لغو نمی‌شود." };
 
-/** Staff role names (policy engine). Wording approved by the owner, 2026-12-10. */
-export const STAFF_ROLE: Record<string, string> = {
-  md: "مدیر کل", head_of_ops: "مدیر عملیات", dispatcher: "توزیع‌کننده", support: "پشتیبانی", quality_trust: "کیفیت و اعتماد",
-  recruiter_training: "جذب و آموزش", finance_manager: "مدیر مالی", billing: "حسابداری و پرداخت", product_tech: "محصول و فنی",
-  growth: "رشد و بازاریابی", city_lead: "مسئول دفتر شهر", technician_work: "کارشناس داخلی",
-};
-/** One line per staff role for «نقش‌های من»: what the role does. Approved by the owner 2026-12-12; growth and city_lead lines approved 2026-12-16. */
-export const STAFF_ROLE_JOB: Record<string, string> = {
-  md: "همهٔ بخش‌ها، نقش‌ها و تنظیمات.",
-  head_of_ops: "عملیات روزانه: درخواست‌ها، واگذاری و مرخصی‌ها.",
-  dispatcher: "درخواست‌ها را به کارشناس‌ها می‌سپارد.",
-  support: "دربارهٔ درخواست‌ها به مشتری‌ها جواب می‌دهد.",
-  quality_trust: "کارشناس‌های تازه را بررسی و تأیید می‌کند.",
-  recruiter_training: "کارشناس جذب و آموزش می‌دهد.",
-  product_tech: "پلتفرم و گزارش‌هایش را اداره می‌کند.",
-  finance_manager: "اصلاح‌های اعتبار و برداشت‌ها را تأیید می‌کند.",
-  billing: "پرداخت‌ها را می‌بیند و اصلاح اعتبار و برداشت‌ها را آماده می‌کند.",
-  growth: "آمار درخواست‌ها را می‌خواند.",
-  city_lead: "ویزیت‌های حضوری شهر را اداره می‌کند.",
-  technician_work: "درخواست‌ها را از صف برمی‌دارد و خودش انجام می‌دهد.",
-};
 /** Policy refusals by rule (POLICY_DENIED:<rule>); other rules get the general 403 text. Approved 2026-12-10. */
 const POLICY_DENIED: Record<string, string> = {
   "number-not-confirmed": "اول شمارهٔ موبایلت را در «اطلاعات من» تأیید کن.",
@@ -294,14 +274,14 @@ const POLICY_DENIED: Record<string, string> = {
   "over-limit-needs-md": "بالاتر از سقف فقط مدیر کل می‌تواند تأیید کند.",
   "payout-not-own": "برداشت یا بدهی خودت را نمی‌توانی ثبت یا تأیید کنی.",
   "approved-reject-needs-approver": "برداشتِ تأییدشده را فقط کسی که اجازهٔ تأیید دارد می‌تواند رد کند.",
-  "no-self-grant": "نمی‌توانی به خودت نقش بدهی.",
+  "no-self-grant": "نمی‌توانی به خودت دسترسی بدهی.",
   "admin-by-owner-only": "فقط مالک می‌تواند مدیر کل اضافه کند، بردارد یا به او کد بازیابی بدهد.",
   "no-self-recovery": "نمی‌توانی برای خودت کد بازیابی بسازی.",
   "owner-by-command-only": "حساب مالک از این صفحه عوض نمی‌شود.",
   "not-own-request": "این درخواست خودت است؛ همکار دیگری باید آن را بردارد.",
   "not-own-credits": "دربارهٔ اعتبار خودت نمی‌توانی تصمیم بگیری.",
-  "strict-pairing": "این دو نقش نباید با یک نفر باشد.",
-  "needs-reason-when-loose": "برای این ترکیب نقش، دلیل لازم است.",
+  "strict-pairing": "این دو کار همدیگر را کنترل می‌کنند و نباید با یک نفر باشند.",
+  "needs-reason-when-loose": "این دو کار همدیگر را کنترل می‌کنند؛ برای دادن هر دو به یک نفر دلیل بنویس.",
 };
 export const policyText = (rule: string): string => POLICY_DENIED[rule] ?? "اجازهٔ این کار را نداری.";
 
@@ -387,6 +367,7 @@ export const AUDIT_ACTIONS = [
   "leave.approved", "leave.cancelled", "leave.end_approved", "leave.end_rejected", "leave.end_requested", "leave.rejected", "leave.requested",
   "owner.entered", "owner.inside_action", "owner.left",
   "request.address_corrected", "request.back_online", "request.cancelled", "request.closed_unanswered", "request.created", "request.handed_over", "request.home_accepted", "request.home_declined", "request.home_offered", "request.personal_data_erased", "request.place_chosen", "request.time_lost", "request.unassigned", "request.viewed", "request.visit_stuck", "seed.demo", "sms.daily_cap_reached",
+  "control_exception", "staff.job_granted", "staff.job_removed",
   "technician.profile_updated", "retention.ran", "technician.sign_up_existing", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
 ];
 /** DES-03 (draft wording): readable names for the log. An action not listed here is shown as its key. */
@@ -394,6 +375,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   "account.email_code_asked": "کد ایمیل خواسته شد", "account.email_removed": "ایمیل حذف شد", "account.sms_step_on": "کد پیامکی مرحلهٔ دوم روشن شد", "account.sms_step_off": "کد پیامکی مرحلهٔ دوم خاموش شد",
   "account.desk_code_asked": "کد شمارهٔ تازه، حضوری فرستاده شد", "account.email_changed": "ایمیل عوض شد", "account.mobile_changed": "موبایل عوض شد", "account.mobile_changed_in_person": "موبایل حضوری عوض شد", "account.mobile_conflict": "شمارهٔ موبایل تکراری بود",
   "account.password_changed": "رمز عوض شد", "account.password_reset": "رمز فراموش‌شده با کد عوض شد", "account.recovery_code": "کد بازیابی حضوری داده شد", "account.email_code_sent": "کد رمز تازه به ایمیل فرستاده شد", "account.sign_in_code_mailed": "کد ورود به ایمیل فرستاده شد", "account.username_changed": "نام کاربری عوض شد",
+  "staff.job_granted": "کاری به همکار داده شد", "staff.job_removed": "کاری از همکار گرفته شد", "control_exception": "دو کارِ کنترل‌کنندهٔ هم به یک نفر داده شد",
   "admin.created": "مدیر ساخته شد", "admin.removed": "دسترسی مدیر برداشته شد",
   "application.started": "درخواست همکاری شروع شد", "application.interview_recorded": "مصاحبه ثبت شد", "application.note_added": "یادداشت به درخواست همکاری اضافه شد",
   "application.profile_saved": "پروفایل کارشناس ذخیره شد", "application.viewed": "درخواست همکاری دیده شد",

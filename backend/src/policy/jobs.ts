@@ -1,13 +1,13 @@
 import type { Action } from "./rules.js";
 
 /**
- * What staff can be given, by department (design: claude/Poshtiban_PC_Departments_Jobs_Plan.md): a job is named by its main action, with what else that work needs behind it.
+ * What staff can be given, by department (design: claude/Poshtiban_PC_Departments_Jobs_Plan.md): a job is named by its main action, with what else that work needs behind it, so that no job alone leaves a person without its page.
  * A new action belongs here, or in MANAGEMENT when only an admin may do it; a test fails otherwise.
  */
 export const DEPARTMENTS = {
   hr: {
-    "applications.view": [], "applications.decide": ["applications.view"], "documents.view": [], "leave.view": [], "leave.decide": ["leave.view"],
-    "change_requests.view": [], "change_requests.decide": ["change_requests.view"], "technicians.senior_set": [], "people.search": [],
+    "applications.view": [], "applications.decide": ["applications.view"], "documents.view": ["applications.view"], "leave.view": [], "leave.decide": ["leave.view"],
+    "change_requests.view": [], "change_requests.decide": ["change_requests.view"], "technicians.senior_set": ["applications.view"],
   },
   requests: {
     "requests.view_all": [], "requests.assign": ["requests.view_all"], "requests.cancel": ["requests.view_all"],
@@ -15,13 +15,13 @@ export const DEPARTMENTS = {
   },
   finance: {
     "payments.view": [], "balances.view": ["subscriptions.view"], "wallets.view": [], "jobs.view": ["debts.view"],
-    "disputes.view": [], "disputes.decide": ["disputes.view"], "prices.edit": [], "debts.record": ["debts.view"],
+    "disputes.view": [], "disputes.decide": ["disputes.view"], "prices.edit": ["jobs.view"], "debts.record": ["wallets.view", "debts.view"],
     "adjustments.prepare": ["balances.view"], "adjustments.approve": ["balances.view"],
     "cashouts.view": [], "cashouts.prepare": ["cashouts.view"], "cashouts.approve": ["cashouts.view"], "cashouts.mark_paid": ["cashouts.view"],
     "payouts.view": [], "payouts.prepare": ["payouts.view"], "payouts.approve": ["payouts.view"], "payouts.mark_paid": ["payouts.view"],
   },
   growth: { "stats.view": [] },
-  technical: { "audit.read": [], "search.stats": [], "outbox.read": [] },
+  technical: { "audit.read": [], "people.search": ["audit.read"], "search.stats": [], "outbox.read": [] },
 } as const satisfies Record<string, Partial<Record<Action, readonly Action[]>>>;
 
 /** Never a job: only an admin does these. */

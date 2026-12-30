@@ -5,7 +5,7 @@ const LANDING: [action: string, path: string][] = [
   ["disputes.decide", "/dashboard/office/disputes"], ["adjustments.approve", "/dashboard/office/adjustments"], ["cashouts.view", "/dashboard/office/cashouts"], ["payments.view", "/dashboard/office/payments"],
   ["requests.work", "/dashboard/office/work"],
 ];
-export function landingFor(roles: readonly string[], can: (action: string) => boolean): string {
-  if (roles.includes("md")) return "/dashboard/office";
+export function landingFor(admin: boolean, can: (action: string) => boolean): string {
+  if (admin) return "/dashboard/office";
   return LANDING.find(([a]) => can(a))?.[1] ?? "/dashboard/office";
 }

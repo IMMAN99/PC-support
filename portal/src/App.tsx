@@ -216,8 +216,8 @@ function Home() {
 
 /** After sign-in: the first page of the person's own job. Require has waited for the permissions. */
 function AdminStart() {
-  const { roles, can } = usePermissions();
-  return <Navigate to={landingFor(roles, can)} replace />;
+  const { admin, can } = usePermissions();
+  return <Navigate to={landingFor(admin, can)} replace />;
 }
 
 /** The public site's own legal pages (tools/ops/assemble_offline.py). */

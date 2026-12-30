@@ -59,7 +59,7 @@ describe("staff jobs and settings endpoints", () => {
     assert.equal((await give(md, partnerId, false, ["manager:hr", "leave.view", "stats.view"])).status, 204);
     assert.deepEqual((await shown(partnerId)).jobs, ["manager:hr", "stats.view"]);
     const { actions } = (await partner.get("/api/me/permissions")).body;
-    assert.deepEqual(actions.toSorted(), ["applications.decide", "applications.view", "change_requests.decide", "change_requests.view", "documents.view", "leave.decide", "leave.view", "people.search", "stats.view", "technicians.senior_set"]);
+    assert.deepEqual(actions.toSorted(), ["applications.decide", "applications.view", "change_requests.decide", "change_requests.view", "documents.view", "leave.decide", "leave.view", "stats.view", "technicians.senior_set"]);
     const url = `/api/admin/staff/${mdId}/jobs`;
     assert.equal((await put(partner, url, { admin: true, jobs: ["stats.view"], was: { admin: true, jobs: [] }, reason: "not mine to give" })).status, 403, "a manager gives access to nobody");
   });

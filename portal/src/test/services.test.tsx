@@ -12,7 +12,7 @@ beforeEach(() => {
     const json = (v: unknown, s = 200) => new Response(JSON.stringify(v), { status: s });
     calls.push({ url: String(url), method, body });
     if (url === "/api/me") return json({ id: "m1", email: "m@example.test", name: "مدیر", role: "admin", isSenior: false, twoFactorEnabled: true });
-    if (url === "/api/me/permissions") return json({ roles: ["md"], actions });
+    if (url === "/api/me/permissions") return json({ admin: true, jobs: [], actions });
     if (url === "/api/services") return json({ creditToman: toman, services: [] });
     if (url === "/api/admin/prices" && method === "GET") return json([S({}), S({ id: "s2", name: "تعمیر مادربرد", group: "hardware", place: "office", credits: null }), S({ id: "s3", name: "قدیمی", active: false })]);
     if (url === "/api/admin/settings/credits.toman") { if (fail) return json({ message: fail }, 400); toman = (body as { value: number }).value; return new Response(null, { status: 204 }); }
