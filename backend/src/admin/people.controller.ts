@@ -7,6 +7,8 @@ import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { auth } from "../auth/auth.js";
 import { accountOf } from "../auth/proofs.js";
+import { assertFreshSignIn } from "../auth/fresh.js";
+import { changeNumberAtDesk, textDeskCode } from "../auth/desk-number.js";
 import { giveRecoveryCode } from "../auth/recovery-code.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
@@ -17,7 +19,7 @@ import { Prisma } from "../generated/prisma/client.js";
 import { searchPage } from "../search/engine.js";
 import { orderedByIds, runSearch } from "../search/run.js";
 
-type AdminReq = Request & { session: { user: { id: string } } };
+type AdminReq = Request & { session: { user: { id: string }; session: { createdAt: Date | string } } };
 
 @Controller("admin")
 @AdminOnly()
@@ -57,18 +59,43 @@ export class AdminPeopleController {
     }, { emptyWhenNoQuery: [] });
   }
 
-  /** A one-time code for a worker who stands at the desk and has lost every way to a new password (login design §5). A customer has the SMS code. */
-  @Post("people/:userId/recover")
-  @Can("accounts.recover")
-  @HttpCode(201)
-  async recover(@Param("userId") userId: string, @Body() body: { reason?: unknown }, @Req() req: AdminReq) {
+  /** Who may help this person at the desk, and the reason for it. Customers have the SMS code, and the office for the rest. */
+  private async atDesk(userId: string, body: { reason?: unknown }, req: AdminReq): Promise<string> {
     const reason = typeof body.reason === "string" ? body.reason.trim() : "";
     if (reason.length < 3 || reason.length > 500) throw new BadRequestException("REASON_REQUIRED");
     const target = await prisma.user.findUnique({ where: { id: userId }, select: { isOwner: true, banned: true } }), a = await accountOf(userId);
     if (!target || !a || target.banned) throw new NotFoundException();
     await assertCan(req.session.user.id, "accounts.recover", { targetUserId: userId, targetOwner: target.isOwner, touchesAdmin: !!await prisma.staffRoleGrant.count({ where: { userId, role: "md" } }) }, skipOf(req), userId);
     if (!a.worker) throw new ConflictException("NOT_A_WORKER");
+    return reason;
+  }
+
+  /** A one-time code for a worker who stands at the desk and has lost every way to a new password (login design §5). */
+  @Post("people/:userId/recover")
+  @Can("accounts.recover")
+  @HttpCode(201)
+  async recover(@Param("userId") userId: string, @Body() body: { reason?: unknown }, @Req() req: AdminReq) {
+    const reason = await this.atDesk(userId, body, req);
+    assertFreshSignIn(req.session); // a computer left open must not hand out somebody's account
     return { code: await giveRecoveryCode(userId, req.session.user.id, reason) };
+  }
+
+  /** A worker at the desk whose old phone is gone: texts a code to the new number (number-change.ts). */
+  @Post("people/:userId/number")
+  @Can("accounts.recover")
+  @HttpCode(204)
+  async askNumber(@Param("userId") userId: string, @Body() body: { reason?: unknown; phone?: unknown }, @Req() req: AdminReq) {
+    await this.atDesk(userId, body, req);
+    assertFreshSignIn(req.session);
+    await textDeskCode(req.session.user.id, userId, body.phone, req.ip ?? null);
+  }
+
+  /** The code they read out saves the number. */
+  @Post("people/:userId/number/confirm")
+  @Can("accounts.recover")
+  @HttpCode(204)
+  async confirmNumber(@Param("userId") userId: string, @Body() body: { reason?: unknown; phone?: unknown; code?: unknown }, @Req() req: AdminReq) {
+    await changeNumberAtDesk(req.session.user.id, userId, body.phone, body.code, await this.atDesk(userId, body, req), req.ip ?? null);
   }
 
   @Get("admins")

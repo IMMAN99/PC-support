@@ -3,7 +3,7 @@ import { api, faDate } from "../api";
 import { usePermissions, useSession } from "../session";
 import { ErrorNote, Icon, useAction, useConfirm } from "../components/ui";
 import { STAFF_ROLE } from "../fa";
-import { RecoverCode } from "../components/RecoverCode";
+import { DeskNumber, RecoverCode } from "../components/RecoverCode";
 
 interface StaffRow { userId: string; name: string; roles: string[]; isOwner?: boolean }
 
@@ -65,6 +65,7 @@ export function AdminAdmins() {
     e.preventDefault();
     await act.run(async () => { await api("/api/admin/admins", { method: "POST", json: f }); setF({ name: "", email: "" }); setSentTo(f.email); await load(); });
   }
+  const atDesk = rows.filter((r) => !r.banned && !r.isOwner && r.id !== me?.id && (!r.isAdmin || me?.isOwner)).map((r) => ({ id: r.id, name: r.name }));
   return (
     <main className="wide">
       <h1>مدیرها</h1>
@@ -89,7 +90,7 @@ export function AdminAdmins() {
         {sentTo && <div className="note ok" role="status">مدیر اضافه شد. پیوند گذاشتن رمز به {sentTo} فرستاده شد و یک ساعت اعتبار دارد؛ بعد از آن با «رمزم را فراموش کرده‌ام» و کد ایمیلی رمز می‌گذارد.</div>}
         <button className="btn-primary" disabled={act.busy}>افزودن</button>
       </form>
-      {can("accounts.recover") && <RecoverCode people={rows.filter((r) => !r.banned && !r.isOwner && r.id !== me?.id && (!r.isAdmin || me?.isOwner)).map((r) => ({ id: r.id, name: r.name }))} />}
+      {can("accounts.recover") && <><RecoverCode people={atDesk} /><DeskNumber people={atDesk} onDone={() => void load()} /></>}
       {can("staff.grant_role") && <RolesCard meId={me?.id} owner={!!me?.isOwner} />}
     {dialog}
     </main>

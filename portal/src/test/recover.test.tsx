@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter, useLocation } from "react-router";
 import axe from "axe-core";
 import { App } from "../App";
-import { RecoverCode } from "../components/RecoverCode";
+import { DeskNumber, RecoverCode } from "../components/RecoverCode";
 import { errorText } from "../fa";
 import { SessionProvider } from "../session";
 import { puzzleResponse } from "./hcPuzzle";
@@ -127,7 +127,8 @@ describe("the code an admin gives in person", () => {
   it("needs a person and a reason, and is shown once", async () => {
     const inner = globalThis.fetch;
     globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => { const r = await inner(url, init); return String(url).includes("/recover") ? new Response(JSON.stringify({ code: "01234567" }), { status: 201 }) : r; }) as unknown as typeof fetch;
-    const { container, rerender } = render(<RecoverCode people={[{ id: "a", name: "علی" }, { id: "b", name: "مینا" }]} />), box = within(container);
+    const wrap = (n: React.ReactNode) => <SessionProvider><MemoryRouter>{n}</MemoryRouter></SessionProvider>;
+    const { container, rerender } = render(wrap(<RecoverCode people={[{ id: "a", name: "علی" }, { id: "b", name: "مینا" }]} />)), box = within(container);
     expect(box.getByRole("button", { name: "ساختن کد" })).toBeDisabled();
     fireEvent.change(box.getByLabelText("برای چه کسی"), { target: { value: "b" } });
     fireEvent.change(box.getByLabelText("دلیل"), { target: { value: "گوشی گم شده" } });
@@ -136,8 +137,40 @@ describe("the code an admin gives in person", () => {
     expect(calls.at(-1)).toEqual({ path: "/api/admin/people/b/recover", body: { reason: "گوشی گم شده" } });
     fireEvent.change(box.getByLabelText("برای چه کسی"), { target: { value: "a" } });
     expect(box.queryByText("۰۱۲۳۴۵۶۷")).toBeNull();
-    rerender(<RecoverCode people={[{ id: "a", name: "علی" }]} />);
+    rerender(wrap(<RecoverCode people={[{ id: "a", name: "علی" }]} />));
     expect(box.getByText("علی")).toBeInTheDocument();
     for (const c of ["NOT_A_WORKER", "REASON_REQUIRED", "PASSWORD_LENGTH", "ACCOUNT_LOCKED"]) expect(errorText(c), c).not.toBe(errorText("NO_SUCH_CODE"));
+  });
+});
+
+describe("a new number at the desk", () => {
+  it("person, number and reason, then the code texted to that number; going back lets the number be corrected", async () => {
+    let wrong: string | null = "WRONG_CODE";
+    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      const path = String(url); if (path === "/api/me") return new Response("{}", { status: 401 });
+      calls.push({ path, body: JSON.parse(String(init?.body)) });
+      if (path.endsWith("/confirm") && wrong) return new Response(JSON.stringify({ message: wrong }), { status: 400 });
+      return new Response(null, { status: 204 });
+    }) as unknown as typeof fetch;
+    const onDone = vi.fn(), { container } = render(<SessionProvider><MemoryRouter><DeskNumber onDone={onDone} people={[{ id: "a", name: "علی" }, { id: "b", name: "مینا" }]} /></MemoryRouter></SessionProvider>);
+    fireEvent.change(screen.getByLabelText("برای چه کسی"), { target: { value: "b" } });
+    type("شمارهٔ تازه", "۰۹۱۲۱۱۱۲۲۲۲"); type("دلیل", "سیم‌کارت گم شده"); click("فرستادن کد");
+    await screen.findByRole("group", { name: "کد شمارهٔ تازه" });
+    const body = { phone: "09121112222", reason: "سیم‌کارت گم شده" };
+    expect(calls).toEqual([{ path: "/api/admin/people/b/number", body }]);
+    expect(screen.getByLabelText("شمارهٔ تازه")).toHaveAttribute("readonly");
+    expect((await axe.run(container, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } })).violations.map((v) => v.id)).toEqual([]);
+    fireEvent.change(screen.getByLabelText("رقم ۱ از ۶"), { target: { value: "123456" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "ثبت شماره" })).toBeEnabled()); click("ثبت شماره");
+    expect(await screen.findByRole("alert")).toHaveTextContent(errorText("WRONG_CODE"));
+    wrong = "MOBILE_TAKEN"; click("ثبت شماره");
+    expect(await screen.findByText(/به حساب دیگری وصل است/)).toBeInTheDocument();   // back at the number: its code is spent
+    click("فرستادن کد"); await screen.findByRole("group", { name: "کد شمارهٔ تازه" }); expect(onDone).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("رقم ۱ از ۶"), { target: { value: "123456" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "ثبت شماره" })).toBeEnabled());
+    wrong = null; click("ثبت شماره");
+    expect(await screen.findByText(/^شماره عوض شد/)).toBeInTheDocument(); expect(onDone).toHaveBeenCalledOnce();
+    expect(calls.at(-1)).toEqual({ path: "/api/admin/people/b/number/confirm", body: { ...body, code: "123456" } });
+    for (const c of ["WRONG_CODE", "MOBILE_SAME", "MOBILE_TAKEN", "TOO_MANY_CODES", "SMS_FAILED", "FIELD_INVALID:phone"]) expect(errorText(c), c).not.toBe(errorText("NO_SUCH_CODE"));
   });
 });

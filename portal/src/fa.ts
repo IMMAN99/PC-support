@@ -167,6 +167,10 @@ const ERRORS: Record<string, string> = {
   OWNER_APP_ONLY: "مرحلهٔ دوم حساب مالک فقط برنامهٔ کدساز است.",
   WORK_EMAIL_STAYS: "ایمیل حساب کاری حذف نمی‌شود؛ می‌توانی عوضش کنی.",
   SMS_FIRST: "اول یک بار خارج شو و با کد پیامکی وارد شو، تا مطمئن شویم پیامک به دستت می‌رسد.",
+  WRONG_CODE: "کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن.",
+  SMS_FAILED: "پیامک فرستاده نشد؛ کمی بعد دوباره امتحان کن.",
+  "FIELD_INVALID:phone": "شمارهٔ موبایل را درست وارد کن؛ ۱۱ رقم و با ۰۹ شروع شود.",
+  MOBILE_SAME: "این همان شمارهٔ فعلی این حساب است.",
   EMAIL_SAME: "این همان ایمیل فعلی حسابت است.",
   TOO_MANY_CODES: "تعداد درخواست کد زیاد شد؛ کمی بعد دوباره امتحان کن.",
   NO_EMAIL: "ایمیلی برای حذف نیست.",
@@ -367,7 +371,7 @@ export const OPEN_STATUSES = ["new", "assigned", "in_progress", "waiting_custome
 /** Activity-log actions (every `writeAudit` action in the backend) plus the prefix groups «leave.» etc. — the filter is a prefix match (spec §10). */
 export const AUDIT_ACTION_GROUPS = ["account.", "admin.", "application.", "audit.", "auth.", "change_request.", "customer.", "document.", "leave.", "request.", "technician."];
 export const AUDIT_ACTIONS = [
-  "account.email_changed", "account.email_code_asked", "account.email_code_sent", "account.email_removed", "account.mobile_changed", "account.mobile_conflict", "account.password_changed", "account.password_reset", "account.recovery_code", "account.sign_in_code_mailed", "account.sms_step_off", "account.sms_step_on", "account.username_changed",
+  "account.desk_code_asked", "account.email_changed", "account.email_code_asked", "account.email_code_sent", "account.email_removed", "account.mobile_changed", "account.mobile_changed_in_person", "account.mobile_conflict", "account.password_changed", "account.password_reset", "account.recovery_code", "account.sign_in_code_mailed", "account.sms_step_off", "account.sms_step_on", "account.username_changed",
   "admin.created", "admin.removed",
   "application.started", "application.interview_recorded", "application.note_added", "application.profile_saved", "application.viewed",
   "audit.viewed", "auth.account_locked", "auth.account_locked_any_ip", "auth.account_unlocked", "auth.second_step_failed", "auth.second_step_locked", "auth.second_step_locked_any_ip", "auth.second_step_ok", "auth.sign_in", "auth.sign_in_failed", "auth.sign_in_ok",
@@ -382,7 +386,7 @@ export const AUDIT_ACTIONS = [
 /** DES-03 (draft wording): readable names for the log. An action not listed here is shown as its key. */
 export const AUDIT_LABEL: Record<string, string> = {
   "account.email_code_asked": "کد ایمیل خواسته شد", "account.email_removed": "ایمیل حذف شد", "account.sms_step_on": "کد پیامکی مرحلهٔ دوم روشن شد", "account.sms_step_off": "کد پیامکی مرحلهٔ دوم خاموش شد",
-  "account.email_changed": "ایمیل عوض شد", "account.mobile_changed": "موبایل عوض شد", "account.mobile_conflict": "شمارهٔ موبایل تکراری بود",
+  "account.desk_code_asked": "کد شمارهٔ تازه، حضوری فرستاده شد", "account.email_changed": "ایمیل عوض شد", "account.mobile_changed": "موبایل عوض شد", "account.mobile_changed_in_person": "موبایل حضوری عوض شد", "account.mobile_conflict": "شمارهٔ موبایل تکراری بود",
   "account.password_changed": "رمز عوض شد", "account.password_reset": "رمز فراموش‌شده با کد عوض شد", "account.recovery_code": "کد بازیابی حضوری داده شد", "account.email_code_sent": "کد رمز تازه به ایمیل فرستاده شد", "account.sign_in_code_mailed": "کد ورود به ایمیل فرستاده شد", "account.username_changed": "نام کاربری عوض شد",
   "admin.created": "مدیر ساخته شد", "admin.removed": "دسترسی مدیر برداشته شد",
   "application.started": "درخواست همکاری شروع شد", "application.interview_recorded": "مصاحبه ثبت شد", "application.note_added": "یادداشت به درخواست همکاری اضافه شد",
