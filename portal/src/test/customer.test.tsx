@@ -5,7 +5,7 @@ import { App } from "../App";
 import { SessionProvider } from "../session";
 
 const CUSTOMER = { id: "c1", email: "09120000000@customer.invalid", name: "سارا", role: "customer", isSenior: false, twoFactorEnabled: false };
-const TECH = { id: "t1", email: "tech@example.test", name: "کارشناس", role: "technician", isSenior: false, twoFactorEnabled: false };
+const TECH = { id: "t1", email: "tech@example.test", name: "کارشناس", role: "technician", isSenior: false, twoFactorEnabled: false, applicationStatus: "approved" };
 const AT = "2026-10-20T08:00:00Z";
 
 type Handler = (body: Record<string, unknown> | undefined) => [number, unknown?];
