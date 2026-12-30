@@ -4,9 +4,6 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
 import { setOwner } from "../src/cli/owner.js";
-import { CustomerController } from "../src/customers/customer.controller.js";
-import { GuideQuestionsController } from "../src/guide-questions/guide-questions.controller.js";
-import { OpenInside } from "../src/auth/full-sign-in.guard.js";
 import { prisma as db } from "../src/prisma.js";
 import { acting } from "../src/auth/acting.js";
 import { pruneExpiredAuth } from "../src/retention/retention.js";
@@ -20,13 +17,11 @@ const said = (r: { status: number; body: { message?: string } }) => [r.status, r
 const jar = (a: Agent) => (a as unknown as { jar: { getCookie(n: string, i: object): { value: string } | undefined; setCookie(c: string, d?: string, p?: string): void } }).jar;
 const cookie = (a: Agent, name: string) => jar(a).getCookie(`better-auth.${name}`, { path: "/", domain: "127.0.0.1", secure: false, script: false })?.value || null;
 const put = (a: Agent, name: string, value: string | null) => jar(a).setCookie(`better-auth.${name}=${value ?? ""}; Path=/`, "127.0.0.1", "/");
-/** The route is marked in its controller by the list in permissions.test.ts; these tests need only these two. */
-const open = (proto: object, name: string) => OpenInside()(proto, name, Object.getOwnPropertyDescriptor(proto, name)!);
 
 describe("an owner inside another account (auth/inside.ts)", () => {
   let app: INestApplication, owner: Owner, tech: { agent: Agent; userId: string }, customer: Awaited<ReturnType<typeof customerAgent>>;
   const makeOwner = async (email: string): Promise<Owner> => ({ ...await adminWithTotp(app, email), id: await setOwner(email, true) });
-  before(async () => { app = await makeApp(); open(CustomerController.prototype, "cancel"); open(GuideQuestionsController.prototype, "save"); });
+  before(async () => { app = await makeApp(); });
   after(async () => { config.guideQuestions = false; await app.close(); });
   beforeEach(async () => {
     await resetRequests(); await resetAll();

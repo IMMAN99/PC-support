@@ -2,7 +2,7 @@ import "./env.js";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { customerAgent, makeApp, ORIGIN, prisma, resetAll, resetRequests, withHumanCheck } from "./helpers.js";
+import { customerAgent, makeApp, makeInside, ORIGIN, prisma, resetAll, resetRequests, withHumanCheck } from "./helpers.js";
 import { jobCast, post, priceId, type Tech, WINDOWS } from "./job-helpers.js";
 import { giveLot } from "./money-helpers.js";
 import { balanceOf } from "../src/credits/ledger.js";
@@ -60,6 +60,21 @@ describe("in-person visit fee", () => {
     assert.equal((await post(t1.agent, `/api/requests/${r.id}/visit/happened`)).body.message, "NO_VISIT_FEE");
     const q = await prisma.quote.findUniqueOrThrow({ where: { id: fee.id } });
     assert.deepEqual([q.status, q.chargedBy], ["charged", "visit"]);
+  });
+  it("an owner inside the technician's account can't have the technician paid", async () => {
+    const { r, fee } = await bookedAndClaimed();
+    await prisma.user.update({ where: { id: md.id }, data: { isOwner: true } });
+    await makeInside(t1.userId, md.id);
+    try {
+      const tries = [await post(t1.agent, `/api/requests/${r.id}/visit/happened`), await post(t1.agent, `/api/requests/${r.id}/visit/no-show`, { reason: "کسی در خانه نبود" }),
+        await post(t1.agent, `/api/requests/${r.id}/quote`, { priceItemId: await priceId(WINDOWS) })];
+      for (const x of tries) assert.deepEqual([x.status, x.body.message], [403, "INSIDE_CLOSED"]);
+      assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: fee.id } })).status, "accepted");
+    } finally { // the technician's own sign-in again, for the tests below
+      await prisma.session.updateMany({ where: { userId: t1.userId }, data: { impersonatedBy: null } });
+      await prisma.user.update({ where: { id: md.id }, data: { isOwner: false } });
+    }
+    assert.equal((await post(t1.agent, `/api/requests/${r.id}/visit/happened`)).status, 200);
   });
   it("no appointment, or one that is still ahead: the fee can't be charged in any way", async () => {
     for (const at of [null, 60]) {

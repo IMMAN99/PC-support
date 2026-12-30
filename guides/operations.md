@@ -61,7 +61,7 @@ Only an owner can do this: to help somebody who is stuck, or to see what they se
 2. Write the reason and a fresh code from your authenticator app.
 3. That person's pages open. The bar at the top says whose account you are in; «برگشت به حساب خودم» takes you back. After 30 minutes you go back by yourself.
 
-**Closed inside:** password, mobile number, email, username, the second step and deleting the account; buying credit, cashing out, the bank account number, confirming a finished job for a customer, and preparing or approving money; staff roles, adding or removing staff, recovery codes, prices and settings; accepting the rules and sending a job application; being shown as available for work, and the messages. Do these from your own account, or let the person do them.
+**Closed inside:** password, mobile number, email, username, the second step and deleting the account; buying credit, cashing out, the bank account number, confirming a finished job for a customer, anything that pays the technician at once (the visit fee, the urgent fee, finishing a job paid by hand), and preparing or approving money; staff roles, adding or removing staff, recovery codes, prices and settings; accepting the rules, and starting or sending a job application; being shown as available for work, and the messages. Do these from your own account, or let the person do them.
 
 **Where it is recorded:** «گزارش فعالیت» shows going in (with the reason), coming back, and everything you change there, under your own name with «از داخل حساب …». After 12 months the details are emptied and only your name stays. The history inside a request keeps the name of the account you were in, so look in «گزارش فعالیت» to see who really did it. The person gets no message about it.
 

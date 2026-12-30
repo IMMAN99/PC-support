@@ -1,4 +1,5 @@
-import { ConflictException } from "@nestjs/common";
+import { ConflictException, ForbiddenException } from "@nestjs/common";
+import { insideNow } from "../auth/acting.js";
 import { Prisma, type WalletReason } from "../generated/prisma/client.js";
 import { readSettings } from "../policy/load.js";
 import type { Tx } from "../jobs/jobs.js";
@@ -76,6 +77,8 @@ export async function walletOf(db: Tx | typeof prisma, technicianId: string, now
 
 export async function addWalletLine(tx: Tx, l: { technicianId: string; change: number; reason: WalletReason; quoteId?: string; payoutId?: string;
   availableAt?: Date; bankRef?: string; actorId?: string; note?: string | null }): Promise<void> {
+  // an owner inside another account pays nobody (auth/inside.ts); taking an earning back goes with a cancelled request
+  if (insideNow() && l.reason !== "earning_reversal") throw new ForbiddenException("INSIDE_CLOSED");
   await tx.techWalletEntry.create({ data: l });
 }
 

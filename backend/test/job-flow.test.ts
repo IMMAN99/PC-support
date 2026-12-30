@@ -2,7 +2,7 @@ import "./env.js";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { customerAgent, makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
+import { customerAgent, makeApp, makeInside, prisma, resetAll, resetRequests } from "./helpers.js";
 import { claimedRequest, type Customer, jobCast, post, priceId, SOFTWARE, type Tech, WINDOWS, accept, confirm, end, fullPrice, refuse } from "./job-helpers.js";
 import { giveLot } from "./money-helpers.js";
 import { balanceOf } from "../src/credits/ledger.js";
@@ -11,7 +11,7 @@ import { releaseHeldWork } from "../src/applications/transitions.js";
 
 describe("job money flow", () => {
   let app: INestApplication;
-  let t1: Tech, md2: Tech, md: { agent: import("./helpers.js").Agent };
+  let t1: Tech, md2: Tech, md: { agent: import("./helpers.js").Agent; id: string };
   before(async () => {
     app = await makeApp();
     await resetAll();
@@ -137,6 +137,21 @@ describe("job money flow", () => {
     assert.deepEqual([q.status, q.chargedBy, q.payMethod, q.tomanValue], ["charged", "direct", "direct", 630000]);
     const debt = await prisma.techWalletEntry.findFirstOrThrow({ where: { quoteId } });
     assert.deepEqual([debt.technicianId, debt.reason, debt.change], [t1.userId, "direct_job_share", -95000]);   // 15% of 630,000, rounded to 1,000
+  });
+  it("an owner inside the technician's account can't finish a directly paid job", async () => {
+    const { request, customer, quoteId } = await quoted({ type: "onsite" });
+    await fullPrice(() => cust(customer, request.code, quoteId, "accept", { pay: "direct" }));
+    await prisma.user.update({ where: { id: md.id }, data: { isOwner: true } });
+    await makeInside(t1.userId, md.id);
+    try {
+      const r = await post(t1.agent, `/api/requests/${request.id}/quotes/${quoteId}/done`);
+      assert.deepEqual([r.status, r.body.message], [403, "INSIDE_CLOSED"]);
+      assert.equal((await prisma.quote.findUniqueOrThrow({ where: { id: quoteId } })).status, "accepted");
+    } finally { // the technician's own sign-in again, for the tests below
+      await prisma.session.updateMany({ where: { userId: t1.userId }, data: { impersonatedBy: null } });
+      await prisma.user.update({ where: { id: md.id }, data: { isOwner: false } });
+    }
+    await end(t1, request.id);
   });
   it("direct pay with a company share of 0%: done works and nothing is owed", async () => {
     await prisma.setting.create({ data: { key: "jobs.company_share_percent", value: 0, updatedBy: "test" } });

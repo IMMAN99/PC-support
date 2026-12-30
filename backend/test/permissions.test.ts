@@ -434,7 +434,7 @@ const EXTRA: Record<string, [number, number]> = {
  * that the person's panel is open. For every other route somebody decides here whether it is open; a new one is closed until then.
  */
 const INSIDE: Record<string, "open" | "closed"> = {
-  "POST /api/applications/me/start":                      "open",
+  "POST /api/applications/me/start":                      "closed",
   "PUT /api/applications/me/profile":                     "open",
   "POST /api/applications/me/documents":                  "open",
   "DELETE /api/applications/me/documents/:id":            "open",

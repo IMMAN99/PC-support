@@ -39,7 +39,7 @@ export class MoneyAdminController {
   @Get("credits/:userId")
   @Can("balances.view")
   async customer(@Param("userId") userId: string) { // Better Auth user ids are not UUIDs
-    const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, phoneNumber: true } });
+    const u = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, phoneNumber: true, isOwner: true, banned: true } });
     if (!u) throw new NotFoundException("CUSTOMER_NOT_FOUND");
     const lots = await prisma.creditLot.findMany({ where: { userId }, orderBy: { createdAt: "desc" } });
     const sums = await prisma.ledgerEntry.groupBy({ by: ["lotId"], where: { lotId: { in: lots.map((l) => l.id) } }, _sum: { change: true } });
@@ -50,7 +50,7 @@ export class MoneyAdminController {
       prisma.creditAdjustment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 50 }),
       prisma.cashout.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true } }),
     ]);
-    return { id: u.id, name: shownName(u), phone: maskPhone(u.phoneNumber), ...balance,
+    return { id: u.id, name: shownName(u), phone: maskPhone(u.phoneNumber), isOwner: u.isOwner, banned: !!u.banned, ...balance,
       lots: lots.map((l) => ({ id: l.id, source: l.source, credits: l.credits, remaining: left.get(l.id) ?? 0, tomanPerCredit: l.tomanPerCredit, expiresAt: l.expiresAt, createdAt: l.createdAt })),
       ledger, adjustments, cashouts };
   }

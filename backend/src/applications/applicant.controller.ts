@@ -18,6 +18,7 @@ export class ApplicantController {
   get(@Session() s: UserSession) { return svc.overview(s.user.id); }
 
   @Post("start")
+  @OpenInside(false) // accepts the rules too
   @HttpCode(201)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   async start(@Session() s: UserSession, @Body() body: { acceptTerms?: unknown; acceptPrivacy?: unknown }, @Req() req: Request) { return { status: (await svc.start(s.user.id, body, req.ip ?? null)).status }; }

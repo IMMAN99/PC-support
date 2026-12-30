@@ -3,11 +3,11 @@ import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { loadEnv, loadPerson } from "../policy/load.js";
 import { numberNeeded } from "../policy/rules.js";
 import { hasPassword } from "../auth/security.controller.js";
+import { INSIDE_MS } from "../auth/inside.js";
 import { AnySignIn } from "../auth/full-sign-in.guard.js";
 import { accountOf, isFull, setupOnly } from "../auth/proofs.js";
 import { prisma } from "../prisma.js";
 
-const INSIDE_MS = 30 * 60_000; // same as inside.ts
 
 /** Any signed-in account (the global guard rejects anonymous requests). */
 @Controller("me")
