@@ -53,6 +53,18 @@ Stop each with **Ctrl + C**. Order doesn't matter, but if the API is stopped the
 | Remove sample data | `cd backend` → `npm run seed:demo -- --remove` |
 | Search statistics | See §7b. Search text is never logged |
 
+## 3b. Going into another person's account
+
+Only an owner can do this: to help somebody who is stuck, or to see what they see. Never into another owner's account, a blocked account or your own.
+
+1. Press «ورود به حساب» beside the person's name: staff on «مدیرها», a technician on the page of their application, a customer on «اعتبار مشتری‌ها».
+2. Write the reason and a fresh code from your authenticator app.
+3. That person's pages open. The bar at the top says whose account you are in; «برگشت به حساب خودم» takes you back. After 30 minutes you go back by yourself.
+
+**Closed inside:** password, mobile number, email, username, the second step and deleting the account; buying credit, cashing out, the bank account number, confirming a finished job for a customer, and preparing or approving money; staff roles, adding or removing staff, recovery codes, prices and settings; accepting the rules and sending a job application; being shown as available for work, and the messages. Do these from your own account, or let the person do them.
+
+**Where it is recorded:** «گزارش فعالیت» shows going in (with the reason), coming back, and everything you change there, under your own name with «از داخل حساب …». After 12 months the details are emptied and only your name stays. The history inside a request keeps the name of the account you were in, so look in «گزارش فعالیت» to see who really did it. The person gets no message about it.
+
 ## 4. Automatic clean-up (retention)
 
 Runs when the API starts and once a day; you can also run it by hand in `backend`: `npm run retention:run`.
