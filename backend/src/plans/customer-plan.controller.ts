@@ -9,6 +9,7 @@ import { normDevice } from "../jobs/jobs.js";
 import { lockUser } from "../credits/ledger.js";
 import { writeAudit } from "../audit/audit.js";
 import type { Subscription } from "../generated/prisma/client.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 
 /** One registered-computer change per (30 days / limit) since the last counted change. shortcut: spacing, not a true count; fine for the default 1. */
 export function canChangeDevices(m: Subscription, limit: number, now = new Date()): boolean {
@@ -18,6 +19,7 @@ export function canChangeDevices(m: Subscription, limit: number, now = new Date(
 
 /** The customer's plan (design §10, §12). */
 @Controller("customer/plan")
+@OpenInside()
 @UseGuards(CustomerGuard)
 export class CustomerPlanController {
   @Get()

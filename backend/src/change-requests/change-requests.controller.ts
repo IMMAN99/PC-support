@@ -5,6 +5,7 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request, Response } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 import { writeAudit } from "../audit/audit.js";
 import { config } from "../config.js";
 import { streamStoredFile } from "../documents/serve.js";
@@ -15,6 +16,7 @@ import * as svc from "./change-requests.service.js";
 type AdminReq = Request & { session: { user: { id: string } } };
 
 @Controller("technician/change-requests")
+@OpenInside()
 @UseGuards(TechnicianGuard) // name requests are open to applicants; the service keeps document subjects approved-only
 export class TechnicianChangeRequestsController {
   @Get()
@@ -33,6 +35,7 @@ export class TechnicianChangeRequestsController {
 }
 
 @Controller("admin/change-requests")
+@OpenInside()
 @AdminOnly()
 export class AdminChangeRequestsController {
   @Get()

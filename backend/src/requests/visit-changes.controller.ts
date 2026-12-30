@@ -2,6 +2,7 @@ import { Body, Controller, ForbiddenException, HttpCode, Param, ParseUUIDPipe, P
 import type { Request } from "express";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
 import { assigneeRequest } from "../jobs/jobs.js";
 import { Can } from "../policy/can.decorator.js";
@@ -17,6 +18,7 @@ const addressOf = (b: Body) => ({ address: str(b, "address", 5, 300)!, neighbour
 
 /** The technician of an in-person request. */
 @Controller("requests/:id")
+@OpenInside()
 export class VisitChangesController {
   private async mine(id: string, s: UserSession): Promise<string> {
     const actor = await requestActor(s.user as never, id, "requests.view_all");
@@ -57,6 +59,7 @@ export class VisitChangesController {
 
 /** The city lead: the same for every in-person request. */
 @Controller("admin/onsite/:id")
+@OpenInside()
 @AdminOnly()
 export class AdminVisitChangesController {
   @Post("to-office")
@@ -89,6 +92,7 @@ export class AdminVisitChangesController {
 
 /** The customer's answer to a home visit instead of the office. */
 @Controller("customer/requests/:code")
+@OpenInside()
 @UseGuards(CustomerGuard)
 export class CustomerHomeOfferController {
   @Post("home")

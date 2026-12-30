@@ -4,6 +4,7 @@ import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import { prisma } from "../prisma.js";
 import { TechWorkGuard } from "../technicians/tech-work.js";
 import { linkOf, waitingFor } from "./kinds.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 
 /** A worker's own messages: approved technicians and staff. Everyone reads only their own. */
 @Controller("messages")
@@ -11,6 +12,7 @@ import { linkOf, waitingFor } from "./kinds.js";
 export class MessagesController {
   /** Open panels ask every 20 seconds, which is also how the server knows the panel is open. Not counted against the shared address, like the availability signal. */
   @Get()
+  @OpenInside(false)
   @SkipThrottle()
   async list(@Session() s: UserSession) {
     const userId = s.user.id, lastSeenAt = new Date();

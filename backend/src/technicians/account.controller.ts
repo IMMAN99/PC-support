@@ -6,6 +6,7 @@ import { list, text } from "../applications/applicant.service.js";
 import { requiredDocuments, SKILLS, TOOLS } from "../applications/rules.js";
 import { listFor } from "../change-requests/change-requests.service.js";
 import { ApprovedTechnicianGuard } from "./approved.guard.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 
 const FIELDS = ["skills", "tools", "onSite", "serviceArea", "preferredHours"] as const;
 /** Reviewed at application time; after approval they change only through the admin. */
@@ -15,6 +16,7 @@ const view = (p: { skills: string[]; tools: string[]; onSite: boolean; serviceAr
   Object.fromEntries(FIELDS.map((k) => [k, p[k]]));
 
 @Controller("technician")
+@OpenInside()
 @UseGuards(ApprovedTechnicianGuard)
 export class TechnicianAccountController {
   @Get("account")

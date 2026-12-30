@@ -12,6 +12,7 @@ import { assertCan } from "../policy/can.decorator.js";
 import { readSkip, type Skip } from "../policy/skip.js";
 import { overDebtLimit } from "../wallet/wallet.js";
 import { staffMoneyView } from "../jobs/jobs.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 
 const SUMMARY = { id: true, code: true, type: true, category: true, os: true, tool: true, description: true, createdAt: true, isSample: true,
   escalationNote: true, priority: true, urgent: true, urgentUntil: true,
@@ -27,6 +28,7 @@ function toSummary(names: Map<string, string>) {
 }
 
 @Controller()
+@OpenInside()
 @UseGuards(TechWorkGuard)
 export class QueueController {
   @Get("queue")
@@ -76,6 +78,7 @@ export async function requestActor(user: { id: string; role?: string | null }, r
 
 /** Assignee (approved technician) or admin. Contact details are returned here only, and each view is audited. */
 @Controller("requests")
+@OpenInside()
 export class RequestDetailController {
   /** The request, if this person may see it; `closed`: the job is over for its technician, so contact details are for staff only. */
   private async visible(id: string, s: UserSession) {

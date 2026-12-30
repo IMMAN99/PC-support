@@ -4,8 +4,10 @@ import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { cleanQuestion } from "./clean.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 
 @Controller("guide-questions")
+@OpenInside()
 export class GuideQuestionsController {
   /** Public: one question to the guide, sent only after the visitor ticked the permission. Nothing about the visitor is kept. */
   @Post()

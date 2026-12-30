@@ -3,12 +3,14 @@ import { Can } from "../policy/can.decorator.js";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 import { ApprovedTechnicianGuard } from "../technicians/approved.guard.js";
 import * as svc from "./leave.service.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 
 @Controller("technician/leave")
+@OpenInside()
 @UseGuards(ApprovedTechnicianGuard)
 export class TechnicianLeaveController {
   @Get()
@@ -29,6 +31,7 @@ export class TechnicianLeaveController {
 }
 
 @Controller("admin/leave")
+@OpenInside()
 @AdminOnly()
 export class AdminLeaveController {
   @Get()
