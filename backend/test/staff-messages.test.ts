@@ -9,6 +9,7 @@ import { createAdmin } from "../src/cli/create-admin.js";
 import { config } from "../src/config.js";
 import { eraseOldStaffMessages } from "../src/retention/retention.js";
 import { notify } from "../src/staff-messages/notify.js";
+import { setAccess } from "./old-roles.js";
 
 type Item = { id: string; kind: string; code: string | null; count: number | null; rush: string | null; link: string; createdAt: string; unread: boolean };
 const list = async (a: Agent) => (await a.get("/api/messages").expect(200)).body as { unread: number; items: Item[] };
@@ -109,9 +110,9 @@ describe("a worker's own messages", () => {
   it("a lost role hides the messages of that role", async () => {
     await notify(prisma, "office_opened", "2026-12-26", [support.id]);
     assert.equal((await list(support.agent)).unread, 1);
-    await prisma.staffRoleGrant.deleteMany({ where: { userId: support.id } });
+    await setAccess(support.id, []);
     assert.deepEqual(await list(support.agent), { unread: 0, items: [] });
-    await prisma.staffRoleGrant.create({ data: { userId: support.id, role: "support", grantedBy: md.id, reason: "test" } });
+    await setAccess(support.id, ["support"]);
   });
   it("only workers may ask: no visitor, customer, stopped technician or admin without two-step", async () => {
     await request(app.getHttpServer()).get("/api/messages").expect(401);

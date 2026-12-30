@@ -208,7 +208,7 @@ const MATRIX: Record<string, Cells> = {
   "POST /api/admin/requests/:id/cancel":                 ADMIN_ONLY(404),
   "POST /api/admin/requests/:id/online":                 ADMIN_ONLY(404),
   "GET /api/admin/staff":                                ADMIN_ONLY(200),
-  "PUT /api/admin/staff/:userId/roles":                  ADMIN_ONLY(400), // the probe body has no roles
+  "PUT /api/admin/staff/:userId/jobs":                  ADMIN_ONLY(400), // the probe body has no jobs
   "GET /api/admin/settings":                             ADMIN_ONLY(200),
   "PUT /api/admin/settings/:key":                        ADMIN_ONLY(404), // the probe key "terms" is not a setting
   "POST /api/account/password":                          row(401, 400, 400, 403, 400), // the probe body has no password
@@ -231,7 +231,7 @@ const EXTRA: Record<string, [number, number]> = {
   "DELETE /api/account/email":                              [409, 403],
   "GET /api/me/permissions":                                [200, 200],
   "GET /api/admin/staff":                                   [403, 403],
-  "PUT /api/admin/staff/:userId/roles":                     [403, 403],
+  "PUT /api/admin/staff/:userId/jobs":                     [403, 403],
   "GET /api/admin/settings":                                [403, 403],
   "PUT /api/admin/settings/:key":                           [403, 403],
   "GET /api/policies":                                      [200, 200],
@@ -553,7 +553,7 @@ const INSIDE: Record<string, "open" | "closed"> = {
   "POST /api/admin/requests/:id/unassign":                "open",
   "POST /api/admin/requests/:id/cancel":                  "open",
   "POST /api/admin/requests/:id/online":                  "open",
-  "PUT /api/admin/staff/:userId/roles":                   "closed",
+  "PUT /api/admin/staff/:userId/jobs":                   "closed",
   "PUT /api/admin/settings/:key":                         "closed",
   "POST /api/account/password":                           "closed",
   "POST /api/account/sms-step":                           "closed",

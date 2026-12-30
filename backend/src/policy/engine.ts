@@ -1,15 +1,14 @@
 /** Pure policy evaluator: named allow/deny rules over person, action, record and settings. Deny wins; no match is a refusal. */
 
-export const STAFF_ROLES = [
-  "md", "head_of_ops", "dispatcher", "support", "quality_trust", "recruiter_training",
-  "finance_manager", "billing", "product_tech", "growth", "city_lead", "technician_work",
-] as const;
-export type StaffRole = (typeof STAFF_ROLES)[number];
-
 export type Person = {
   id: string;
   accountType: "customer" | "technician" | "staff";
-  roles: StaffRole[];
+  /** The admin level («مدیر کل»): every action the safety rules allow. */
+  admin: boolean;
+  /** What they were given: jobs and `manager:<department>` (jobs.ts). */
+  jobs: string[];
+  /** What those jobs open. */
+  actions: ReadonlySet<string>;
   /** Set only by the server command (cli/owner.ts). */
   owner: boolean;
   totp: boolean;

@@ -7,6 +7,7 @@ import { AppModule } from "../src/app.module.js";
 import { setupApp } from "../src/setup-app.js";
 import { AdminOnly } from "../src/auth/admin-only.decorator.js";
 import { Roles } from "@thallesp/nestjs-better-auth";
+import { setAccess } from "./old-roles.js";
 import { adminWithTotp, approvedTechnician, createAdmin, createRequest, type Agent, makeApp, ORIGIN, PASSWORD, prisma, resetAll,
   resetRequests, signIn } from "./helpers.js";
 
@@ -25,8 +26,7 @@ describe("policy guard on staff routes", () => {
     md = (await adminWithTotp(app, "md@example.test")).agent;
     dispatcher = (await adminWithTotp(app, "dispatch@example.test")).agent;
     dispatcherId = (await prisma.user.findUniqueOrThrow({ where: { email: "dispatch@example.test" } })).id;
-    await prisma.staffRoleGrant.deleteMany({ where: { userId: dispatcherId } });
-    await prisma.staffRoleGrant.create({ data: { userId: dispatcherId, role: "dispatcher", grantedBy: "test", reason: "test" } });
+    await setAccess(dispatcherId, ["dispatcher"]);
   });
   after(async () => { await app.close(); });
 
@@ -42,8 +42,7 @@ describe("policy guard on staff routes", () => {
     const id = (await prisma.technicianApplication.findUniqueOrThrow({ where: { userId: t.userId } })).id;
     const ops = (await adminWithTotp(app, "ops@example.test")).agent;
     const opsId = (await prisma.user.findUniqueOrThrow({ where: { email: "ops@example.test" } })).id;
-    await prisma.staffRoleGrant.deleteMany({ where: { userId: opsId } });
-    await prisma.staffRoleGrant.create({ data: { userId: opsId, role: "head_of_ops", grantedBy: "test", reason: "test" } });
+    await setAccess(opsId, ["head_of_ops"]);
     const seen = await ops.get(`/api/admin/applications/${id}`), full = await md.get(`/api/admin/applications/${id}`);
     assert.deepEqual([seen.status, seen.body.user.id, seen.body.documents], [200, t.userId, []]);
     assert.ok(full.body.documents.length > 0);
@@ -83,24 +82,23 @@ describe("policy guard on staff routes", () => {
     const listed = async () => [await md.get("/api/admin/technicians"), await md.get("/api/admin/onsite/technicians")].map((x) => (x.body as { id: string }[]).some((u) => u.id === dispatcherId));
     assert.deepEqual(await listed(), [false, false]);
 
-    await prisma.staffRoleGrant.create({ data: { userId: dispatcherId, role: "technician_work", grantedBy: "test", reason: "test" } });
+    await setAccess(dispatcherId, ["dispatcher", "technician_work"]);
     assert.deepEqual(await listed(), [true, true]);
     assert.equal((await dispatcher.get("/api/queue")).status, 200);
     assert.equal((await dispatcher.post(`/api/queue/${r.id}/claim`).set("Origin", ORIGIN).send({})).status, 200);
     await prisma.serviceRequest.deleteMany({ where: { id: { in: [r.id, onsite.id] } } });
-    await prisma.staffRoleGrant.deleteMany({ where: { userId: dispatcherId, role: "technician_work" } });
+    await setAccess(dispatcherId, ["dispatcher"]);
   });
 
   it("staff without requests.view_all are refused a request's details; without requests.cancel, cancelling it", async () => {
     const r = await createRequest(app);
     const { agent: support } = await adminWithTotp(app, "support@example.test");
     const supportId = (await prisma.user.findUniqueOrThrow({ where: { email: "support@example.test" } })).id;
-    await prisma.staffRoleGrant.deleteMany({ where: { userId: supportId } });
-    await prisma.staffRoleGrant.create({ data: { userId: supportId, role: "support", grantedBy: "test", reason: "test" } });
+    await setAccess(supportId, ["support"]);
     assert.equal((await support.get(`/api/requests/${r.id}`)).status, 200);
     const cancel = await support.post(`/api/requests/${r.id}/move`).set("Origin", ORIGIN).send({ to: "cancelled", reason: "تست لغو" });
     assert.deepEqual([cancel.status, cancel.body.message], [403, "POLICY_DENIED:no-rule"]);
-    await prisma.staffRoleGrant.deleteMany({ where: { userId: supportId } });
+    await setAccess(supportId, []);
     const view = await support.get(`/api/requests/${r.id}`);
     assert.deepEqual([view.status, view.body.message], [403, "POLICY_DENIED:no-rule"]);
   });
@@ -109,7 +107,7 @@ describe("policy guard on staff routes", () => {
     const { agent } = await adminWithTotp(app, "stale@example.test");
     const id = (await prisma.user.findUniqueOrThrow({ where: { email: "stale@example.test" } })).id;
     assert.equal((await agent.get("/api/admin/audit")).status, 200);
-    await prisma.staffRoleGrant.deleteMany({ where: { userId: id } });
+    await setAccess(id, []);
     const res = await agent.get("/api/admin/audit");
     assert.equal(res.status, 403);
     assert.equal(res.body.message, "POLICY_DENIED:no-rule");

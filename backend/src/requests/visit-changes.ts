@@ -41,9 +41,8 @@ export async function cannotGo(id: string, technicianId: string) {
   if (await prisma.staffMessage.count({ where: { kind: "visit_stuck", target: id } })) return r; // said already; a new time or technician deletes it
   return apply(id, r.status, { assigneeId: technicianId, appointmentAt: r.appointmentAt }, {}, technicianId, r.status, "technician can't go", "request.visit_stuck",
     { before: async (tx) => {
-      const leads = (await holders(tx, "onsite.assign")).filter((p) => p !== technicianId);
       await lockLiveQuotes(tx, id);
-      await notify(tx, "visit_stuck", id, leads.length ? leads : await holders(tx, "onsite.assign", undefined, "md"), { by: technicianId, code: r.code }); // the only city lead's own visit goes to the managing director
+      await notify(tx, "visit_stuck", id, await holders(tx, "onsite.assign", undefined, [technicianId]), { by: technicianId, code: r.code });
     } });
 }
 

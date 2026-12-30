@@ -290,6 +290,7 @@ model User {
   changeRequests    ChangeRequest[]
   leaveRequests     LeaveRequest[]
   staffRoles        StaffRoleGrant[]
+  staffJobs         StaffJob[]
   creditLots        CreditLot[]
   ledgerEntries     LedgerEntry[]
   payments          Payment[]
@@ -562,6 +563,20 @@ model StaffRoleGrant {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("staff_role_grant")
+}
+
+/// One job of one staff member, or a department they manage (src/policy/jobs.ts). Rows of staff_role_grant other than `md` are the roles from before and are not read.
+model StaffJob {
+  id        String   @id @default(uuid())
+  userId    String
+  job       String
+  grantedBy String
+  grantedAt DateTime @default(now())
+  reason    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, job])
+  @@map("staff_job")
 }
 
 /// Company settings read by the policy engine; only md may change them (audited).

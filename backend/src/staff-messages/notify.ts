@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, type ServiceRequest } from "../generated/prisma/client.js";
-import { decide, type StaffRole } from "../policy/engine.js";
+import { decide, type Person } from "../policy/engine.js";
+import { actionsOf, isManager } from "../policy/jobs.js";
 import { loadEnv } from "../policy/load.js";
 import { type Action, RULES } from "../policy/rules.js";
 import { ACTIVE } from "../requests/rules.js";
@@ -26,35 +27,36 @@ export async function notify(tx: Db, kind: Kind, target: string, to: readonly st
       "readAt" = NULL, "smsAt" = NULL, "smsTries" = 0, "smsRetryAt" = NULL`;
 }
 
-/** Staff who may do `action` on `record` by their own role (`role`: only that role). The managing director may do everything, so gets it only when nobody else can. */
-export async function holders(tx: Db, action: Action, record?: Record<string, unknown>, role?: StaffRole): Promise<string[]> {
-  const { own, md } = await able(tx, action, record);
-  const mine = role ? own.filter((p) => p.roles.includes(role)) : own;
-  return (mine.length ? mine : md).map((p) => p.id);
+/** Staff who may do `action` on `record`, without `except`: those who have the job by name; a department manager only when nobody has it, an admin only when no manager can. */
+export async function holders(tx: Db, action: Action, record?: Record<string, unknown>, except: readonly (string | null)[] = []): Promise<string[]> {
+  for (const tier of await able(tx, action, record)) {
+    const ids = tier.filter((id) => !except.includes(id));
+    if (ids.length) return ids;
+  }
+  return [];
 }
-async function able(tx: Db, action: Action, record?: Record<string, unknown>) {
+async function able(tx: Db, action: Action, record?: Record<string, unknown>): Promise<[named: string[], managers: string[], admins: string[]]> {
   const env = await loadEnv(tx), people = await staffPeople(tx);
-  const may = (p: (typeof people)[number], roles: StaffRole[]) => decide(RULES, { person: { ...p, roles }, action, record, env }).allowed;
-  return { own: people.filter((p) => may(p, p.roles.filter((r) => r !== "md"))), md: people.filter((p) => p.roles.includes("md") && may(p, p.roles)) };
+  const may = (as: (p: Person) => Pick<Person, "admin" | "actions">) => people.filter((p) => decide(RULES, { person: { ...p, ...as(p) }, action, record, env }).allowed).map((p) => p.id);
+  return [may((p) => ({ admin: false, actions: actionsOf(p.jobs.filter((j) => !isManager(j))) })), may((p) => ({ admin: false, actions: p.actions })), may((p) => p)];
 }
 
 type Row = Pick<ServiceRequest, "id" | "customerId" | "code" | "type" | "status" | "assigneeId" | "appointmentAt" | "urgentUntil">;
 const QUEUE = ["new", "escalated"];
 const SMS_SEEN_HOURS = 12;
 
-/** A request waits for a technician: everyone who may take it, and for an in-person one also the city lead. */
+/** A request waits for a technician: everyone who may take it, and for an in-person one also those who assign visits. */
 async function queued(tx: Db, r: Row, by: string | null, leaving: string | null): Promise<void> {
   const techs = await tx.$queryRaw<{ id: string }[]>`SELECT u.id FROM "user" u JOIN technician_application a ON a."userId" = u.id AND a.status = 'approved' LEFT JOIN technician_profile p ON p."userId" = u.id
     WHERE u.role = 'technician' AND u.banned IS NOT TRUE AND (${r.type === "remote"} OR p."onSite") AND (${r.status === "new"} OR u."isSenior")`;
-  const { own, md } = await able(tx, "requests.work");
-  const others = (ids: string[]) => ids.filter((id) => id !== leaving && id !== by && id !== r.customerId); // the one it was taken from hears that instead; nobody takes their own
-  const could = others([...techs.map((t) => t.id), ...own.map((p) => p.id)]), to = could.length ? could : others(md.map((p) => p.id));
+  const [named, managers, admins] = await able(tx, "requests.work"), except = [leaving, by, r.customerId]; // the one it was taken from hears that instead; nobody takes their own
+  const others = (ids: string[]) => ids.filter((id) => !except.includes(id));
+  const to = [others([...techs.map((t) => t.id), ...named]), others(managers), others(admins)].find((ids) => ids.length) ?? [];
   // an SMS only for those who could take it now: switched to available, here lately, no job in hand, not over the debt limit
   const ready = await couldTakeNow(tx, to, new Date(Date.now() - SMS_SEEN_HOURS * 3_600_000));
   const o = { by, code: r.code, rush: r.urgentUntil && r.urgentUntil > new Date() ? "urgent" as const : null };
-  // one message for a person with both jobs: as city lead they have to act even when they can't take it themselves
-  const leads = r.type === "onsite" ? others(await holders(tx, "onsite.assign")) : [];
-  const city = r.type !== "onsite" || leads.length ? leads : others(md.map((p) => p.id)); // the only lead's own visit goes to the admins
+  // one message for a person with both jobs: as the one who assigns visits they have to act even when they can't take it themselves
+  const city = r.type === "onsite" ? await holders(tx, "onsite.assign", undefined, except) : [];
   await notify(tx, "request_new", r.id, ready.filter((id) => !city.includes(id)), o);
   await notify(tx, "request_new", r.id, to.filter((id) => !ready.includes(id) && !city.includes(id)), { ...o, sms: false });
   await notify(tx, "onsite_waiting", r.id, city, o);

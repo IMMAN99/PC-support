@@ -229,7 +229,7 @@ export class CustomerController {
       await tx.requestEvent.create({ data: { requestId: r.id, fromStatus: r.status, toStatus: r.status, byCustomer: true, actorId: s.user.id, note: `روز تازه: ${chosen.preferredDate}، ${chosen.preferredSlot}` } });
       await tellMoved(tx, r, await tx.serviceRequest.findUniqueOrThrow({ where: { id: r.id } }), s.user.id);
       // it had a confirmed time: customer service confirms the new one; before that its technician sets it, as always
-      if (r.status === "appointment_scheduled") await notify(tx, "day_chosen", r.id, await holders(tx, "reservations.handle", undefined, "support"), { code: r.code });
+      if (r.status === "appointment_scheduled") await notify(tx, "day_chosen", r.id, await holders(tx, "reservations.handle"), { code: r.code });
     });
     await writeAudit({ action: "customer.day_changed", actorId: s.user.id, target: r.id, ip: req.ip ?? null });
     return { code: r.code };

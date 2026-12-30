@@ -197,7 +197,7 @@ describe("technician onboarding", () => {
     const list = await admin.get("/api/admin/admins");
     assert.equal(list.body.length, 2);
     assert.equal(list.body[1].phoneConfirmed, false);
-    assert.equal(await prisma.staffRoleGrant.count({ where: { userId: add.body.id } }), 0, "a new staff account starts without access");
+    assert.equal(await prisma.staffRoleGrant.count({ where: { userId: add.body.id } }) + await prisma.staffJob.count({ where: { userId: add.body.id } }), 0, "a new staff account starts without access");
     await prisma.user.update({ where: { id: add.body.id }, data: { phoneNumber: "09120000001", phoneNumberVerified: true } });
     const again = (await admin.get("/api/admin/admins")).body[1];
     assert.deepEqual([again.phoneConfirmed, "phoneNumber" in again], [true, false]); // yes or no, never the number

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, type Agent, makeApp, prisma, resetAll, resetRequests } from "./helpers.js";
 import { bucketOf, buckets, periodRange } from "../src/stats/request-stats.js";
+import { setAccess } from "./old-roles.js";
 
 // Tehran = UTC+03:30. 2026-12-15 is a Tuesday; the week began Saturday 2026-12-12.
 const tehran = (wall: string) => new Date(`${wall}+03:30`);
@@ -60,8 +61,7 @@ describe("GET /api/admin/stats", () => {
     dispatcher = (await adminWithTotp(app, "dispatch2@example.test")).agent;
     for (const [email, role] of [["growth@example.test", "growth"], ["dispatch2@example.test", "dispatcher"]] as const) {
       const id = (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
-      await prisma.staffRoleGrant.deleteMany({ where: { userId: id } });
-      await prisma.staffRoleGrant.create({ data: { userId: id, role, grantedBy: "test", reason: "test" } });
+      await setAccess(id, [role]);
     }
     const base = { description: "متن خصوصی", customerName: "نام خصوصی", customerPhone: "09120000001", address: "نشانی خصوصی" };
     await prisma.serviceRequest.createMany({ data: [

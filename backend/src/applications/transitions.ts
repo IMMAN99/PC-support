@@ -55,7 +55,7 @@ export async function releaseHeldWork(tx: Prisma.TransactionClient, userId: stri
     await tx.requestEvent.create({ data: { requestId: r.id, actorId: adminId, fromStatus: r.status, toStatus: "new", note: `${who} ${to}; returned to queue` } });
     await tx.auditLog.create({ data: { action: "request.unassigned", actorId: adminId, target: r.id, details: { from: r.status, to: "new", reason: `${who}_${to}` } } });
     await tellMoved(tx, { ...r, assigneeId: null }, await tx.serviceRequest.findUniqueOrThrow({ where: { id: r.id } }), adminId); // not to the one who was stopped
-    if (r.closureAt && r.appointmentAt) await notify(tx, "lost_sms_failed", r.id, await holders(tx, "reservations.handle", undefined, "support"), { by: adminId, code: r.code });
+    if (r.closureAt && r.appointmentAt) await notify(tx, "lost_sms_failed", r.id, await holders(tx, "reservations.handle"), { by: adminId, code: r.code });
   }
   await tx.session.deleteMany({ where: { userId } });
 }
