@@ -80,7 +80,7 @@ export function CustomerCredits() {
 
         {c.inProcess.length > 0 && <section className="card">
           <h2><Icon name="clock" />در جریان</h2>
-          <ul className="plain">{c.inProcess.map((x, i) => <li key={i}><Link className="process-row" to={`/customer/requests/${x.code}`}>
+          <ul className="plain">{c.inProcess.map((x, i) => <li key={i}><Link className="process-row" to={`/dashboard/my/requests/${x.code}`}>
             <span><strong>{x.kind === "visit_fee" ? "هزینهٔ آمدن کارشناس" : x.kind === "urgent_fee" ? "هزینهٔ فوری" : timesName(x.title, x.quantity)}</strong> · <span className="mono nw">{x.code}</span></span>
             <span className="nw">{n(x.credits)} اعتبار</span>
             <span className="muted small">{waits(x, c.confirmHours)}</span>
@@ -102,7 +102,7 @@ export function CustomerCredits() {
           <button type="button" className="btn btn-primary" disabled={buy.busy || !customOk} onClick={() => pay(customN)}>پرداخت با زرین‌پال</button>
           <ErrorNote error={buy.error} />
           <p className="muted small">برای کار از راه دور هیچ‌وقت مستقیم به کارشناس پول نده؛ همهٔ پرداخت‌ها از طریق سایت است.</p>
-          <p className="muted small">اگر کاری انجام نشود یا اعتراضت پذیرفته شود، اعتبارش برمی‌گردد. اعتبار خریداری‌شده و اعتبار طرح را نمی‌توانی از پنل برداشت کنی؛ فقط اعتبار پولی‌ای که بعد از پذیرش اعتراض یا با تصمیم پشتیبانی برگشته قابل برداشت است. برای انصراف از خرید با <a href="tel:+982188972211" dir="ltr" className="nw">۰۲۱-۸۸۹۷۲۲۱۱</a> تماس بگیر. {site ? <a href={`${site}terms.html`} target="_blank" rel="noreferrer">شرایط استفاده</a> : "شرایط استفاده"}</p>
+          <p className="muted small">اگر کاری انجام نشود یا اعتراضت پذیرفته شود، اعتبارش برمی‌گردد. اعتبار خریداری‌شده و اعتبار طرح را نمی‌توانی از داشبورد برداشت کنی؛ فقط اعتبار پولی‌ای که بعد از پذیرش اعتراض یا با تصمیم پشتیبانی برگشته قابل برداشت است. برای انصراف از خرید با <a href="tel:+982188972211" dir="ltr" className="nw">۰۲۱-۸۸۹۷۲۲۱۱</a> تماس بگیر. {site ? <a href={`${site}terms.html`} target="_blank" rel="noreferrer">شرایط استفاده</a> : "شرایط استفاده"}</p>
         </section>
 
         {(c.cashable > 0 || open) && <section className="card">

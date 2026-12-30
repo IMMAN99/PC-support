@@ -41,7 +41,7 @@ One server is enough at this size: the API, PostgreSQL and a reverse proxy (Cadd
 | `BETTER_AUTH_URL` | `http://127.0.0.1:3000` | The real `https://` address. Sign-in cookies then become secure-only. **Verify** after the switch |
 | SMS and email | Written to the dev outbox | Sent through the providers from H-4/H-5 |
 | Website → API address | Same origin through `preview_server.py` | Same origin through the reverse proxy (preferred), or `POSHTIBAN_API_BASE` at build time |
-| Website → portal address (login menu) | Default `http://127.0.0.1:5173` when the site runs on `127.0.0.1`/`localhost` | Set `portalBase` in `window.POSHTIBAN_CONFIG` (the build script writes only `apiBase` today). Without it the login, «پنل من» and «همکاری با ما» items stay hidden |
+| Website → portal address (login menu) | Default `http://127.0.0.1:5173` when the site runs on `127.0.0.1`/`localhost` | Set `portalBase` in `window.POSHTIBAN_CONFIG` (the build script writes only `apiBase` today). Without it the login, «داشبورد» and «همکاری با ما» items stay hidden |
 | Portal → API address | Vite forwards `/api` | The reverse proxy forwards `/api` |
 | One site for sign-in | Website, portal and API on different local ports (cookies are shared between ports on `127.0.0.1`) | Website, portal and `/api` on **one domain** (or sub-domains of one parent domain). The sign-in cookie is not shared between the website and the portal, so staff sign-ins never reach the public site; a customer who is signed in on the website opens the portal through a one-time ticket (`/api/portal-link`, on both addresses; `BETTER_AUTH_URL` must be the website's address) and isn't asked for a second code. Decide the layout in H-3; then test sign-in on the website and the portal together |
 | Security headers | API: `nosniff`; local servers only | Proxy adds HTTPS-only (HSTS), frame and content-security headers |
@@ -50,7 +50,7 @@ One server is enough at this size: the API, PostgreSQL and a reverse proxy (Cadd
 ## 4. Before launch (checklist)
 
 - [ ] All S6 checks pass on the server itself (`npm test`, audit, smoke).
-- [ ] Customer panel (Part B): a real SMS provider is connected and tried with a real phone; the staff cookie does not reach the public site; a customer signed in on the website opens «پنل من» and «خرید اعتبار» without a second code, and signing out on the website signs out the portal too; the customer session length is confirmed (built as the same sliding 7 days as staff, not the 30 days *(example)* in the spec).
+- [ ] Customer panel (Part B): a real SMS provider is connected and tried with a real phone; the staff cookie does not reach the public site; a customer signed in on the website opens «داشبورد» and «خرید اعتبار» without a second code, and signing out on the website signs out the portal too; the customer session length is confirmed (built as the same sliding 7 days as staff, not the 30 days *(example)* in the spec).
 - [ ] Fresh database with migrations; **no** sample data (`seed:demo` refuses production anyway); first admin created on the server; TOTP on.
 - [ ] Automatic daily backup of the database **and** `storage/private`, copied off the server; one restore tested.
 - [ ] Uptime check (a free external monitor or the provider's) that alerts you when the site or `/api/health` stops answering.

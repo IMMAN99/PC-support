@@ -6,7 +6,7 @@ import { type Agent, approvedTechnician, adminWithTotp, customerAgent, makeApp, 
 import { config } from "../src/config.js";
 
 const STATE = "s".repeat(32);
-const page = async (agent: Agent, to = "/customer/credits?need=30", state = STATE) => {
+const page = async (agent: Agent, to = "/dashboard/my/credits?need=30", state = STATE) => {
   const r = await agent.get("/api/portal-link").query({ to, state });
   assert.equal(r.status, 200);
   assert.match(r.headers["content-type"], /text\/html/);
@@ -26,7 +26,7 @@ describe("one-time link: a customer signed in on the website arrives signed in a
   it("the ticket signs in the same customer, once", async () => {
     const c = await customerAgent(app), portal = fresh(), second = fresh();
     const { path, ticket } = await page(c.agent);
-    assert.equal(path, "/customer/credits?need=30");
+    assert.equal(path, "/dashboard/my/credits?need=30");
     assert.equal((await spend(portal, ticket!)).status, 200);
     assert.equal((await portal.get("/api/me")).body.id, c.userId);
     assert.equal((await spend(second, ticket!)).status, 400);
@@ -54,7 +54,7 @@ describe("one-time link: a customer signed in on the website arrives signed in a
     assert.equal((await spend(fresh(), later)).status, 400);
   });
   it("signed out: the same page without a ticket", async () => {
-    assert.deepEqual(await page(fresh()), { path: "/customer/credits?need=30", ticket: null, hash: "" });
+    assert.deepEqual(await page(fresh()), { path: "/dashboard/my/credits?need=30", ticket: null, hash: "" });
   });
   it("a worker arrives with what the website proved, never more; nobody can make a ticket themselves", async () => {
     const admin = (await adminWithTotp(app)).agent;
@@ -84,23 +84,25 @@ describe("one-time link: a customer signed in on the website arrives signed in a
   });
   it("no ticket without the portal's secret, and a strange secret is never written back", async () => {
     const c = await customerAgent(app);
-    for (const state of ["", "short", "x".repeat(65), "a".repeat(30) + "\"><b>"]) assert.equal((await page(c.agent, "/customer", state)).hash, "", state);
+    for (const state of ["", "short", "x".repeat(65), "a".repeat(30) + "\"><b>"]) assert.equal((await page(c.agent, "/dashboard/my", state)).hash, "", state);
   });
   it("start goes to the website's address with the page and the secret, or straight to the page", async () => {
     const at = async (q: object) => new URL(/content="0;url=([^"]+)"/.exec((await fresh().get("/api/portal-link/start").query(q)).text)![1].replaceAll("&amp;", "&"));
-    const u = await at({ to: "/customer/credits?need=30", state: STATE });
+    const u = await at({ to: "/dashboard/my/credits?need=30", state: STATE });
     assert.equal(u.origin + u.pathname, `${new URL(config.baseUrl).origin}/api/portal-link`);
-    assert.deepEqual(Object.fromEntries(u.searchParams), { to: "/customer/credits?need=30", state: STATE });
-    assert.equal((await at({ to: "//evil.example", state: STATE })).searchParams.get("to"), "/customer");
-    assert.equal((await at({ to: "/customer/credits" })).href, `${config.portalUrl}/customer/credits`);
+    assert.deepEqual(Object.fromEntries(u.searchParams), { to: "/dashboard/my/credits?need=30", state: STATE });
+    assert.equal((await at({ to: "//evil.example", state: STATE })).searchParams.get("to"), "/dashboard/my");
+    assert.equal((await at({ to: "/dashboard/my/credits" })).href, `${config.portalUrl}/dashboard/my/credits`);
   });
   it("only ever opens the customer pages of our own portal", async () => {
     const c = await customerAgent(app);
-    for (const to of ["https://evil.example/customer", "//evil.example", "/\\evil.example", "/admin", "/customer/../admin", "/customer/%2e%2e/admin", "/customerx", "/customer/x\"><script>", "", "/customer/" + "a".repeat(400)]) {
+    for (const to of ["https://evil.example/customer", "//evil.example", "/\\evil.example", "/admin", "/customer/../admin", "/customer/%2e%2e/admin", "/customerx", "/customer/x\"><script>", "", "/customer/" + "a".repeat(400),
+      "/dashboard", "/dashboard/office", "/dashboard/my/../office", "/dashboard/my/%2e%2e/office", "/dashboard/my\\..\\office", "/dashboard/myx", "/dashboard/tech"]) {
       const { path } = await page(c.agent, to);
-      assert.match(path, /^\/customer(\/|\?|$)/, to);
+      assert.match(path, /^\/(customer|dashboard\/my)(\/|\?|$)/, to);
       assert.ok(!path.includes("<") && !path.includes('"'), to);
     }
+    assert.equal((await page(c.agent, "/customer/credits?need=30")).path, "/customer/credits?need=30");   // an address from before the one dashboard still works
     const r = await c.agent.get("/api/portal-link?to=/customer/credits&to=/admin");
     assert.equal(r.status, 400);   // the app refuses a repeated question value everywhere
   });

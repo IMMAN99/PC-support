@@ -126,7 +126,7 @@ function detail(status = "in_progress", type = "remote") {
     if (String(url).endsWith("/move")) { moves.push(JSON.parse(String(init!.body))); return new Response("{}", { status: 200 }); }
     return new Response(JSON.stringify({ ...DETAIL, status, type }), { status: 200 });
   }) as unknown as typeof fetch;
-  return render(<MemoryRouter initialEntries={["/technician/requests/x"]}><Routes><Route path="/technician/requests/:id" element={<RequestDetail role="technician" />} /></Routes></MemoryRouter>);
+  return render(<MemoryRouter initialEntries={["/dashboard/tech/requests/x"]}><Routes><Route path="/dashboard/tech/requests/:id" element={<RequestDetail role="technician" />} /></Routes></MemoryRouter>);
 }
 
 describe("request actions (DES-14)", () => {
@@ -224,7 +224,7 @@ describe("account page: one section at a time, one primary (DES-15)", () => {
     globalThis.fetch = vi.fn(async (url: string) => String(url) === "/api/me" ? new Response(JSON.stringify(TECH), { status: 200 })
       : String(url).endsWith("/technician/account") ? new Response(JSON.stringify({ profile: { skills: [], tools: [], onSite: false, serviceArea: null, preferredHours: null }, changeRequests: [] }), { status: 200 })
       : new Response("{}", { status: 404 })) as unknown as typeof fetch;
-    return render(<SessionProvider><MemoryRouter initialEntries={["/technician/account"]}><App /></MemoryRouter></SessionProvider>);
+    return render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/my/info"]}><App /></MemoryRouter></SessionProvider>);
   }
   it("shows values with «ویرایش» and opens one form at a time", async () => {
     account();
@@ -241,6 +241,6 @@ describe("account page: one section at a time, one primary (DES-15)", () => {
     await screen.findByRole("button", { name: "ذخیرهٔ پروفایل کاری" });
     fireEvent.click(screen.getByRole("button", { name: "ویرایش رمز عبور" }));
     expect(screen.getByRole("button", { name: "تغییر رمز" })).toHaveClass("btn-ghost");
-    expect([...container.querySelectorAll(".btn-primary")].map((b) => b.textContent)).toEqual(["ذخیرهٔ پروفایل کاری"]);
+    expect([...container.querySelectorAll("main .btn-primary")].map((b) => b.textContent)).toEqual(["ذخیرهٔ پروفایل کاری"]);
   });
 });

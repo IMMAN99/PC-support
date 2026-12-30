@@ -23,7 +23,7 @@ beforeEach(() => {
     return new Response(JSON.stringify(out), { status });
   }) as unknown as typeof fetch;
 });
-const show = (p = "/customer/new") => render(<SessionProvider><MemoryRouter initialEntries={[p]}><App /></MemoryRouter></SessionProvider>);
+const show = (p = "/dashboard/my/new") => render(<SessionProvider><MemoryRouter initialEntries={[p]}><App /></MemoryRouter></SessionProvider>);
 const box = (name: string | RegExp) => screen.getByRole("checkbox", { name, hidden: true }) as HTMLInputElement;
 const tick = (name: string | RegExp) => fireEvent.click(box(name));
 const send = async () => { fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" })); await waitFor(() => expect(posts).toHaveLength(1)); return posts[0]; };
@@ -67,7 +67,7 @@ describe("choosing services on a new request", () => {
     expect(await send()).toMatchObject({ services: [{ id: "off", count: 1 }] });
   });
   it("an office-only service locks the home visit, also one chosen before", async () => {
-    show("/customer/new?type=onsite");
+    show("/dashboard/my/new?type=onsite");
     await screen.findByText("آفیس");
     fireEvent.click(screen.getByRole("radio", { name: "کارشناس پیش من بیاید" }));
     tick(/بازیابی/);

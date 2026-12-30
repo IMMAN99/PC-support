@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, faDate, faDigits, faTime, leaveEndMs } from "../api";
 import { LEAVE_STATUS } from "../fa";
 import { EmptyState, ErrorNote, useAction, StatusBadge } from "../components/ui";
+import { usePermissions } from "../session";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
 
@@ -16,6 +17,7 @@ export function AdminLeave() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const act = useAction();
+  const decides = usePermissions().can("leave.decide");
   const load = useCallback(() => api<Row[]>("/api/admin/leave").then(setRows).catch((e) => act.setError(e)), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, [load]);
   const { box, filtered, words } = useLocalSearch(rows, (r) => [r.technician.name, LEAVE_STATUS[r.status] ?? r.status, faDate(r.startsAt), `${faDigits(r.hours)} ساعت`, r.reason, r.decisionReason,
@@ -44,10 +46,10 @@ export function AdminLeave() {
                   {r.endedAt && <p className="small">پایان زودتر تأیید شد · تا {faTime(r.endedAt)}</p>}
                   {r.endDecision === "rejected" && <p className="small">درخواست پایان رد شد · دلیل: {r.endDecisionReason}</p>}
                   {r.endRequestedAt && !r.endDecision && !over && <p className="note warn small">درخواست پایان مرخصی ({faTime(r.endRequestedAt)}){r.endRequestReason && <> · {r.endRequestReason}</>}</p>}
-                  {r.status === "pending" && over && <p className="small muted">زمان این مرخصی تمام شده؛ فقط می‌توانی ردش کنی.</p>}
+                  {decides && r.status === "pending" && over && <p className="small muted">زمان این مرخصی تمام شده؛ فقط می‌توانی ردش کنی.</p>}
                 </td>
                 <td data-label="" className="pv-actions">
-                  {r.endRequestedAt && !r.endDecision && !over && (
+                  {decides && r.endRequestedAt && !r.endDecision && !over && (
                     <div>
                       <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post(r.id, "end/approve", {})}>تأیید پایان</button>
                       <label className="field"><span>دلیل رد</span>
@@ -55,7 +57,7 @@ export function AdminLeave() {
                       <button type="button" className="btn-danger-link" disabled={act.busy || reason.length < 3} onClick={() => void post(r.id, "end/reject", { reason })}>رد</button>
                     </div>
                   )}
-                  {r.status === "pending" && (
+                  {decides && r.status === "pending" && (
                     <div>
                       {!over && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void post(r.id, "approve", {})}>تأیید</button>}
                       <label className="field"><span>دلیل رد</span>

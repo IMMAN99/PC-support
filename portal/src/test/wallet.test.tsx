@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { FULL } from "./perms";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
 import { SessionProvider, type Me } from "../session";
@@ -37,7 +38,7 @@ const sent = (method: string, url: string) => calls.filter((c) => c.method === m
 
 describe("technician wallet", () => {
   it("shows the numbers in Persian digits; the menu links to it", async () => {
-    show("/technician/wallet");
+    show("/dashboard/tech/wallet");
     expect(await screen.findByRole("heading", { name: "کیف پول من" })).toBeTruthy();
     expect(await screen.findByText("۷۰۵٬۰۰۰")).toBeTruthy();
     expect(screen.getByText("۴۴۱٬۰۰۰")).toBeTruthy();
@@ -47,31 +48,31 @@ describe("technician wallet", () => {
   });
   it("the objection time and Sheba lock follow the settings", async () => {
     routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, disputeHours: 72, shebaWaitDays: 10 }];
-    show("/technician/wallet");
+    show("/dashboard/tech/wallet");
     expect(await screen.findByText("بعد از ۷۲ ساعت فرصت اعتراض مشتری")).toBeTruthy();
     expect(screen.getByText("بعد از تغییر شبا، تا ۱۰ روز نمی‌توانی برداشت کنی.")).toBeTruthy();
   });
   it("lists lines in words; a waiting line shows its date", async () => {
-    show("/technician/wallet");
+    show("/dashboard/tech/wallet");
     expect(await screen.findByText(/سهم کار/)).toBeTruthy();
     expect(screen.getByText(/سهم شرکت از کار نقدی/)).toBeTruthy();
     expect(screen.getByText(/در انتظار تا/)).toBeTruthy();
   });
   it("an earning line shows the percent it was paid at", async () => {
     routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, lines: [{ ...LINES[0], percent: 73 }, { ...LINES[1], percent: null }] }];
-    show("/technician/wallet");
+    show("/dashboard/tech/wallet");
     expect((await screen.findByText(/سهم کار/)).textContent).toContain("سهم کار (۷۳٪)");
     expect(screen.getAllByText(/٪/).length).toBe(1);
   });
   it("owing shows the debt", async () => {
     routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, available: -95000, owed: 95000 }];
-    show("/technician/wallet");
+    show("/dashboard/tech/wallet");
     expect(await screen.findByText("بدهی به شرکت")).toBeTruthy();
     expect(screen.getByText("۹۵٬۰۰۰")).toBeTruthy();
   });
   it("saving Sheba posts sheba and holder", async () => {
     routes["PUT /api/technician/wallet/sheba"] = () => [200, { last4: "9002", holder: "سارا محمدی" }];
-    show("/technician/wallet");
+    show("/dashboard/tech/wallet");
     fireEvent.change(await screen.findByLabelText("شماره شبا"), { target: { value: "ir82 0540 1026 8002 0817 9090 02" } });
     fireEvent.change(screen.getByLabelText("نام صاحب حساب"), { target: { value: "سارا محمدی" } });
     fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
@@ -79,7 +80,7 @@ describe("technician wallet", () => {
   });
   it("an old sign-in is signed out so the person signs in again", async () => {
     routes["PUT /api/technician/wallet/sheba"] = () => [403, { message: "FRESH_SIGN_IN_REQUIRED", statusCode: 403 }];
-    show("/technician/wallet");
+    show("/dashboard/tech/wallet");
     fireEvent.change(await screen.findByLabelText("شماره شبا"), { target: { value: "IR820540102680020817909002" } });
     fireEvent.change(screen.getByLabelText("نام صاحب حساب"), { target: { value: "سارا محمدی" } });
     fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
@@ -92,7 +93,7 @@ describe("technician wallet", () => {
       return [201, { id: "p1", status: "requested", amountToman: 500000 }];
     };
     routes["POST /api/technician/wallet/withdrawals/p1/cancel"] = () => [200, { id: "p1", status: "cancelled" }];
-    show("/technician/wallet");
+    show("/dashboard/tech/wallet");
     expect(await screen.findByText(/حداقل ۵۰۰٬۰۰۰ تومان/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("مبلغ (تومان)"), { target: { value: "۵۰۰۰۰۰" } });
     fireEvent.click(screen.getByRole("button", { name: "درخواست برداشت" }));
@@ -105,14 +106,14 @@ describe("technician wallet", () => {
     routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, sheba: { last4: "9002", holder: "سارا محمدی", changedAt: "2026-12-18T08:00:00Z" } }];
     routes["POST /api/technician/wallet/withdrawals"] = () => [409, { message: "SHEBA_TOO_NEW" }];
     routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, shebaWaitDays: 7, sheba: { last4: "9002", holder: "سارا محمدی", changedAt: "2026-12-18T08:00:00Z" } }];
-    show("/technician/wallet");
+    show("/dashboard/tech/wallet");
     fireEvent.change(await screen.findByLabelText("مبلغ (تومان)"), { target: { value: "500000" } });
     fireEvent.click(screen.getByRole("button", { name: "درخواست برداشت" }));
     expect(await screen.findByText("شبای تازه هنوز برای برداشت قفل است.")).toBeTruthy();
   });
   it("technician home shows the wallet summary link, not the old debt note", async () => {
     routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, available: -95000, owed: 95000 }];
-    show("/technician");
+    show("/dashboard/tech");
     expect(await screen.findByText(/بدهی به شرکت: ۹۵٬۰۰۰ تومان/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "کیف پول" })).toBeTruthy();
     expect(sent("GET", "/api/technician/debt").length).toBe(0);
@@ -120,29 +121,29 @@ describe("technician wallet", () => {
   it("debt limit note on home", async () => {
     routes["GET /api/queue"] = () => [200, { ...QUEUE, debtLimitReached: true }];
     routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, available: -2500000, owed: 2500000 }];
-    show("/technician");
+    show("/dashboard/tech");
     expect(await screen.findByText("تا بدهی‌ات کمتر از ۲٬۰۰۰٬۰۰۰ تومان نشود کار جدید نمی‌گیری.")).toBeTruthy();
   });
   it("an admin doing technician work reaches their wallet from «کار فنی»", async () => {
     me = ADMIN;
-    routes["GET /api/me/permissions"] = () => [200, { roles: ["md"], actions: [] }];
-    show("/admin/work");
+    routes["GET /api/me/permissions"] = () => [200, FULL];
+    show("/dashboard/office/work");
     fireEvent.click(await screen.findByRole("link", { name: "کیف پول" }));
     expect(await screen.findByRole("heading", { name: "کیف پول من" })).toBeTruthy();
     expect(await screen.findByText("۷۰۵٬۰۰۰")).toBeTruthy();
   });
   it("an earning that waits for the first technician's debt says so", async () => {
     routes["GET /api/technician/wallet"] = () => [200, { ...WALLET, lines: [{ ...LINES[0], waitingFor: "repayment" }] }];
-    show("/technician/wallet");
+    show("/dashboard/tech/wallet");
     expect(await screen.findByText(/در انتظار تسویهٔ یک بدهی دیگر با شرکت/)).toBeTruthy();
     expect(screen.queryByText(/در انتظار تا/)).toBeNull();
   });
   it("a technician whose work was stopped still reaches the wallet from the menu and the status page, and nothing else", async () => {
     me = { ...TECH, applicationStatus: "revoked" };
     routes["GET /api/applications/me"] = () => [200, { status: "revoked", decisionReason: "دلیل", requestedItems: [], profile: null, documents: [], declarations: [], missing: [], contact: {} }];
-    show("/apply");
+    show("/dashboard/apply");
     const links = await screen.findAllByRole("link", { name: "کیف پول من" });
-    expect(links.every((l) => l.getAttribute("href") === "/technician/wallet")).toBe(true);
+    expect(links.every((l) => l.getAttribute("href") === "/dashboard/tech/wallet")).toBe(true);
     expect(await screen.findByText(/پولی که تا حالا درآورده‌ای/)).toBeTruthy();
     expect(screen.queryByRole("link", { name: "صف درخواست‌ها" })).toBeNull();
   });

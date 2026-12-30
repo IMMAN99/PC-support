@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { FULL } from "./perms";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
 import { SessionProvider, type Me } from "../session";
@@ -16,7 +17,7 @@ let routes: Record<string, Handler>;
 let calls: { method: string; url: string; body: Record<string, unknown> | undefined; file?: File }[];
 
 beforeEach(() => {
-  me = TECH; routes = {}; calls = [];
+  me = TECH; routes = { "GET /api/me/permissions": () => [200, FULL],}; calls = [];
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     const form = init?.body instanceof FormData ? init.body : null;
@@ -41,7 +42,7 @@ describe("technician: change requests", () => {
       { ...CR, id: "c4", subject: "id_selfie", status: "withdrawn" },
     ]);
     routes["POST /api/technician/change-requests/c1/withdraw"] = () => [204];
-    show("/technician/account");
+    show("/dashboard/my/info");
     const section = (await screen.findByRole("heading", { name: "درخواست اصلاح" })).closest("section")!;
     const items = await within(section).findAllByRole("listitem");
     expect(items).toHaveLength(4);
@@ -63,7 +64,7 @@ describe("technician: change requests", () => {
     me = { ...TECH, applicationStatus: "contact_unverified" };
     routes["GET /api/technician/change-requests"] = () => [200, [{ ...CR, id: "c1", subject: "name", newName: "نام تازه", note: "اشتباه تایپی" }]];
     routes["POST /api/technician/change-requests"] = () => [201, { ...CR }];
-    show("/technician/account");
+    show("/dashboard/my/info");
     const section = (await screen.findByRole("heading", { name: "درخواست اصلاح" })).closest("section")!;
     expect(await within(section).findByText("اشتباه تایپی")).toBeInTheDocument();
     expect(sent("GET", "/api/technician/account")).toHaveLength(0);
@@ -80,7 +81,7 @@ describe("technician: change requests", () => {
   it("name subject: new name and note go as form fields, file optional", async () => {
     account([]);
     routes["POST /api/technician/change-requests"] = () => [201, { ...CR }];
-    show("/technician/account");
+    show("/dashboard/my/info");
     const note = await screen.findByLabelText("توضیح");
     expect(screen.getByLabelText("فایل")).not.toBeRequired(); // name is the default subject
     fireEvent.change(note, { target: { value: " اشتباه تایپی " } });
@@ -95,7 +96,7 @@ describe("technician: change requests", () => {
   it("document subject: the file is required and is sent with the note", async () => {
     account([]);
     routes["POST /api/technician/change-requests"] = () => [201, { ...CR, subject: "national_id", hasFile: true }];
-    show("/technician/account");
+    show("/dashboard/my/info");
     fireEvent.change(await screen.findByLabelText("چه چیزی اصلاح شود؟"), { target: { value: "national_id" } });
     expect(screen.queryByLabelText("نام جدید")).toBeNull();
     const file = screen.getByLabelText("فایل");
@@ -116,7 +117,7 @@ describe("technician: change requests", () => {
   it("a refused request is explained in Persian", async () => {
     account([]);
     routes["POST /api/technician/change-requests"] = () => [409, { message: "CHANGE_REQUEST_OPEN" }];
-    show("/technician/account");
+    show("/dashboard/my/info");
     fireEvent.change(await screen.findByLabelText("توضیح"), { target: { value: "x" } });
     fireEvent.change(screen.getByLabelText("نام جدید"), { target: { value: "نام تازه" } });
     fireEvent.click(screen.getByRole("button", { name: "ارسال درخواست" }));
@@ -125,7 +126,7 @@ describe("technician: change requests", () => {
 
   it("admins and pending technicians have no change-request section", async () => {
     me = ADMIN;
-    show("/admin/account");
+    show("/dashboard/my/info");
     expect(await screen.findByRole("heading", { name: "اطلاعات من" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "درخواست اصلاح" })).toBeNull();
   });
@@ -147,19 +148,19 @@ describe("admin: change requests", () => {
       { ...ROW, id: "r1", subject: "name", newName: "نام تازه" },
       { ...ROW, id: "r2", subject: "national_id", status: "rejected", reason: "نه" },
     ]];
-    show("/admin/change-requests");
+    show("/dashboard/office/change-requests");
     const rows = await screen.findAllByRole("row");
     expect(rows).toHaveLength(3);
     expect(rows[1]).toHaveTextContent("در انتظار بررسی");
     expect(rows[1]).toHaveTextContent("سارا محمدی");
     expect(rows[2]).toHaveTextContent("رد شد");
-    expect(within(rows[1]).getByRole("link", { name: "بررسی" })).toHaveAttribute("href", "/admin/change-requests/r1");
+    expect(within(rows[1]).getByRole("link", { name: "بررسی" })).toHaveAttribute("href", "/dashboard/office/change-requests/r1");
   });
 
   it("name request: shows current and new name; approve sends the typed name", async () => {
     routes["GET /api/admin/change-requests/r1"] = () => [200, { ...ROW, id: "r1", subject: "name", note: "اشتباه تایپی", newName: "نام تازه", currentName: "سارا محمدی", currentDocuments: [] }];
     routes["POST /api/admin/change-requests/r1/approve"] = () => [204];
-    show("/admin/change-requests/r1");
+    show("/dashboard/office/change-requests/r1");
     expect(await screen.findByText("اشتباه تایپی")).toBeInTheDocument();
     expect(screen.getByText("سارا محمدی", { selector: "main strong" })).toBeInTheDocument();
     const name = screen.getByLabelText("نام جدید");
@@ -174,7 +175,7 @@ describe("admin: change requests", () => {
   it("name request: «تأیید» is disabled for a name under 3 characters, and the confirm shows the name that will be saved", async () => {
     routes["GET /api/admin/change-requests/r1"] = () => [200, { ...ROW, id: "r1", subject: "name", note: "x", newName: "نام تازه", currentName: "سارا محمدی", currentDocuments: [] }];
     routes["POST /api/admin/change-requests/r1/approve"] = () => [204];
-    show("/admin/change-requests/r1");
+    show("/dashboard/office/change-requests/r1");
     const name = await screen.findByLabelText("نام جدید");
     expect(name).toBeRequired();
     fireEvent.change(name, { target: { value: "  " } });
@@ -190,7 +191,7 @@ describe("admin: change requests", () => {
     routes["GET /api/admin/change-requests/r2"] = () => [200, { ...ROW, id: "r2", subject: "national_id", note: "کارت جدید", hasFile: true, currentName: "سارا محمدی",
       currentDocuments: [{ id: "d1", createdAt: "2026-10-01T08:00:00Z" }] }];
     routes["POST /api/admin/change-requests/r2/reject"] = () => [204];
-    show("/admin/change-requests/r2");
+    show("/dashboard/office/change-requests/r2");
     const fresh = await screen.findByRole("link", { name: "مشاهدهٔ فایل جدید" });
     expect(fresh).toHaveAttribute("href", "/api/admin/change-requests/r2/file");
     expect(fresh).toHaveAttribute("target", "_blank");
@@ -210,7 +211,7 @@ describe("admin: change requests", () => {
 
   it("a decided request shows its result and no buttons", async () => {
     routes["GET /api/admin/change-requests/r3"] = () => [200, { ...ROW, id: "r3", subject: "certificate", status: "rejected", reason: "ناخوانا", currentName: "x", currentDocuments: [] }];
-    show("/admin/change-requests/r3");
+    show("/dashboard/office/change-requests/r3");
     expect(await screen.findByText("ناخوانا")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "رد" })).toBeNull();
     expect(screen.queryByRole("button", { name: "تأیید" })).toBeNull();

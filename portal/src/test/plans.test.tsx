@@ -35,21 +35,21 @@ const show = (path: string) => render(<SessionProvider><MemoryRouter initialEntr
 
 describe("customer plan card", () => {
   it("no plan shows both plans with their prices", async () => {
-    show("/customer/credits");
+    show("/dashboard/my/credits");
     expect(await screen.findByText("۵٬۶۷۰٬۰۰۰ تومان در ماه")).toBeTruthy();
     expect(screen.getByText("۱٬۹۹۵٬۰۰۰ تومان در ماه")).toBeTruthy();
     for (const b of screen.getAllByRole("button", { name: "خرید طرح" })) expect(b).toHaveClass("btn-ghost");   // not the browser's grey
   });
   it("buy posts { plan: 'home' } and follows redirectUrl", async () => {
     routes["POST /api/customer/payments"] = () => [201, { paymentId: "p1", redirectUrl: "https://pay/1" }];
-    show("/customer/credits");
+    show("/dashboard/my/credits");
     fireEvent.click((await screen.findAllByRole("button", { name: "خرید طرح" }))[0]);
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://pay/1"));
     expect(calls.find((c) => c.method === "POST")!.body).toEqual({ plan: "home", amountToman: 1_995_000 });
   });
   it("active Home shows credits left, priority and the upgrade button; history labels plan credit", async () => {
     routes["GET /api/customer/plan"] = () => [200, { active: ACTIVE, paidAhead: [], plans: PLANS }];
-    show("/customer/credits");
+    show("/dashboard/my/credits");
     expect(await screen.findByText(/اعتبار طرح: ۲۷۰ · اولویت: ۱ از ۴/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "ارتقا به طرح دفتر" })).toBeTruthy();
     expect(screen.getByText("اعتبار طرح ماهانه")).toBeTruthy();
@@ -57,7 +57,7 @@ describe("customer plan card", () => {
   it("saving computers sends normalized IDs, and only devices with a remote ID are offered", async () => {
     routes["GET /api/customer/plan"] = () => [200, { active: ACTIVE, paidAhead: [], plans: PLANS }];
     routes["PUT /api/customer/plan/devices"] = () => [200, { devices: ["123456789"] }];
-    show("/customer/credits");
+    show("/dashboard/my/credits");
     fireEvent.click(await screen.findByLabelText("لپ‌تاپ"));
     expect(screen.queryByLabelText("بی‌شناسه")).toBeNull();
     expect(screen.queryByLabelText("عجیب")).toBeNull(); // the server would refuse this ID
@@ -67,31 +67,31 @@ describe("customer plan card", () => {
   it("DEVICE_CHANGE_LIMIT shows its text", async () => {
     routes["GET /api/customer/plan"] = () => [200, { active: { ...ACTIVE, devices: ["123456789"] }, paidAhead: [], plans: PLANS }];
     routes["PUT /api/customer/plan/devices"] = () => [409, { statusCode: 409, message: "DEVICE_CHANGE_LIMIT" }];
-    show("/customer/credits");
+    show("/dashboard/my/credits");
     fireEvent.click(await screen.findByLabelText("لپ‌تاپ"));
     fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
     expect(await screen.findByText("این ماه رایانه‌های طرح را یک بار عوض کرده‌ای.")).toBeTruthy();
   });
   it("upgrade is hidden when the next month is already paid", async () => {
     routes["GET /api/customer/plan"] = () => [200, { active: ACTIVE, paidAhead: [{ plan: "home", startsAt: "2027-01-17T08:00:00Z" }], plans: PLANS }];
-    show("/customer/credits");
+    show("/dashboard/my/credits");
     expect(await screen.findByRole("button", { name: "تمدید" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "ارتقا به طرح دفتر" })).toBeNull();
   });
   it("after paying for a plan the message names the plan", async () => {
     routes["GET /api/customer/credits"] = () => [200, { ...CREDITS, payments: [{ id: "p9", credits: 300, amountToman: 1_995_000, status: "paid", createdAt: "2026-12-18T08:00:00Z", plan: "home" }] }];
-    show("/customer/credits?payment=p9");
+    show("/dashboard/my/credits?payment=p9");
     expect(await screen.findByText(/طرح خانگی فعال شد/)).toBeTruthy();
   });
   it("?plan=office highlights Office", async () => {
-    show("/customer/credits?plan=office");
+    show("/dashboard/my/credits?plan=office");
     const office = (await screen.findByText("طرح دفتر")).closest("li")!;
     expect(office.className).toMatch(/is-selected/);
   });
   it("priority badge on a request", async () => {
     routes["GET /api/customer/requests/R-1"] = () => [200, { code: "R-1", type: "remote", status: "new", priority: true, category: "x", description: "", os: null, tool: null,
       contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null, address: null, events: [], notes: [], money: { quotes: [], disputeHours: 48, confirmHours: 48, creditToman: 7000, welcome: { percent: 0, left: 0 } } }];
-    show("/customer/requests/R-1");
+    show("/dashboard/my/requests/R-1");
     expect(await screen.findByText("اولویت")).toBeTruthy();
   });
 });

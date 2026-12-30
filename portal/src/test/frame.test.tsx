@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { FULL } from "./perms";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
 import { SessionProvider } from "../session";
@@ -31,13 +32,14 @@ describe("admin phone menu", () => {
     globalThis.fetch = vi.fn(async (url: string) => {
       if (String(url).endsWith("/api/me")) return new Response(JSON.stringify(
         { id: "a1", email: "admin@example.test", name: "مدیر", role: "admin", isSenior: false, twoFactorEnabled: true }), { status: 200 });
+      if (String(url).endsWith("/api/me/permissions")) return new Response(JSON.stringify(FULL), { status: 200 });
       if (String(url).endsWith("/search")) return new Response(JSON.stringify({ items: [], nextCursor: null, total: 0, mode: "all" }), { status: 200 });
       return new Response("[]", { status: 200 });
     }) as unknown as typeof fetch;
   });
 
   it("opens, closes on link click and on Escape", async () => {
-    render(<SessionProvider><MemoryRouter initialEntries={["/admin/requests"]}><App /></MemoryRouter></SessionProvider>);
+    render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/office/requests"]}><App /></MemoryRouter></SessionProvider>);
     const menuBtn = await screen.findByRole("button", { name: "منو" });
     expect(menuBtn).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(menuBtn);
@@ -57,7 +59,7 @@ describe("admin phone menu", () => {
   });
 
   it("gives focus back to the menu button after Escape", async () => {
-    render(<SessionProvider><MemoryRouter initialEntries={["/admin/requests"]}><App /></MemoryRouter></SessionProvider>);
+    render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/office/requests"]}><App /></MemoryRouter></SessionProvider>);
     const menuBtn = await screen.findByRole("button", { name: "منو" });
     fireEvent.click(menuBtn);
     const link = [...document.getElementById("adminMenu")!.querySelectorAll("a")][0];

@@ -20,7 +20,7 @@ beforeEach(() => {
   }) as unknown as typeof fetch;
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
-const show = () => render(<SessionProvider><MemoryRouter initialEntries={["/admin"]}><App /></MemoryRouter></SessionProvider>);
+const show = () => render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/office"]}><App /></MemoryRouter></SessionProvider>);
 
 describe("closing the office for a day", () => {
   it("today with one press, another day from the list, and taking one back; past days drop out", async () => {

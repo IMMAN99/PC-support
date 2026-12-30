@@ -25,9 +25,9 @@ function Welcome() {
       <h2>خوش آمدی! مشکل رایانه‌ات را برایمان بنویس.</h2>
       <p>کارشناس‌های ما یا از راه دور به سیستمت وصل می‌شوند یا خودشان پیشت می‌آیند؛ تو فقط می‌گویی چه شده. هدف ما پاسخ تا ۱۵ دقیقه است.</p>
       <div className="choices">
-        <Link to="/customer/new?type=remote" className="choice"><Icon name="wrench" /><strong>ریموت</strong>
+        <Link to="/dashboard/my/new?type=remote" className="choice"><Icon name="wrench" /><strong>ریموت</strong>
           <span>از راه دور و بدون جابه‌جایی؛ برای خطاهای ویندوز، اینترنت، ویروس و نرم‌افزار.</span></Link>
-        <Link to="/customer/new?type=onsite" className="choice"><Icon name="calendar" /><strong>حضوری</strong>
+        <Link to="/dashboard/my/new?type=onsite" className="choice"><Icon name="calendar" /><strong>حضوری</strong>
           <span>دستگاه را به دفتر می‌آوری یا کارشناس پیشت می‌آید؛ برای ارتقا و تعمیر سخت‌افزار.</span></Link>
       </div>
     </section>
@@ -54,7 +54,7 @@ export function CustomerHome() {
       <div className="spread">
         <h1>{greetName ? `سلام ${greetName}` : "سلام"}</h1>
         {/* the header already has this button from 561 px up (one primary action per view); the phone header hides it */}
-        {!empty && <Link to="/customer/new" className="btn btn-primary cta-phone">درخواست جدید</Link>}
+        {!empty && <Link to="/dashboard/my/new" className="btn btn-primary cta-phone">درخواست جدید</Link>}
       </div>
       {waiting > 0 && <p className="lead pv-summary">{waiting === 1 ? "یک درخواست منتظر جواب توست." : `${faDigits(waiting)} درخواست منتظر جواب توست.`}</p>}
       <ErrorNote error={error} />
@@ -70,10 +70,10 @@ export function CustomerHome() {
               <StatusBadge domain="customer" status={r.status} label={<Highlight text={statusOf(r)} words={words} />} />
               <span className="muted small"><Highlight text={faDate(r.createdAt)} words={words} /></span>
             </div>
-            <h2 className="req-title"><Link to={`/customer/requests/${r.code}`}><Highlight text={r.category} words={words} /></Link></h2>
+            <h2 className="req-title"><Link to={`/dashboard/my/requests/${r.code}`}><Highlight text={r.category} words={words} /></Link></h2>
             <p className="muted small"><Highlight text={REQUEST_TYPE[r.type] ?? ""} words={words} /> · <span className="mono"><Highlight text={r.code} words={words} /></span></p>
             <p className="req-next">{noTime(r) ? "وقت قطعی ندارد؛ درخواست را باز کن." : CUSTOMER_NEXT[r.status]}</p>
-            <Link to={`/customer/requests/${r.code}`} className="btn btn-ghost pv-open">باز کردن ←</Link>
+            <Link to={`/dashboard/my/requests/${r.code}`} className="btn btn-ghost pv-open">باز کردن ←</Link>
           </li>))}
         </ul>
       )}

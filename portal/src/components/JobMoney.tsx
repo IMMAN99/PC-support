@@ -143,7 +143,7 @@ export function JobMoney({ code, onsite, running, handedOver, money, reload }:
       {running && (adding
         ? <AddService {...{ onsite, money }} busy={act.busy} error={act.error} onClose={() => { act.setError(null); setAdding(false); }} open={jobs.filter((q) => ["asked", "sent", "accepted"].includes(q.status)).map((q) => q.priceItemId ?? "")} onAdd={(json) => void call("services", json)} />
         : <button type="button" className="btn-ghost" onClick={() => { act.setError(null); setAdding(true); }}>اضافه کردن خدمت</button>)}
-      {!onsite && !handedOver && jobs.some((q) => q.status === "not_fixed") && <p><Link to="/customer/new?type=onsite">رزرو نوبت حضوری</Link></p>}
+      {!onsite && !handedOver && jobs.some((q) => q.status === "not_fixed") && <p><Link to="/dashboard/my/new?type=onsite">رزرو نوبت حضوری</Link></p>}
     </section>
   );
 }

@@ -93,7 +93,7 @@ export class PaymentsCallbackController {
   async callback(@Query("Authority") authority: string | undefined, @Res() res: Response) {
     const p = typeof authority === "string" && authority ? await prisma.payment.findUnique({ where: { authority }, select: { id: true } }) : null;
     if (p) await settlePayment(p.id);
-    res.redirect(302, `${config.portalUrl}/customer/credits${p ? `?payment=${p.id}` : ""}`);
+    res.redirect(302, `${config.portalUrl}/dashboard/my/credits${p ? `?payment=${p.id}` : ""}`);
   }
 
   // ---- fake gateway pages: development and tests only (production refuses PAYMENT_GATEWAY=fake) ----

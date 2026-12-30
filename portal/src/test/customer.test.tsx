@@ -5,7 +5,7 @@ import { App } from "../App";
 import { SessionProvider } from "../session";
 
 const CUSTOMER = { id: "c1", email: "09120000000@customer.invalid", name: "سارا", role: "customer", isSenior: false, twoFactorEnabled: false };
-const TECH = { id: "t1", email: "tech@example.test", name: "کارشناس", role: "technician", isSenior: false, twoFactorEnabled: false };
+const TECH = { id: "t1", email: "tech@example.test", name: "کارشناس", role: "technician", isSenior: false, twoFactorEnabled: false, applicationStatus: "approved" };
 const AT = "2026-10-20T08:00:00Z";
 
 type Handler = (body: Record<string, unknown> | undefined) => [number, unknown?];
@@ -46,28 +46,28 @@ describe("customer panel", () => {
       { code: "PC-BBB222", type: "onsite", status: "new", category: "ارتقای رم", createdAt: AT, updatedAt: AT },
       { code: "PC-CCC222", type: "onsite", status: "appointment_scheduled", hasTime: false, category: "ارتقای SSD", createdAt: AT, updatedAt: AT },
     ]];
-    show("/customer");
+    show("/dashboard/my");
     expect(await screen.findByText("منتظر تو هستیم")).toBeInTheDocument();
     expect(screen.getByText("ثبت شد؛ منتظر کارشناس")).toBeInTheDocument();
     expect(screen.getByText("منتظر تعیین وقت")).toBeInTheDocument();
     expect(screen.queryByText(/نوبت حضوری هماهنگ شد/)).toBeNull();
-    expect(screen.getByRole("link", { name: "شبکه" })).toHaveAttribute("href", "/customer/requests/PC-AAA111");
-    for (const l of screen.getAllByRole("link", { name: "درخواست جدید" })) expect(l).toHaveAttribute("href", "/customer/new");   // header CTA and page button
+    expect(screen.getByRole("link", { name: "شبکه" })).toHaveAttribute("href", "/dashboard/my/requests/PC-AAA111");
+    for (const l of screen.getAllByRole("link", { name: "درخواست جدید" })) expect(l).toHaveAttribute("href", "/dashboard/my/new");   // header CTA and page button
     // the customer's own links in the bar
-    expect(screen.getAllByRole("link", { name: "اطلاعات من" })[0]).toHaveAttribute("href", "/customer/info");
+    expect(screen.getAllByRole("link", { name: "اطلاعات من" })[0]).toHaveAttribute("href", "/dashboard/my/info");
   });
 
   it("detail shows cancel only while the request is new, and asks first", async () => {
     let status = "assigned";
     routes["GET /api/customer/requests/PC-AAA111"] = () => [200, detail(status)];
     routes["POST /api/customer/requests/PC-AAA111/cancel"] = () => { status = "cancelled"; return [200, { code: "PC-AAA111", status }]; };
-    const first = show("/customer/requests/PC-AAA111");
+    const first = show("/dashboard/my/requests/PC-AAA111");
     expect(await screen.findByText("کارشناس درخواستت را برداشت")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "لغو" })).toBeNull();
     first.unmount();
 
     status = "new";
-    show("/customer/requests/PC-AAA111");
+    show("/dashboard/my/requests/PC-AAA111");
     fireEvent.click(await screen.findByRole("button", { name: "لغو" }));
     const dlg = await screen.findByRole("alertdialog");
     expect(within(dlg).getByText("این درخواست لغو شود؟")).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe("customer panel", () => {
     const events: object[] = [];
     routes["GET /api/customer/requests/PC-AAA111"] = () => [200, detail("in_progress", events)];
     routes["POST /api/customer/requests/PC-AAA111/notes"] = (b) => { events.push({ toStatus: "in_progress", createdAt: AT, byCustomer: true, note: b!.body }); return [201, {}]; };
-    show("/customer/requests/PC-AAA111");
+    show("/dashboard/my/requests/PC-AAA111");
     fireEvent.change(await screen.findByLabelText("یادداشت برای کارشناس"), { target: { value: "رمز وای‌فای را عوض کردم" } });
     fireEvent.click(screen.getByRole("button", { name: "افزودن یادداشت" }));
     expect(await screen.findByText(/یادداشت تو: رمز وای‌فای را عوض کردم/)).toBeInTheDocument();
@@ -92,7 +92,7 @@ describe("customer panel", () => {
   it("an erased request says «پاک شده» instead of blank details", async () => {
     routes["GET /api/customer/requests/PC-AAA111"] = () => [200, { ...detail("resolved", [{ toStatus: "in_progress", createdAt: AT, byCustomer: true, note: null }]),
       type: "onsite", description: "", os: null, tool: null, contactMethod: null, visitChoice: "visit", address: null, erased: true }];
-    show("/customer/requests/PC-AAA111");
+    show("/dashboard/my/requests/PC-AAA111");
     expect(await screen.findByText("پاک شده")).toBeInTheDocument();          // description
     expect(screen.getByText("نشانی: پاک شده")).toBeInTheDocument();
     expect(screen.getByText(/یادداشت تو: پاک شده/)).toBeInTheDocument();
@@ -103,13 +103,13 @@ describe("customer panel", () => {
       devices: [{ id: "d1", label: "لپ‌تاپ کار", os: "مک (macOS)", tool: "dorsandesk", remoteId: null }] }];
     routes["POST /api/requests"] = () => [201, { code: "PC-CCC333" }];
     routes["GET /api/customer/requests/PC-CCC333"] = () => [200, { ...detail("new"), code: "PC-CCC333" }];
-    show("/customer/new");
+    show("/dashboard/my/new");
     expect(await screen.findByDisplayValue("سارا")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("دستگاه"), { target: { value: "d1" } });
     fireEvent.change(screen.getByLabelText("مشکلت را کوتاه بنویس"), { target: { value: "صدا ندارد" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /اجازه می‌دهم/ }));
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
-    await waitFor(() => expect(where()).toBe("/customer/requests/PC-CCC333"));
+    await waitFor(() => expect(where()).toBe("/dashboard/my/requests/PC-CCC333"));
     expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "remote", name: "سارا", services: [],
       description: "صدا ندارد", os: "مک (macOS)", tool: "dorsandesk", contactMethod: "whatsapp", consent: true, clientKey: expect.stringMatching(/^[A-Za-z0-9-]{8,64}$/) });
   });
@@ -119,7 +119,7 @@ describe("customer panel", () => {
     routes["POST /api/requests"] = () => [201, { code: "PC-DDD444" }];
     routes["GET /api/office-days"] = () => [200, { days: [{ day: "2026-12-26", slots: [0, 1] }] }];
     routes["GET /api/customer/requests/PC-DDD444"] = () => [200, { ...detail("new"), code: "PC-DDD444" }];
-    show("/customer/new");
+    show("/dashboard/my/new");
     fireEvent.click(await screen.findByRole("radio", { name: "حضوری" }));
     expect(screen.getByRole("button", { name: "ثبت درخواست" })).toBeDisabled(); // a day first
     fireEvent.click(await screen.findByRole("button", { name: "شنبه ۵ دی" }));
@@ -127,7 +127,7 @@ describe("customer panel", () => {
     expect(screen.getByLabelText(/نشانی/)).toHaveValue("تهران، خیابان آزادی");
     fireEvent.change(screen.getByLabelText("محله"), { target: { value: " ونک " } });
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
-    await waitFor(() => expect(where()).toBe("/customer/requests/PC-DDD444"));
+    await waitFor(() => expect(where()).toBe("/dashboard/my/requests/PC-DDD444"));
     expect(sent("POST", "/api/requests")[0].body).toEqual({ type: "onsite", name: "سارا", services: [], description: "",
       preferredDay: "2026-12-26", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰", visitChoice: "visit", address: "تهران، خیابان آزادی", neighbourhood: "ونک", clientKey: expect.any(String) });
   });
@@ -137,13 +137,13 @@ describe("customer panel", () => {
     let n = 0;
     routes["POST /api/requests"] = () => (++n === 1 ? [500, { message: "Internal server error" }] : [201, { code: "PC-EEE555" }]);
     routes["GET /api/customer/requests/PC-EEE555"] = () => [200, { ...detail("new"), code: "PC-EEE555" }];
-    show("/customer/new");
+    show("/dashboard/my/new");
     fireEvent.change(await screen.findByLabelText("مشکلت را کوتاه بنویس"), { target: { value: "صدا ندارد" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /اجازه می‌دهم/ }));
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
     await waitFor(() => expect(sent("POST", "/api/requests")).toHaveLength(1));
     fireEvent.click(await screen.findByRole("button", { name: "ثبت درخواست" }));
-    await waitFor(() => expect(where()).toBe("/customer/requests/PC-EEE555"));
+    await waitFor(() => expect(where()).toBe("/dashboard/my/requests/PC-EEE555"));
     const [first, second] = sent("POST", "/api/requests").map((c) => (c.body as { clientKey?: string }).clientKey);
     expect(first).toMatch(/^[A-Za-z0-9-]{8,64}$/);
     expect(second).toBe(first);
@@ -155,7 +155,7 @@ describe("customer panel", () => {
     routes["PATCH /api/customer/me"] = (b) => [200, { ...b, phone: "09120000000", devices: [] }];
     routes["POST /api/customer/devices"] = (b) => [201, { id: "d2", ...b }];
     routes["DELETE /api/customer/devices/d1"] = () => [204];
-    show("/customer/info");
+    show("/dashboard/my/info");
     fireEvent.change(await screen.findByLabelText("نام و نام خانوادگی"), { target: { value: "سارا محمدی" } });
     fireEvent.change(screen.getByLabelText("روش تماس دلخواه"), { target: { value: "whatsapp" } });
     fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
@@ -178,7 +178,7 @@ describe("customer panel", () => {
   it("delete account asks twice with the exact text, then returns to the customer sign-in", async () => {
     routes["GET /api/customer/me"] = () => [200, { name: "سارا", phone: "09120000000", contactMethod: null, address: null, devices: [] }];
     routes["DELETE /api/customer/me"] = () => { me = null; return [204]; };
-    show("/customer/info");
+    show("/dashboard/my/info");
     fireEvent.click(await screen.findByRole("button", { name: "حذف حساب" }));
     const dlg = await screen.findByRole("alertdialog");
     expect(within(dlg).getByText("حسابت و دستگاه‌هایت پاک می‌شوند. درخواست‌ها طبق قانون نگهداری ۱۲ ماهه پاک می‌شوند.")).toBeInTheDocument();
@@ -193,14 +193,14 @@ describe("customer panel", () => {
 
   it("a technician opening /customer sees their own requests as a customer", async () => {
     me = TECH;
-    show("/customer");
+    show("/dashboard/my");
     await waitFor(() => expect(calls.some((c) => c.url.startsWith("/api/customer/requests"))).toBe(true));
-    expect(where()).toBe("/customer");
+    expect(where()).toBe("/dashboard/my");
   });
 
   it("signed out, /customer goes to the customer sign-in", async () => {
     me = null;
-    show("/customer");
+    show("/dashboard/my");
     await waitFor(() => expect(where()).toBe("/login"));
   });
 });
@@ -215,7 +215,7 @@ describe("technician request detail", () => {
       events: [{ id: "e1", fromStatus: "in_progress", toStatus: "in_progress", note: "رمز را عوض کردم", byCustomer: true, createdAt: AT }],
       customerDevices: [{ id: "d1", label: "لپ‌تاپ کار", os: "ویندوز ۱۰ / ۱۱", tool: "anydesk", remoteId: "123 456 789" }] }];
     routes["POST /api/requests/r1/phone"] = () => [200, { customerPhone: "09120000000" }];
-    show("/technician/requests/r1");
+    show("/dashboard/tech/requests/r1");
     expect(await screen.findByText(/مشتری: رمز را عوض کردم/)).toBeInTheDocument();
     expect(screen.getByText(/لپ‌تاپ کار/)).toBeInTheDocument();
     expect(screen.getByText("123 456 789")).toBeInTheDocument();
@@ -232,7 +232,7 @@ describe("F-19 customer greeting", () => {
   it("never shows a mobile number; a customer without a name gets plain «سلام»", async () => {
     me = { ...CUSTOMER, name: "09120000000" };
     routes["GET /api/customer/requests"] = () => [200, []];
-    show("/customer");
+    show("/dashboard/my");
     expect(await screen.findByRole("heading", { level: 1, name: "سلام" })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/0912/);
   });

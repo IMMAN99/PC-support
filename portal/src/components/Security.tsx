@@ -244,7 +244,7 @@ export function MobileSection({ open, onOpen, onClose, quiet }: Omit<Edit, "onCl
           </div>
         </form>
       )}
-      <DevMessages phone={sentTo ?? undefined} refreshKey={tick} />
+      {sentTo && <DevMessages phone={sentTo} refreshKey={tick} />}
     </Row>
   );
 }

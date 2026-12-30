@@ -56,7 +56,8 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   const [phone, setPhone] = useState<{ id: string; number: string } | null>(null);
   const load = useCallback(() => api<Detail>(`/api/requests/${id}`).then((x) => { setD(x); setPublicNote(x.publicNote ?? ""); }).catch(setLoadError), [id]);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { if (role === "admin") api<typeof techs>("/api/admin/technicians").then(setTechs).catch(() => {}); }, [role]);
+  const assigns = role === "admin" && can("requests.assign");
+  useEffect(() => { if (assigns) api<typeof techs>("/api/admin/technicians").then(setTechs).catch(() => {}); }, [assigns]);
   // P1: on phones the work buttons are a fixed bar; the page keeps that much room at the bottom so the bar covers nothing.
   const actionsRef = useCallback((el: HTMLDivElement | null) => {
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -66,7 +67,8 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
     return () => ro.disconnect();
   }, []);
 
-  if (loadError) return <main><ErrorNote error={loadError} /><Link to={role === "admin" ? "/admin/requests" : "/technician"}>بازگشت</Link></main>;
+  const back = role === "technician" ? "/dashboard/tech" : d?.assignee?.id === me?.id || !can("requests.view_all") ? "/dashboard/office/work" : "/dashboard/office/requests";
+  if (loadError) return <main><ErrorNote error={loadError} /><Link to={back}>بازگشت</Link></main>;
   if (!d) return <main><p className="muted">در حال بارگذاری…</p></main>;
 
   const doMove = (to: string, extra: Record<string, unknown> = {}) => act.run(async () => {
@@ -98,13 +100,14 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
   // An admin on a request assigned to them works it like a technician; on anyone else's they keep the admin view.
   const mineAsAdmin = role === "admin" && !!me && d.assignee?.id === me.id;
   const isTech = role === "technician" || mineAsAdmin;
-  const back = role === "technician" ? "/technician" : mineAsAdmin ? "/admin/work" : "/admin/requests";
 
   // urgent design §9 rule 6: a cancel gives a paid urgent fee back unless the customer asked for it
   const paidUrgent = d.urgent && d.money?.quotes.some((q) => q.kind === "urgent_fee" && q.status === "charged" && !q.refundedAt);
-  const working = !["resolved", "cancelled"].includes(s);
+  const closes = isTech || can("requests.cancel");   // closing somebody else's request is the right to cancel (queue.controller.ts)
+  const toQueue = !isTech && can("reservations.handle") && (s === "awaiting_choice" || (s === "new" && d.type === "onsite" && d.handedOverAt));
+  const working = !["resolved", "cancelled"].includes(s) && (closes || assigns || toQueue);
   return (
-    <main className={working ? "has-actions" : undefined}>
+    <main className={working && closes ? "has-actions" : undefined}>
       <p className="small"><Link to={back}>→ بازگشت</Link></p>
       <div className="spread">
         <h1><span className="mono">{d.code}</span> · {REQUEST_TYPE[d.type]}</h1>
@@ -147,8 +150,8 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
       {working && (
         <Card title="کار روی درخواست" icon="list">
           {d.type === "remote" && isTech && s !== "new" && <div className="note warn small">قبل از اتصال اجازهٔ مشتری را بگیر. شناسه و کد یک‌بارمصرف را فقط از خود مشتری بگیر و هیچ رمزی از او نخواه.</div>}
-          <label className="field"><span>یادداشت برای مشتری (اختیاری؛ در صفحهٔ پیگیری دیده می‌شود)</span>
-            <input type="text" maxLength={500} value={publicNote} onChange={(e) => setPublicNote(e.target.value)} /></label>
+          {closes && <label className="field"><span>یادداشت برای مشتری (اختیاری؛ در صفحهٔ پیگیری دیده می‌شود)</span>
+            <input type="text" maxLength={500} value={publicNote} onChange={(e) => setPublicNote(e.target.value)} /></label>}
           {handing && <HandoverForm busy={act.busy} onClose={() => setHanding(false)} onSend={(b) => void post(`/api/requests/${d.id}/handover`, { ...b }, () => navigate(back))} />}
           {panel && (() => {
             const P = PANELS[panel], blocked = P.required && !note.trim();
@@ -171,7 +174,7 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
               </div>
             );
           })()}
-          <div className="row actions" ref={actionsRef}>
+          {closes && <div className="row actions" ref={actionsRef}>
             <div className="actions-main">
               {isTech && s === "assigned" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("in_progress")}>شروع کار</button>}
               {isTech && s === "waiting_customer" && <button type="button" className="btn-primary" disabled={act.busy} onClick={() => void doMove("in_progress")}>ادامهٔ کار</button>}
@@ -192,11 +195,11 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
               {(isTech ? ["assigned", "in_progress", "waiting_customer", "appointment_scheduled"] : ["new", "escalated", "awaiting_choice", "assigned", "in_progress", "waiting_customer", "appointment_scheduled"]).includes(s) &&
                 <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => openPanel("cancelled")}>لغو</button>}
             </div>
-          </div>
+          </div>}
           {isTech && d.type === "onsite" && <VisitChanges own base="/api/requests" reload={load} v={{ id: d.id, code: d.code, home: place === "onsite", assigned: true, hasTime: !!d.appointmentAt && s === "appointment_scheduled",
             address: d.address, neighbourhood: d.neighbourhood, homeOfferedAt: d.homeOfferedAt }} />}
           {!isTech && <div className="mt-16">
-            {(s === "new" || s === "escalated") && <div className="row">
+            {assigns && (s === "new" || s === "escalated") && <div className="row">
               <select value={techId} onChange={(e) => setTechId(e.target.value)} aria-label="انتخاب کارشناس" className="mw-320">
                 <option value="">انتخاب کارشناس…</option>
                 {techs.filter((t) => s !== "escalated" || t.isSenior).map((t) =>
@@ -204,9 +207,9 @@ export function RequestDetail({ role }: { role: "technician" | "admin" }) {
               </select>
               <button type="button" className="btn-primary" disabled={act.busy || !techId} onClick={() => void post(`/api/admin/requests/${d.id}/assign`, { technicianId: techId })}>سپردن</button>
             </div>}
-            {(["assigned", "in_progress", "waiting_customer"].includes(s) || (s === "appointment_scheduled" && d.type === "onsite" && !d.appointmentAt)) &&
+            {assigns && (["assigned", "in_progress", "waiting_customer"].includes(s) || (s === "appointment_scheduled" && d.type === "onsite" && !d.appointmentAt)) &&
               <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void post(`/api/admin/requests/${d.id}/unassign`)}>برگرداندن به صف</button>}
-            {can("reservations.handle") && (s === "awaiting_choice" || (s === "new" && d.type === "onsite" && d.handedOverAt)) &&
+            {toQueue &&
               <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void backOnline()}>برگشت به صف آنلاین</button>}
           </div>}
         </Card>

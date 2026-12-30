@@ -199,7 +199,7 @@ describe("changes after the choice", () => {
       assert.equal(await prisma.staffMessage.count({ where: { target: r.id, kind: "visit_stuck", readAt: null } }), 0);
       assert.deepEqual(await told("visit_stuck", r), [lead.id]);
       const bell = (await lead.agent.get("/api/messages")).body as { items: { kind: string; link: string }[] };
-      assert.ok(bell.items.some((m) => m.kind === "visit_stuck" && m.link === "/admin/onsite"));
+      assert.ok(bell.items.some((m) => m.kind === "visit_stuck" && m.link === "/dashboard/office/onsite"));
       ok(await city(r, "swap", { technicianId: t2.userId }));
       assert.deepEqual(await told("visit_stuck", r), []);
       ok(await tech(r, "cannot-go", {}, t2));

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { FULL } from "./perms";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
 import { SessionProvider, type Me } from "../session";
@@ -20,7 +21,7 @@ let routes: Record<string, Handler>;
 let calls: { method: string; url: string; body: Record<string, unknown> | undefined }[];
 
 beforeEach(() => {
-  me = TECH; routes = {}; calls = [];
+  me = TECH; routes = { "GET /api/me/permissions": () => [200, FULL],}; calls = [];
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
@@ -37,7 +38,7 @@ describe("technician: leave", () => {
   it("sends the Tehran start time and whole hours 1–10", async () => {
     routes["GET /api/technician/leave"] = () => [200, []];
     routes["POST /api/technician/leave"] = () => [201, LV];
-    show("/technician/leave");
+    show("/dashboard/tech/leave");
     const hours = await screen.findByLabelText("مدت");
     expect([...(hours as HTMLSelectElement).options].map((o) => o.value)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]);
     fireEvent.change(screen.getByLabelText("تاریخ"), { target: { value: "۱۴۰۵/۰۸/۲۳" } });
@@ -53,7 +54,7 @@ describe("technician: leave", () => {
   it("omits an empty reason and shows the server's Persian error", async () => {
     routes["GET /api/technician/leave"] = () => [200, []];
     routes["POST /api/technician/leave"] = () => [400, { message: "LEAVE_IN_PAST" }];
-    show("/technician/leave");
+    show("/dashboard/tech/leave");
     fireEvent.change(await screen.findByLabelText("تاریخ"), { target: { value: "1398/10/15" } });
     fireEvent.change(screen.getByLabelText("ساعت شروع"), { target: { value: "09:30" } });
     fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست مرخصی" }));
@@ -70,7 +71,7 @@ describe("technician: leave", () => {
       { ...LV, id: "l5", status: "cancelled" },
     ]];
     routes["POST /api/technician/leave/l1/cancel"] = () => [204];
-    show("/technician/leave");
+    show("/dashboard/tech/leave");
     const items = await screen.findAllByRole("listitem");
     expect(items).toHaveLength(5);
     expect(items[0]).toHaveTextContent("در انتظار تأیید");
@@ -99,7 +100,7 @@ describe("technician: leave", () => {
   it("a cancel that lost the race says the leave can't be cancelled (not the customer wording)", async () => {
     routes["GET /api/technician/leave"] = () => [200, [{ ...LV, id: "l1", status: "approved" }]];
     routes["POST /api/technician/leave/l1/cancel"] = () => [409, { message: "NOT_CANCELLABLE" }];
-    show("/technician/leave");
+    show("/dashboard/tech/leave");
     fireEvent.click(await screen.findByRole("button", { name: "لغو" }));
     expect(await screen.findByText("این مرخصی دیگر لغو نمی‌شود.")).toBeInTheDocument();
   });
@@ -118,7 +119,7 @@ describe("technician: request to end a leave early", () => {
       { ...RUNNING, id: "e", endedAt: PAST, endDecision: "approved", endRequestedAt: PAST },
       { ...RUNNING, id: "f", endRequestedAt: PAST },
     ]];
-    show("/technician/leave");
+    show("/dashboard/tech/leave");
     const items = await screen.findAllByRole("listitem");
     expect(screen.getAllByRole("button", { name: END })).toHaveLength(1);
     expect(within(items[0]).getByRole("button", { name: END })).toBeInTheDocument();
@@ -129,7 +130,7 @@ describe("technician: request to end a leave early", () => {
   it("opens an optional reason field, sends it and reloads", async () => {
     routes["GET /api/technician/leave"] = () => [200, [RUNNING]];
     routes["POST /api/technician/leave/l0/end-request"] = () => [204];
-    show("/technician/leave");
+    show("/dashboard/tech/leave");
     fireEvent.click(await screen.findByRole("button", { name: END }));
     fireEvent.change(screen.getByLabelText("دلیل پایان (اختیاری)"), { target: { value: " کارم زود تمام شد " } });
     fireEvent.click(screen.getByRole("button", { name: "ارسال" }));
@@ -141,7 +142,7 @@ describe("technician: request to end a leave early", () => {
   it("sends no reason when left empty", async () => {
     routes["GET /api/technician/leave"] = () => [200, [RUNNING]];
     routes["POST /api/technician/leave/l0/end-request"] = () => [204];
-    show("/technician/leave");
+    show("/dashboard/tech/leave");
     fireEvent.click(await screen.findByRole("button", { name: END }));
     fireEvent.click(screen.getByRole("button", { name: "ارسال" }));
     await waitFor(() => expect(sent("POST", "/api/technician/leave/l0/end-request")).toHaveLength(1));
@@ -154,7 +155,7 @@ describe("technician: request to end a leave early", () => {
       { ...RUNNING, id: "a", endedAt, endDecision: "approved", endRequestedAt: PAST },
       { ...RUNNING, id: "b", endDecision: "rejected", endRequestedAt: PAST, endDecisionReason: "کسی جایگزین نیست" },
     ]];
-    show("/technician/leave");
+    show("/dashboard/tech/leave");
     const items = await screen.findAllByRole("listitem");
     expect(items[0]).toHaveTextContent("پایان زودتر تأیید شد");
     expect(items[0]).toHaveTextContent(faTime(endedAt));
@@ -166,7 +167,7 @@ describe("technician: request to end a leave early", () => {
 
   it("an unanswered end request of a leave that is over shows nothing about the request", async () => {
     routes["GET /api/technician/leave"] = () => [200, [{ ...RUNNING, startsAt: new Date(Date.now() - 9 * 3_600_000).toISOString(), hours: 2, endRequestedAt: PAST }]];
-    show("/technician/leave");
+    show("/dashboard/tech/leave");
     const [item] = await screen.findAllByRole("listitem");
     expect(item).toHaveTextContent("تأیید شد");
     expect(item).not.toHaveTextContent("در انتظار تأیید مدیر");
@@ -176,7 +177,7 @@ describe("technician: request to end a leave early", () => {
   it("a lost race shows the Persian text of the error, not the generic fallback", async () => {
     routes["GET /api/technician/leave"] = () => [200, [RUNNING]];
     routes["POST /api/technician/leave/l0/end-request"] = () => [409, { message: "END_REQUEST_OPEN" }];
-    show("/technician/leave");
+    show("/dashboard/tech/leave");
     fireEvent.click(await screen.findByRole("button", { name: END }));
     fireEvent.click(screen.getByRole("button", { name: "ارسال" }));
     expect(await screen.findByText(errorText("END_REQUEST_OPEN"))).toBeInTheDocument();
@@ -222,7 +223,7 @@ describe("admin: leave", () => {
     ]];
     routes["POST /api/admin/leave/r1/approve"] = () => [204];
     routes["POST /api/admin/leave/r1/reject"] = () => [204];
-    show("/admin/leave");
+    show("/dashboard/office/leave");
     const items = await bodyRows();
     expect(items).toHaveLength(3);
     expect(items[0]).toHaveTextContent("سارا محمدی");
@@ -247,7 +248,7 @@ describe("admin: leave", () => {
   it("hides «تأیید» for a pending request whose window is over; «رد» stays", async () => {
     const ended = new Date(Date.now() - 5 * 3_600_000).toISOString();
     routes["GET /api/admin/leave"] = () => [200, [{ ...ROW, id: "r1", startsAt: ended, hours: 2 }, { ...ROW, id: "r2" }]];
-    show("/admin/leave");
+    show("/dashboard/office/leave");
     const items = await bodyRows();
     expect(within(items[0]).queryByRole("button", { name: "تأیید" })).toBeNull();
     expect(within(items[0]).getByRole("button", { name: "رد" })).toBeInTheDocument();
@@ -265,7 +266,7 @@ describe("admin: leave", () => {
     ]];
     routes["POST /api/admin/leave/r1/end/approve"] = () => [204];
     routes["POST /api/admin/leave/r1/end/reject"] = () => [204];
-    show("/admin/leave");
+    show("/dashboard/office/leave");
     const items = await bodyRows();
     expect(items[0]).toHaveTextContent("درخواست پایان مرخصی");
     expect(items[0]).toHaveTextContent("کارم زود تمام شد");
@@ -289,7 +290,7 @@ describe("admin: leave", () => {
   it("an unanswered end request of a leave that is over has no buttons and no request text", async () => {
     const over = new Date(Date.now() - 9 * 3_600_000).toISOString();
     routes["GET /api/admin/leave"] = () => [200, [{ ...ROW, status: "approved", startsAt: over, hours: 2, endRequestedAt: PAST, endRequestReason: "قدیمی" }]];
-    show("/admin/leave");
+    show("/dashboard/office/leave");
     const [item] = await bodyRows();
     expect(item).not.toHaveTextContent("قدیمی");
     expect(item).not.toHaveTextContent("درخواست پایان");
@@ -298,7 +299,7 @@ describe("admin: leave", () => {
 
   it("says so when the list is empty", async () => {
     routes["GET /api/admin/leave"] = () => [200, []];
-    show("/admin/leave");
+    show("/dashboard/office/leave");
     expect(await screen.findByText("درخواستی نیست.")).toBeInTheDocument();
   });
 });

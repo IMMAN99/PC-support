@@ -31,7 +31,7 @@ export function Setup() {
   if (me?.setup) needed.current = true;
   if (!me || (me.more && !me.setup)) return <Navigate to="/login?next=%2Fsetup" replace />;
   // asked for on «ورود و امنیت», it leads back there; a worker who had to do it goes on to work
-  const after = needed.current ? homeFor(me) : me.role === "customer" ? "/customer/info" : me.role === "admin" ? "/admin/account" : "/technician/account";
+  const after = needed.current ? homeFor(me) : "/dashboard/my/info";
   if ((needed.current && !me.setup) || me.twoFactorEnabled || me.hasPassword === false) return <Navigate to={after} replace />;
   const number = me.setup && !me.phoneNumber;   // an owner with a number still needs the app
   if (!number || app) return <AppSetup back={number ? { text: "به‌جایش شمارهٔ موبایلم را تأیید می‌کنم", go: () => setApp(false) } : me.setup ? undefined : { text: "انصراف", go: () => navigate(after) }} />;

@@ -141,20 +141,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
 export const useSession = () => useContext(Ctx);
 
-const PermCtx = createContext<{ perms: { roles: string[]; actions: string[] } | null; failed: boolean }>({ perms: null, failed: true }); // no provider: nothing is known, so nothing is hidden
+const PermCtx = createContext<{ perms: { roles: string[]; actions: string[] } | null | undefined; failed: boolean }>({ perms: undefined, failed: false }); // undefined: no provider, a page shown on its own (tests)
 /**
  * What the policy engine lets this staff member do (GET /api/me/permissions), for hiding menu links and sections.
- * Until the answer arrives, or if it fails, everything shows: the server still refuses what is not allowed.
+ * Until the answer arrives, or if it fails, nothing does: nobody sees a button that isn't theirs. The server refuses what is not allowed anyway.
  */
 export function usePermissions(): { roles: string[]; can: (action: string) => boolean; loading: boolean; failed: boolean } {
   const { perms: p, failed } = useContext(PermCtx);
-  return { roles: p?.roles ?? [], can: (a) => !p || p.actions.includes(a), loading: !p, failed };
+  return { roles: p?.roles ?? [], can: (a) => (p === undefined ? true : !!p?.actions.includes(a)), loading: p === null && !failed, failed };
 }
 
-/** Where a signed-in person lands. Staff pass /admin/start, which sends each role to its own job's page. */
+/** Where a signed-in person lands. Staff pass /dashboard/office/start, which sends each role to its own job's page. */
 export function homeFor(me: Me): string {
   if (me.setup) return "/setup";
-  if (me.role === "admin") return "/admin/start";
-  if (me.role === "customer") return "/customer";
-  return me.applicationStatus === "approved" ? "/technician" : "/apply";
+  if (me.role === "admin") return "/dashboard/office/start";
+  if (me.role === "customer") return "/dashboard/my";
+  return me.applicationStatus === "approved" ? "/dashboard/tech" : "/dashboard/apply";
 }

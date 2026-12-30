@@ -4,6 +4,7 @@ import { SAMPLE_LABEL } from "../fa";
 import { RouteMenu } from "../components/RouteMenu";
 import { VisitChanges } from "../components/VisitChanges";
 import { ErrorNote, JalaliDateTime, LongText, StatusBadge, useAction } from "../components/ui";
+import { usePermissions } from "../session";
 
 interface Row {
   id: string; code: string; status: string; category: string; description: string; customerName: string | null; address: string | null;
@@ -27,6 +28,8 @@ export function AdminOnsite() {
   const [when, setWhen] = useState({ date: "", time: "" });
   const [note, setNote] = useState("");
   const act = useAction();
+  const { can } = usePermissions();
+  const assigns = can("onsite.assign"), schedules = can("onsite.schedule");
   const panelRef = useRef<HTMLDivElement>(null);
   // the form opens inline: move focus into it so keyboard and screen-reader users land on it
   useEffect(() => { if (panel) panelRef.current?.querySelector<HTMLElement>("select, input")?.focus(); }, [panel]);
@@ -59,13 +62,13 @@ export function AdminOnsite() {
       </p>
       {r.locationLat != null && r.locationLng != null && <RouteMenu lat={r.locationLat} lng={r.locationLng} />}
       <p>وقت ویزیت: {r.appointmentAt ? faDate(r.appointmentAt) : "هنوز تعیین نشده"}{r.appointmentNote && <> · <span className="user-text">{faDigits(r.appointmentNote)}</span></>} · کارشناس: {r.assignee?.name ?? "—"}</p>
-      {!closed && <div className="row-actions">
-        {!r.assignee && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "assign")}>سپردن به کارشناس</button>}
-        {r.assignee && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "schedule")}>{r.appointmentAt ? "تغییر وقت" : "تعیین وقت"}</button>}
-        {r.assignee && r.appointmentAt && r.status === "appointment_scheduled" && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "swap")}>تعویض کارشناس</button>}
-        {r.assignee && !(r.appointmentAt && r.status === "appointment_scheduled") && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => void unassign(r.id)}>برداشتن کارشناس</button>}
+      {!closed && (assigns || schedules) && <div className="row-actions">
+        {assigns && !r.assignee && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "assign")}>سپردن به کارشناس</button>}
+        {schedules && r.assignee && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "schedule")}>{r.appointmentAt ? "تغییر وقت" : "تعیین وقت"}</button>}
+        {assigns && r.assignee && r.appointmentAt && r.status === "appointment_scheduled" && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => open(r.id, "swap")}>تعویض کارشناس</button>}
+        {assigns && r.assignee && !(r.appointmentAt && r.status === "appointment_scheduled") && <button type="button" className="btn-ghost" aria-describedby={`oc-${r.id}`} onClick={() => void unassign(r.id)}>برداشتن کارشناس</button>}
       </div>}
-      {!closed && <VisitChanges base="/api/admin/onsite" reload={load} v={{ id: r.id, code: r.code, home: (r.appointmentKind ?? (r.visitChoice === "visit" ? "onsite" : "office")) === "onsite", assigned: !!r.assignee, hasTime: false,
+      {!closed && schedules && <VisitChanges base="/api/admin/onsite" reload={load} v={{ id: r.id, code: r.code, home: (r.appointmentKind ?? (r.visitChoice === "visit" ? "onsite" : "office")) === "onsite", assigned: !!r.assignee, hasTime: false,
         address: r.address, neighbourhood: r.neighbourhood, homeOfferedAt: r.homeOfferedAt }} />}
       {panel?.id === r.id && <div className="onsite-panel" ref={panelRef}>
         {panel.kind === "schedule"

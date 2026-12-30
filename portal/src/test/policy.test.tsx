@@ -38,7 +38,7 @@ const menuLinks = async () => {
 describe("permission-driven admin menu", () => {
   it("hides /admin/applications for a dispatcher-only user", async () => {
     serve({ roles: ["dispatcher"], actions: ["requests.view_all", "requests.assign"] });
-    show("/admin");
+    show("/dashboard/office");
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/api/me/permissions"))).toBe(true));
     await waitFor(async () => {
       const nav = document.getElementById("adminMenu")!;
@@ -53,7 +53,7 @@ describe("permission-driven admin menu", () => {
 
   it("md sees every link as today", async () => {
     serve({ roles: ["md"], actions: ALL });
-    show("/admin");
+    show("/dashboard/office");
     const links = await menuLinks();
     for (const t of ["نمای کلی", "درخواست‌های مشتری", "کار فنی", "درخواست‌های همکاری", "مدیرها", "گزارش فعالیت", "درخواست‌های اصلاح", "مرخصی‌ها", "اطلاعات من"])
       expect(links.some((l) => l.startsWith(t)), t).toBe(true);
@@ -63,7 +63,7 @@ describe("permission-driven admin menu", () => {
 describe("role screen on «مدیرها»", () => {
   it("saves roles with a reason", async () => {
     serve({ roles: ["md"], actions: ALL });
-    show("/admin/admins");
+    show("/dashboard/office/admins");
     const card = (await screen.findByRole("heading", { name: "نقش‌ها" })).closest("form")!;
     await within(card).findByRole("option", { name: "شریک" });
     fireEvent.change(within(card).getByLabelText("نفر"), { target: { value: "a2" } });
@@ -78,7 +78,7 @@ describe("role screen on «مدیرها»", () => {
 
   it("shows the server's refusal text", async () => {
     serve({ roles: ["md"], actions: ALL }, { status: 403, body: { statusCode: 403, message: "POLICY_DENIED:strict-pairing" } });
-    show("/admin/admins");
+    show("/dashboard/office/admins");
     const card = (await screen.findByRole("heading", { name: "نقش‌ها" })).closest("form")!;
     await within(card).findByRole("option", { name: "شریک" });
     fireEvent.change(within(card).getByLabelText("نفر"), { target: { value: "a2" } });
@@ -90,7 +90,7 @@ describe("role screen on «مدیرها»", () => {
 
   it("is hidden from staff who may not grant roles", async () => {
     serve({ roles: ["head_of_ops"], actions: ["staff.manage_admins"] });
-    show("/admin/admins");
+    show("/dashboard/office/admins");
     await screen.findByRole("heading", { name: "مدیرها" });
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/api/me/permissions"))).toBe(true));
     expect(screen.queryByRole("heading", { name: "نقش‌ها" })).toBeNull();
@@ -100,7 +100,7 @@ describe("role screen on «مدیرها»", () => {
     it(`has no serious or critical axe violation (${theme})`, async () => {
       document.documentElement.setAttribute("data-theme", theme);
       serve({ roles: ["md"], actions: ALL });
-      show("/admin/admins");
+      show("/dashboard/office/admins");
       await screen.findByRole("heading", { name: "نقش‌ها" });
       const r = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
       expect(r.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
@@ -123,7 +123,7 @@ describe("policy refusal text", () => {
 describe("adding an admin", () => {
   it("asks for no password; the new admin gets a link by email", async () => {
     serve({ roles: ["md"], actions: ALL });
-    show("/admin/admins");
+    show("/dashboard/office/admins");
     const card = (await screen.findByRole("heading", { name: "افزودن مدیر" })).closest("form")!;
     expect(card.querySelector("input[type=password]")).toBeNull();
     fireEvent.change(within(card).getByLabelText("نام"), { target: { value: "مدیر تازه" } });

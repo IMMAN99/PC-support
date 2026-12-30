@@ -7,7 +7,7 @@ import { EmptyState, JalaliDateFilter } from "../components/ui";
 import { SearchResults } from "../search/SearchResults";
 import { useExpiredSession } from "../search/useExpiredSession";
 import { useServerSearch } from "../search/useServerSearch";
-import { useSession } from "../session";
+import { usePermissions, useSession } from "../session";
 import { useUrlFilters } from "../search/useUrlFilters";
 
 interface Row { id: string; action: string; actorId: string | null; actorName: string | null; actorRole: string | null; target: string | null;
@@ -78,11 +78,12 @@ function PersonPicker({ person, onPick }: { person: { id: string; name: string }
 }
 
 const hasDetails = (d: unknown) => d != null && !(typeof d === "object" && Object.keys(d as object).length === 0);
-/** Requests and change requests have an admin page; other targets (a user, a document) stay as a short id. */
-const targetPage = (action: string, id: string) => action.startsWith("request.") ? `/admin/requests/${id}` : action.startsWith("change_request.") ? `/admin/change-requests/${id}` : null;
+/** Requests and change requests have an admin page; other targets (a user, a document), and pages that are not this person's, stay as a short id. */
+const targetPage = (action: string, id: string, can: (a: string) => boolean) => action.startsWith("request.") && can("requests.view_all") ? `/dashboard/office/requests/${id}` : action.startsWith("change_request.") && can("change_requests.view") ? `/dashboard/office/change-requests/${id}` : null;
 
 export function AdminAudit() {
   const url = useUrlFilters();
+  const { can } = usePermissions();
   const action = url.get("action");
   const from = url.get("from");
   const to = url.get("to");
@@ -95,7 +96,7 @@ export function AdminAudit() {
       <h1>گزارش فعالیت</h1>
       <p className="muted">این گزارش قابل ویرایش یا حذف نیست.</p>
       <div className="filters">
-        <PersonPicker person={person} onPick={setPerson} />
+        {can("people.search") && <PersonPicker person={person} onPick={setPerson} />}
         <label className="field"><span>رویداد</span><select value={action} onChange={(e) => url.set("action", e.target.value)}>
           <option value="">همه</option>
           {AUDIT_ACTION_GROUPS.map((g) => <option key={g} value={g}>{AUDIT_GROUP_LABEL[g] ?? g} (همه)</option>)}
@@ -117,7 +118,7 @@ export function AdminAudit() {
           <td data-label="زمان" className="nw">{faDate(r.createdAt)}</td><td data-label="رویداد">{AUDIT_LABEL[r.action] ?? r.action}</td>
           <td data-label="انجام‌دهنده">{r.actorName ? r.actorName
             : r.actorId ? <><span>حساب حذف‌شده</span> <span className="mono small">{r.actorId.slice(0, 8)}</span></> : "سیستم"}{(r.insideOfName || !!(r.details as { insideOf?: string } | null)?.insideOf) && <> <span className="muted small">از داخل حساب {r.insideOfName ? faDigits(r.insideOfName) : "حذف‌شده"}</span></>}</td>
-          <td data-label="هدف" className="nw">{!r.target ? "—" : <>{targetPage(r.action, r.target) && <><Link to={targetPage(r.action, r.target)!}>باز کردن</Link>{" "}</>}
+          <td data-label="هدف" className="nw">{!r.target ? "—" : <>{targetPage(r.action, r.target, can) && <><Link to={targetPage(r.action, r.target, can)!}>باز کردن</Link>{" "}</>}
             <span className="mono small muted" title={r.target}>{r.target.slice(0, 8)}</span></>}</td>
           <td data-label="جزئیات">{hasDetails(r.details) ? <details><summary>جزئیات</summary><pre className="mono small">{JSON.stringify(r.details, null, 1)}</pre></details> : ""}</td>
           <td data-label="IP" className="mono small nw">{r.ip ?? ""}</td>

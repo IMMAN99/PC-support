@@ -36,7 +36,7 @@ export function AdminApplications() {
             <td data-label="ایمیل" className="mono">{r.user && <Highlight text={r.user.email} words={hl} />}</td>
             <td data-label="وضعیت"><StatusBadge domain="application" status={r.status} /></td>
             <td data-label="ارسال" className="nw">{faDate(r.submittedAt)}</td>
-            <td data-label=""><Link to={`/admin/applications/${r.id}`}>بررسی</Link></td>
+            <td data-label=""><Link to={`/dashboard/office/applications/${r.id}`}>بررسی</Link></td>
           </tr>)}</tbody>
         </table></div></SearchResults>
       )}

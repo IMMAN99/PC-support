@@ -48,7 +48,7 @@ export function AdminReview() {
 
   return (
     <main>
-      <p className="small"><Link to="/admin/applications">→ بازگشت به فهرست</Link></p>
+      <p className="small"><Link to="/dashboard/office/applications">→ بازگشت به فهرست</Link></p>
       <div className="spread"><h1 className="user-text">{d.user.name}</h1><div className="row">{!d.user.banned && <EnterAccount id={a.userId} name={d.user.name} />}<StatusBadge domain="application" status={a.status} /></div></div>
       <p className="muted small">این بررسی فقط سازگاری مدارک با پروفایل را نشان می‌دهد و استعلام رسمی هویت نیست.</p>
       <ErrorNote error={act.error} />

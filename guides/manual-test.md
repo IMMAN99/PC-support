@@ -38,13 +38,13 @@ Tick each line on **your own Windows computer**. Persian version: [`manual-test.
 - [ ] E1. «درخواست‌های مشتری» lists B4 and D4; a request left 15+ minutes is highlighted.
 - [ ] E2. Open D4: «سپردن» it to the technician, then «برگرداندن به صف», then «لغو» with a reason.
 - [ ] E3. «گزارش فعالیت» shows sign-ins, approvals, request moves and document views.
-- [ ] E4. As the technician, type `http://127.0.0.1:5173/admin` in the address bar. → You are sent back to your own page; admin pages never open.
+- [ ] E4. As the technician, type `http://127.0.0.1:5173/dashboard/office` in the address bar. → You see «به این بخش دسترسی نداری.»; admin pages never open.
 
 ## H. Customer panel (Part B)
 
 Use the same mobile as in B4. Codes are read in the admin page «پیام‌های آزمایشی».
 
-- [ ] H1. After B4, open `http://127.0.0.1:5173/customer`. → You are already signed in; «درخواست‌ها» lists the B4 request with its code and status. (If you did B4 in another browser, sign in at `/login` with the number and a new code.)
+- [ ] H1. After B4, open `http://127.0.0.1:5173/dashboard/my`. → You are already signed in; «درخواست‌ها» lists the B4 request with its code and status. (If you did B4 in another browser, sign in at `/login` with the number and a new code.)
 - [ ] H2. Open the request, write a short «یادداشت برای کارشناس» and save. → It shows as «یادداشت تو: …». As the technician (C6) you see «مشتری: …» in its history.
 - [ ] H3. While the request is «new» you see «لغو»; once a technician took it (C6) there is no «لغو». On a new request press «لغو» and confirm. → Status «لغو شد».
 - [ ] H4. Website → send another request. → **No code is asked**; the phone field is locked to your number and the line «با شمارهٔ … وارد شده‌ای ·» shows. Press «خروج»; the field opens again.

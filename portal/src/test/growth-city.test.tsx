@@ -35,12 +35,12 @@ const menuLinks = async () => {
 describe("growth: statistics page", () => {
   it("growth lands on statistics", async () => {
     serve(GROWTH, { "/api/admin/stats": () => [200, STATS] });
-    show("/admin/start");
+    show("/dashboard/office/start");
     expect(await screen.findByRole("heading", { name: "آمار درخواست‌ها" })).toBeTruthy();
   });
   it("growth menu has statistics and account only", async () => {
     serve(GROWTH, { "/api/admin/stats": () => [200, STATS] });
-    show("/admin/stats");
+    show("/dashboard/office/stats");
     await screen.findByRole("heading", { name: "آمار درخواست‌ها" });
     await waitFor(async () => expect(document.getElementById("adminMenu")!.textContent).not.toContain("درخواست‌های مشتری"));
     const links = await menuLinks();
@@ -49,7 +49,7 @@ describe("growth: statistics page", () => {
   });
   it("shows the numbers and six period tabs", async () => {
     serve(GROWTH, { "/api/admin/stats": () => [200, STATS] });
-    show("/admin/stats");
+    show("/dashboard/office/stats");
     expect(await screen.findByText("۱۲۴")).toBeTruthy();
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
     expect(tabs).toEqual(["امروز", "هفته", "۳۰ روز", "۹۰ روز", "۶ ماه", "۱۲ ماه"]);
@@ -59,12 +59,12 @@ describe("growth: statistics page", () => {
   });
   it("empty period message", async () => {
     serve(GROWTH, { "/api/admin/stats": () => [200, EMPTY] });
-    show("/admin/stats");
+    show("/dashboard/office/stats");
     expect(await screen.findByText("در این بازه درخواستی ثبت نشده.")).toBeTruthy();
   });
   it("no being-prepared card for growth (billing: role-pages test)", async () => {
     serve(GROWTH);
-    show("/admin");
+    show("/dashboard/office");
     await screen.findByRole("heading", { name: "نمای کلی" });
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/api/me/permissions"))).toBe(true));
     await new Promise((r) => setTimeout(r, 20));
@@ -91,12 +91,12 @@ const onsiteRoutes = (write: (method: string, body: unknown) => [number, unknown
 describe("city lead: in-person visits page", () => {
   it("city lead lands on visits", async () => {
     serve(LEAD, onsiteRoutes());
-    show("/admin/start");
+    show("/dashboard/office/start");
     expect(await screen.findByRole("heading", { name: "ویزیت‌های حضوری" })).toBeTruthy();
   });
   it("splits rows, shows office and sample badges and the request text, never a phone", async () => {
     serve(LEAD, onsiteRoutes());
-    show("/admin/onsite");
+    show("/dashboard/office/onsite");
     const unassigned = (await screen.findByRole("heading", { name: "بدون کارشناس" })).closest("section")!;
     const planned = screen.getByRole("heading", { name: "برنامهٔ ویزیت‌ها" }).closest("section")!;
     expect(await within(unassigned).findByText("PC-1")).toBeTruthy();
@@ -108,7 +108,7 @@ describe("city lead: in-person visits page", () => {
   });
   it("assign, schedule and swap post to their endpoints", async () => {
     serve(LEAD, onsiteRoutes());
-    show("/admin/onsite");
+    show("/dashboard/office/onsite");
     fireEvent.click(await screen.findByRole("button", { name: "سپردن به کارشناس" }));
     fireEvent.change(await screen.findByLabelText("کارشناس"), { target: { value: "t2" } });
     fireEvent.click(screen.getByRole("button", { name: "ثبت" }));
@@ -128,7 +128,7 @@ describe("city lead: in-person visits page", () => {
   });
   it("VISIT_CLASH shows its Persian text", async () => {
     serve(LEAD, onsiteRoutes(() => [409, { message: "VISIT_CLASH", statusCode: 409 }]));
-    show("/admin/onsite");
+    show("/dashboard/office/onsite");
     fireEvent.click(await screen.findByRole("button", { name: "تعویض کارشناس" }));
     fireEvent.change(await screen.findByLabelText("کارشناس"), { target: { value: "t2" } });
     fireEvent.click(screen.getByRole("button", { name: "ثبت" }));
@@ -138,20 +138,20 @@ describe("city lead: in-person visits page", () => {
     serve(LEAD, { "/api/admin/onsite/technicians": () => [200, TECHS] });
     const pending = globalThis.fetch;
     globalThis.fetch = vi.fn((url: string, init?: RequestInit) => String(url).endsWith("/api/admin/onsite") ? new Promise<Response>(() => {}) : (pending as typeof fetch)(url, init)) as unknown as typeof fetch;
-    show("/admin/onsite");
+    show("/dashboard/office/onsite");
     expect(await screen.findByText("در حال بارگذاری…")).toBeTruthy();
     expect(screen.queryByText("ویزیتی در برنامه نیست.")).toBeNull();
     expect(screen.queryByText("همهٔ درخواست‌های حضوری کارشناس دارند.")).toBeNull();
   });
   it("a failed technician list is reported, not hidden", async () => {
     serve(LEAD, { "/api/admin/onsite/technicians": () => [500, { message: "BOOM" }], "/api/admin/onsite": () => [200, ROWS] });
-    show("/admin/onsite");
+    show("/dashboard/office/onsite");
     await screen.findByText("PC-1");
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
   it("row buttons name their request, the panel takes focus, the picker shows each diary", async () => {
     serve(LEAD, onsiteRoutes());
-    show("/admin/onsite");
+    show("/dashboard/office/onsite");
     const assign = await screen.findByRole("button", { name: "سپردن به کارشناس" });
     expect(assign).toHaveAccessibleDescription(/PC-1/);
     fireEvent.click(assign);
@@ -161,7 +161,7 @@ describe("city lead: in-person visits page", () => {
   });
   it("customer and staff free text is isolated and shows Persian digits", async () => {
     serve(LEAD, onsiteRoutes());
-    show("/admin/onsite");
+    show("/dashboard/office/onsite");
     const date = await screen.findByText(/۱۴۰۵\/۱۰\/۰۱/);
     expect(date.closest(".user-text")).toBeTruthy();
     const note = screen.getByText("ساعت ۱۰ در دفتر");
@@ -172,7 +172,7 @@ describe("city lead: in-person visits page", () => {
 describe("statistics tabs: keyboard", () => {
   it("arrow keys move between periods (RTL: left is next) and only the selected tab is in the tab order", async () => {
     serve(GROWTH, { "/api/admin/stats": () => [200, STATS] });
-    show("/admin/stats");
+    show("/dashboard/office/stats");
     const first = await screen.findByRole("tab", { name: "۳۰ روز" });
     expect(screen.getAllByRole("tab").filter((t) => t.tabIndex === 0)).toEqual([first]);
     fireEvent.keyDown(first, { key: "ArrowLeft" });

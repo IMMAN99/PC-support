@@ -35,7 +35,7 @@ export function AdminRequests() {
   return (
     <main className="wide">
       <h1>درخواست‌های مشتری</h1>
-      {alerts > 0 && <div className="note bad" role="status">{alerts} درخواست بیش از ۱۵ دقیقه در صف مانده است. <Link to="/admin/requests?status=new">دیدن صف</Link></div>}
+      {alerts > 0 && <div className="note bad" role="status">{alerts} درخواست بیش از ۱۵ دقیقه در صف مانده است. <Link to="/dashboard/office/requests?status=new">دیدن صف</Link></div>}
       <div className="filters">
         <label className="field"><span>وضعیت</span><select value={status} onChange={(e) => url.set("status", e.target.value)}>
           <option value="">همه</option>{Object.entries(REQUEST_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
@@ -50,7 +50,7 @@ export function AdminRequests() {
         <SearchResults busy={s.state === "loading"} hasMore={s.hasMore} onMore={s.loadMore}><div className="card table-wrap"><table className="cards-on-phone pv-table req-table">
           <thead><tr><th>کد</th><th>نوع</th><th>موضوع</th><th>مشتری</th><th>وضعیت</th><th>کارشناس</th><th>ثبت</th></tr></thead>
           <tbody>{s.items.map((r) => <tr key={r.id}>
-            <td data-label="کد" className="nw"><Link to={`/admin/requests/${r.id}`} className="mono"><Highlight text={r.code} words={hl} /></Link>{r.urgent && <div><span className="badge bad">فوری</span></div>}{r.isSample && <div><span className="badge warn">{SAMPLE_LABEL}</span></div>}</td>
+            <td data-label="کد" className="nw"><Link to={`/dashboard/office/requests/${r.id}`} className="mono"><Highlight text={r.code} words={hl} /></Link>{r.urgent && <div><span className="badge bad">فوری</span></div>}{r.isSample && <div><span className="badge warn">{SAMPLE_LABEL}</span></div>}</td>
             <td data-label="نوع" className="nw meta">{REQUEST_TYPE[r.type]}</td><td data-label="موضوع" className="meta">{r.category}</td>
             <td data-label="مشتری" className="cust">{r.customerName ? <Highlight text={r.customerName} words={hl} /> : "—"}</td>
             <td data-label="وضعیت" className="nw"><StatusBadge domain="request" status={r.status} />{r.unclaimedAlert && <div><span className="badge bad">بیش از ۱۵ دقیقه</span></div>}</td>

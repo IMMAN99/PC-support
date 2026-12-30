@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { FULL } from "./perms";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
 import { SessionProvider, type Me } from "../session";
@@ -21,7 +22,7 @@ const DETAIL = (money: unknown, over: Record<string, unknown> = {}) => ({ id: "r
   createdAt: "2026-12-17T07:00:00Z", assignee: { id: "t1", name: "سارا محمدی" }, events: [], money, ...over });
 
 beforeEach(() => {
-  me = TECH; routes = { "GET /api/price-items": () => [200, PRICES] }; calls = [];
+  me = TECH; routes = { "GET /api/me/permissions": () => [200, FULL], "GET /api/price-items": () => [200, PRICES] }; calls = [];
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
@@ -38,7 +39,7 @@ describe("technician job money", () => {
     let started = false;
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: started ? { startedAt: new Date().toISOString(), minutes: 15 } : null, quotes: [] })];
     routes["POST /api/requests/r1/free-check"] = () => { started = true; return [201, {}]; };
-    show("/technician/requests/r1");
+    show("/dashboard/tech/requests/r1");
     fireEvent.change(await screen.findByLabelText("شناسهٔ دستگاه در برنامهٔ اتصال"), { target: { value: "123 456 789" } });
     fireEvent.click(screen.getByRole("button", { name: "شروع بررسی رایگان" }));
     expect(await screen.findByText(/بررسی رایگان: ۱۵ دقیقه/)).toBeTruthy();
@@ -47,15 +48,15 @@ describe("technician job money", () => {
   it("quote from the list posts priceItemId", async () => {
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] })];
     routes["POST /api/requests/r1/quote"] = () => [201, {}];
-    show("/technician/requests/r1");
+    show("/dashboard/tech/requests/r1");
     await screen.findByRole("option", { name: /نصب یا راه‌اندازی یک نرم‌افزار/ });   // the price list loads after the page
-    fireEvent.change(screen.getByLabelText("کار"), { target: { value: "p1" } });
+    fireEvent.change(screen.getByLabelText("کار", { selector: "select" }), { target: { value: "p1" } });
     fireEvent.click(screen.getByRole("button", { name: "فرستادن قیمت" }));
     await waitFor(() => expect(body("/api/requests/r1/quote")).toEqual({ priceItemId: "p1" }));
     expect(screen.queryByRole("option", { name: /نصب ویندوز/ })).toBeNull();   // only remote items on a remote request
   });
   it("an in-person request lists what fits it, by group; the office's own services only for the office", async () => {
-    const at = (over: Record<string, unknown>) => { routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] }, { type: "onsite", ...over })]; return show("/technician/requests/r1"); };
+    const at = (over: Record<string, unknown>) => { routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] }, { type: "onsite", ...over })]; return show("/dashboard/tech/requests/r1"); };
     const names = async () => { await screen.findByRole("option", { name: /نصب ویندوز/ }); return [...document.querySelectorAll("optgroup")].map((g) => `${g.label}:${g.children.length}`); };
     const home = at({ visitChoice: "visit" });
     expect(await names()).toEqual(["ویندوز:1", "نرم‌افزار:1"]);
@@ -68,9 +69,9 @@ describe("technician job money", () => {
   it("a service without a fixed price asks for the amount and why, and sends both with the service", async () => {
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] }, { type: "onsite", visitChoice: "office" })];
     routes["POST /api/requests/r1/quote"] = () => [201, {}];
-    show("/technician/requests/r1");
+    show("/dashboard/tech/requests/r1");
     expect((await screen.findByRole("option", { name: /تعمیر مادربرد/ })).textContent).toContain("قیمت بعد از بررسی");
-    fireEvent.change(screen.getByLabelText("کار"), { target: { value: "p9" } });
+    fireEvent.change(screen.getByLabelText("کار", { selector: "select" }), { target: { value: "p9" } });
     const send = screen.getByRole("button", { name: "فرستادن قیمت" }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("تعداد اعتبار"), { target: { value: "۲۰۰" } });
@@ -83,16 +84,16 @@ describe("technician job money", () => {
     routes["GET /api/price-items"] = () => [200, lost ? PRICES.map((p) => ({ ...p, credits: null })) : PRICES];
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] })];
     routes["POST /api/requests/r1/quote"] = () => { lost = true; return [400, { message: "INVALID_QUOTE" }]; };
-    show("/technician/requests/r1");
+    show("/dashboard/tech/requests/r1");
     await screen.findByRole("option", { name: /نصب یا راه‌اندازی یک نرم‌افزار/ });
-    fireEvent.change(screen.getByLabelText("کار"), { target: { value: "p1" } });
+    fireEvent.change(screen.getByLabelText("کار", { selector: "select" }), { target: { value: "p1" } });
     fireEvent.click(screen.getByRole("button", { name: "فرستادن قیمت" }));
     expect(await screen.findByLabelText("تعداد اعتبار")).toBeTruthy();
   });
   it("custom quote requires a reason before sending", async () => {
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] })];
-    show("/technician/requests/r1");
-    fireEvent.change(await screen.findByLabelText("کار"), { target: { value: "custom" } });
+    show("/dashboard/tech/requests/r1");
+    fireEvent.change(await screen.findByLabelText("کار", { selector: "select" }), { target: { value: "custom" } });
     fireEvent.change(screen.getByLabelText("تعداد اعتبار"), { target: { value: "۴۰" } });
     expect((screen.getByRole("button", { name: "فرستادن قیمت" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("دلیل قیمت"), { target: { value: "دو نرم‌افزار" } });
@@ -103,7 +104,7 @@ describe("technician job money", () => {
     const quotes = [QUOTE({ payToman: 147000 }), QUOTE({ id: "q2", priceItemId: "p2", priceItemName: "ایمیل", quantity: 2, status: "sent", credits: 60, listCredits: 60, payMethod: null }), QUOTE({ id: "q3", priceItemId: "p3", priceItemName: "شبکه", status: "sent", credits: 45, listCredits: 45, payMethod: null }),
       QUOTE({ id: "q5", priceItemId: "p5", priceItemName: "آنتی‌ویروس", status: "done" })];
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes })];
-    show("/technician/requests/r1");
+    show("/dashboard/tech/requests/r1");
     expect(await screen.findByText("مشتری قبول کرد · سهم تو ۱۴۷٬۰۰۰ تومان")).toBeTruthy();
     expect(screen.getByText("منتظر جواب مشتری: ۱۰۵ اعتبار")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "انجام شد: نصب یا راه‌اندازی یک نرم‌افزار" }));
@@ -117,9 +118,9 @@ describe("technician job money", () => {
   });
   it("the number belongs to the chosen service: another choice starts at one again", async () => {
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [] })];
-    show("/technician/requests/r1");
+    show("/dashboard/tech/requests/r1");
     await screen.findByRole("option", { name: /نصب یا راه‌اندازی/ });
-    const pick = screen.getByLabelText("کار");
+    const pick = screen.getByLabelText("کار", { selector: "select" });
     fireEvent.change(pick, { target: { value: "p1" } });
     fireEvent.change(screen.getByLabelText("تعداد"), { target: { value: "۳" } });
     fireEvent.change(pick, { target: { value: "" } });
@@ -130,7 +131,7 @@ describe("technician job money", () => {
     const asked = { status: "asked", byCustomer: true, payMethod: null };
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [QUOTE({ ...asked, id: "a1", priceItemId: "p4", priceItemName: "ویندوز" }), QUOTE({ ...asked, id: "a2", priceItemId: "p9", priceItemName: "تعمیر", listCredits: 0, credits: 0 })] })];
     routes["POST /api/requests/r1/quotes/a1/send"] = () => [200, { id: "a1", status: "sent", short: true }];
-    show("/technician/requests/r1");
+    show("/dashboard/tech/requests/r1");
     const send2 = await screen.findByRole("button", { name: "فرستادن قیمت: تعمیر" }) as HTMLButtonElement;
     expect(send2.disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "فرستادن قیمت: ویندوز" }));
@@ -141,7 +142,7 @@ describe("technician job money", () => {
     fireEvent.click(send2);
     await waitFor(() => expect(body("/api/requests/r1/quotes/a2/send")).toEqual({ credits: 200, reason: "تعویض قطعه" }));
     await screen.findByRole("option", { name: /نصب یا راه‌اندازی/ });
-    fireEvent.change(screen.getByLabelText("کار"), { target: { value: "p1" } });
+    fireEvent.change(screen.getByLabelText("کار", { selector: "select" }), { target: { value: "p1" } });
     const add = screen.getByRole("button", { name: "فرستادن قیمت" }) as HTMLButtonElement;
     expect(add.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("چرا این خدمت لازم است؟ (مشتری می‌بیند)"), { target: { value: "بدون آن کار نمی‌کند" } });
@@ -152,7 +153,7 @@ describe("technician job money", () => {
   it("no-show requires a reason", async () => {
     const fee = QUOTE({ id: "v1", kind: "visit_fee", credits: 50, listCredits: 50, priceItemName: null });
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [fee] }, { type: "onsite", status: "appointment_scheduled" })];
-    show("/technician/requests/r1");
+    show("/dashboard/tech/requests/r1");
     expect(await screen.findByRole("button", { name: "کارشناس رسید" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "مشتری نبود" }));
     expect((screen.getByRole("button", { name: "ثبت نبودن مشتری" }) as HTMLButtonElement).disabled).toBe(true);
@@ -164,14 +165,14 @@ describe("technician job money", () => {
     routes["GET /api/queue"] = () => [200, { isSenior: false, waiting: [], escalated: [], mine: null, appointments: [] }];
     routes["GET /api/technician/wallet"] = () => [200, { available: -94500, waiting: 0, owed: 94500, debtLimitToman: 2000000, minWithdrawalToman: 500000, lines: [] }];
     routes["GET /api/presence/me"] = () => [200, { available: false }];
-    show("/technician");
+    show("/dashboard/tech");
     expect(await screen.findByText(/بدهی به شرکت: ۹۴٬۵۰۰ تومان/)).toBeTruthy();
   });
   it("admin sees money read-only", async () => {
     me = ADMIN;
     routes["GET /api/requests/r1"] = () => [200, DETAIL({ freeCheck: null, quotes: [QUOTE()] })];
     routes["GET /api/admin/technicians"] = () => [200, []];
-    show("/admin/requests/r1");
+    show("/dashboard/office/requests/r1");
     expect(await screen.findByText(/نصب یا راه‌اندازی یک نرم‌افزار/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "انجام شد" })).toBeNull();
   });
