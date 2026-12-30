@@ -153,6 +153,7 @@ const ERRORS: Record<string, string> = {
   INVALID_NAME: "نام و نام خانوادگی را کامل بنویس.",
   INVALID_EMAIL: "ایمیل درست نیست.",
   INVALID_PASSWORD: "رمز فعلی درست نیست.",
+  NOT_A_WORKER: "این شخص حساب کاری ندارد؛ مشتری با کد پیامکی وارد می‌شود.",
   PASSWORD_FOR_EMAIL: "برای ثبت ایمیل تازه، رمزت را بنویس.",
   PASSWORD_NEEDED: "برای فرستادن درخواست، رمزت را بنویس.",
   NAME_LOCKED: "نام تا جواب درخواست همکاری‌ات عوض نمی‌شود.",
@@ -285,7 +286,8 @@ const POLICY_DENIED: Record<string, string> = {
   "payout-not-own": "برداشت یا بدهی خودت را نمی‌توانی ثبت یا تأیید کنی.",
   "approved-reject-needs-approver": "برداشتِ تأییدشده را فقط کسی که اجازهٔ تأیید دارد می‌تواند رد کند.",
   "no-self-grant": "نمی‌توانی به خودت نقش بدهی.",
-  "admin-by-owner-only": "فقط مالک می‌تواند مدیر کل اضافه کند یا بردارد.",
+  "admin-by-owner-only": "فقط مالک می‌تواند مدیر کل اضافه کند، بردارد یا به او کد بازیابی بدهد.",
+  "no-self-recovery": "نمی‌توانی برای خودت کد بازیابی بسازی.",
   "owner-by-command-only": "حساب مالک از این صفحه عوض نمی‌شود.",
   "not-own-request": "این درخواست خودت است؛ همکار دیگری باید آن را بردارد.",
   "not-own-credits": "دربارهٔ اعتبار خودت نمی‌توانی تصمیم بگیری.",
@@ -365,7 +367,7 @@ export const OPEN_STATUSES = ["new", "assigned", "in_progress", "waiting_custome
 /** Activity-log actions (every `writeAudit` action in the backend) plus the prefix groups «leave.» etc. — the filter is a prefix match (spec §10). */
 export const AUDIT_ACTION_GROUPS = ["account.", "admin.", "application.", "audit.", "auth.", "change_request.", "customer.", "document.", "leave.", "request.", "technician."];
 export const AUDIT_ACTIONS = [
-  "account.email_changed", "account.email_code_asked", "account.email_removed", "account.mobile_changed", "account.mobile_conflict", "account.password_changed", "account.sms_step_off", "account.sms_step_on", "account.username_changed",
+  "account.email_changed", "account.email_code_asked", "account.email_code_sent", "account.email_removed", "account.mobile_changed", "account.mobile_conflict", "account.password_changed", "account.password_reset", "account.recovery_code", "account.sms_step_off", "account.sms_step_on", "account.username_changed",
   "admin.created", "admin.removed",
   "application.started", "application.interview_recorded", "application.note_added", "application.profile_saved", "application.viewed",
   "audit.viewed", "auth.account_locked", "auth.account_locked_any_ip", "auth.account_unlocked", "auth.second_step_failed", "auth.second_step_locked", "auth.second_step_locked_any_ip", "auth.second_step_ok", "auth.sign_in", "auth.sign_in_failed", "auth.sign_in_ok",
@@ -381,7 +383,7 @@ export const AUDIT_ACTIONS = [
 export const AUDIT_LABEL: Record<string, string> = {
   "account.email_code_asked": "کد ایمیل خواسته شد", "account.email_removed": "ایمیل حذف شد", "account.sms_step_on": "کد پیامکی مرحلهٔ دوم روشن شد", "account.sms_step_off": "کد پیامکی مرحلهٔ دوم خاموش شد",
   "account.email_changed": "ایمیل عوض شد", "account.mobile_changed": "موبایل عوض شد", "account.mobile_conflict": "شمارهٔ موبایل تکراری بود",
-  "account.password_changed": "رمز عوض شد", "account.username_changed": "نام کاربری عوض شد",
+  "account.password_changed": "رمز عوض شد", "account.password_reset": "رمز فراموش‌شده با کد عوض شد", "account.recovery_code": "کد بازیابی حضوری داده شد", "account.email_code_sent": "کد به ایمیل فرستاده شد", "account.username_changed": "نام کاربری عوض شد",
   "admin.created": "مدیر ساخته شد", "admin.removed": "دسترسی مدیر برداشته شد",
   "application.started": "درخواست همکاری شروع شد", "application.interview_recorded": "مصاحبه ثبت شد", "application.note_added": "یادداشت به درخواست همکاری اضافه شد",
   "application.profile_saved": "پروفایل کارشناس ذخیره شد", "application.viewed": "درخواست همکاری دیده شد",

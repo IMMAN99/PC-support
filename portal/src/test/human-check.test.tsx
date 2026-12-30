@@ -86,8 +86,9 @@ describe("status text", () => {
     const gate = new Promise<void>((r) => { release = r; });
     const inner = globalThis.fetch;
     globalThis.fetch = vi.fn(async (u: string, i?: RequestInit) => { if (String(u) === "/api/human-check") await gate; return inner(u, i); }) as unknown as typeof fetch;
-    render(<SessionProvider><MemoryRouter initialEntries={["/forgot"]}><App /></MemoryRouter></SessionProvider>);
-    fireEvent.change(await screen.findByLabelText(/ایمیل/), { target: { value: "a@b.c" } });
+    answers["POST /api/auth/login/start"] = [[200, { done: false, ways: ["sms"] }]];
+    render(<SessionProvider><MemoryRouter initialEntries={["/login"]}><App /></MemoryRouter></SessionProvider>);
+    fireEvent.change(await screen.findByLabelText(/ایمیل/), { target: { value: "09123456789" } });
     fireEvent.submit(document.querySelector("form")!);
     expect(await screen.findByText(HUMAN_CHECK_STATUS)).toBeInTheDocument();
     await act(async () => { release(); });

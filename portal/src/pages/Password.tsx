@@ -4,36 +4,7 @@ import { api } from "../api";
 import { ErrorNote, useAction } from "../components/ui";
 import { EntryLayout } from "../components/Entry";
 
-export function Forgot() {
-  const { busy, error, run } = useAction();
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState(false);
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
-    await run(async () => {
-      await api("/api/auth/request-password-reset", { humanCheck: true, method: "POST", json: { email: email.trim(), redirectTo: `${location.origin}/reset` } });
-      setSent(true);
-    });
-  }
-  return (
-    <EntryLayout>
-      <h2>فراموشی رمز عبور</h2>
-      {sent ? (
-        <div className="note ok">اگر این ایمیل حساب داشته باشد، پیوند تغییر رمز برایش فرستاده می‌شود.
-          {import.meta.env.DEV && <><br />در نسخهٔ آزمایشی چیزی فرستاده نمی‌شود؛ مدیر پیوند را در «پیام‌های آزمایشی» می‌بیند.</>}</div>
-      ) : (
-        <form onSubmit={onSubmit} className="card">
-          <label className="field"><span>ایمیل حسابت</span>
-            <input type="email" dir="ltr" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <ErrorNote error={error} />
-          <button className="btn-primary block" disabled={busy}>فرستادن پیوند</button>
-        </form>
-      )}
-      <p className="small"><Link to="/login">بازگشت به ورود</Link></p>
-    </EntryLayout>
-  );
-}
-
+/** The link the office mails to new staff (people.controller.ts); a forgotten password goes through Recover.tsx. */
 export function Reset() {
   const [params] = useSearchParams();
   const [token] = useState(() => params.get("token") ?? ""); // read once: the address bar loses it below
@@ -49,7 +20,7 @@ export function Reset() {
       setDone(true);
     });
   }
-  if (!token || params.get("error")) return <EntryLayout><div className="note bad">این پیوند معتبر نیست یا منقضی شده است.</div><Link to="/forgot">درخواست پیوند جدید</Link></EntryLayout>;
+  if (!token || params.get("error")) return <EntryLayout><div className="note bad">این پیوند معتبر نیست یا منقضی شده است.</div><Link to="/recover">گذاشتن رمز با کد</Link></EntryLayout>;
   return (
     <EntryLayout>
       <h2>رمز عبور جدید</h2>

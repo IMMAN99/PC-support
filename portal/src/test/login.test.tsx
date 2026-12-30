@@ -68,7 +68,7 @@ describe("one login page", () => {
     show(); await name(" sara_k ");
     expect(sent("start")).toEqual([{ name: "sara_k" }]);
     await screen.findByLabelText("رمز عبور");
-    expect(screen.getByRole("link", { name: "رمزم را فراموش کرده‌ام" })).toHaveAttribute("href", "/forgot");
+    expect(screen.getByRole("link", { name: "رمزم را فراموش کرده‌ام" })).toHaveAttribute("href", "/recover");
     type("رمز عبور", "correct horse"); click("ورود");
     expect(await screen.findByText("کد ۶ رقمی برنامهٔ کدساز (Authenticator) را بنویس.")).toBeInTheDocument();
     expect(sent("send")).toHaveLength(0);

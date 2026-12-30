@@ -8,7 +8,8 @@ import { OwnerSkipDialog } from "./components/OwnerSkip";
 import { ErrorCard, OnlinePill, ThemeToggle } from "./components/ui";
 import { Login } from "./pages/Login";
 import { Welcome } from "./pages/Welcome";
-import { Forgot, Reset } from "./pages/Password";
+import { Reset } from "./pages/Password";
+import { Recover } from "./pages/Recover";
 import { PolicyPage } from "./pages/Policy";
 import { MessageBell } from "./components/MessageBell";
 import { useAdminCounts } from "./adminCounts";
@@ -101,7 +102,7 @@ export const TECH_LINKS_PENDING: [string, string, boolean?][] = [APPLY_LINK, ["/
 
 /** PA11Y-02: one Persian title per route (draft wording). */
 const ROUTE_TITLES: [string, string][] = [
-  ["/login", "ورود"], ["/setup", "راه دوم ورود"], ["/welcome", "تکمیل مشخصات"], ["/forgot", "فراموشی رمز"], ["/reset", "تنظیم رمز تازه"], ["/policy/:key", "قوانین و سیاست‌ها"],
+  ["/login", "ورود"], ["/setup", "راه دوم ورود"], ["/welcome", "تکمیل مشخصات"], ["/recover", "فراموشی رمز"], ["/reset", "تنظیم رمز تازه"], ["/policy/:key", "قوانین و سیاست‌ها"],
   ["/apply", "درخواست همکاری"], ["/technician", "صف درخواست‌ها"], ["/technician/requests/:id", "درخواست"],
   ["/technician/wallet", "کیف پول من"], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/start", "در حال بارگذاری"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
   ["/admin/applications/:id", "بررسی درخواست همکاری"], ["/admin/admins", "مدیرها"], ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
@@ -265,7 +266,8 @@ export function App() {
         <Route path="/admin/totp" element={<Navigate to="/setup" replace />} />
         <Route path="/welcome" element={<Welcome />} />
         {["/signup", "/verify"].map((p) => <Route key={p} path={p} element={<Navigate to="/apply" replace />} />)}
-        <Route path="/forgot" element={<Forgot />} />
+        <Route path="/recover" element={<Recover />} />
+        <Route path="/forgot" element={<Navigate to="/recover" replace />} />
         <Route path="/reset" element={<Reset />} />
         <Route path="/policy/:key" element={<PolicyPage />} />
         <Route path="/apply" element={<Require role="customer"><Apply /></Require>} />

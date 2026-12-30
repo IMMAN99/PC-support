@@ -3,6 +3,7 @@ import { api, faDate } from "../api";
 import { usePermissions, useSession } from "../session";
 import { ErrorNote, Icon, useAction, useConfirm } from "../components/ui";
 import { STAFF_ROLE } from "../fa";
+import { RecoverCode } from "../components/RecoverCode";
 
 interface StaffRow { userId: string; name: string; roles: string[]; isOwner?: boolean }
 
@@ -85,9 +86,10 @@ export function AdminAdmins() {
           <label className="field"><span>نام</span><input type="text" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
           <label className="field"><span>ایمیل</span><input type="email" dir="ltr" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
         </div>
-        {sentTo && <div className="note ok" role="status">مدیر اضافه شد. پیوند گذاشتن رمز به {sentTo} فرستاده شد و یک ساعت اعتبار دارد؛ بعد از آن از «بازیابی رمز عبور» پیوند تازه می‌گیرد.</div>}
+        {sentTo && <div className="note ok" role="status">مدیر اضافه شد. پیوند گذاشتن رمز به {sentTo} فرستاده شد و یک ساعت اعتبار دارد؛ بعد از آن از «رمزم را فراموش کرده‌ام» پیوند تازه می‌گیرد.</div>}
         <button className="btn-primary" disabled={act.busy}>افزودن</button>
       </form>
+      {can("accounts.recover") && <RecoverCode people={rows.filter((r) => !r.banned && !r.isOwner && r.id !== me?.id && (!r.isAdmin || me?.isOwner)).map((r) => ({ id: r.id, name: r.name }))} />}
       {can("staff.grant_role") && <RolesCard meId={me?.id} owner={!!me?.isOwner} />}
     {dialog}
     </main>

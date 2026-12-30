@@ -98,6 +98,8 @@ export async function pruneExpiredAuth(now = new Date()): Promise<{ sessions: nu
   const [s, v] = await Promise.all([
     prisma.session.deleteMany({ where: { expiresAt: { lt: now } } }),
     prisma.verification.deleteMany({ where: { expiresAt: { lt: now } } }),
+    prisma.signInTry.deleteMany({ where: { expiresAt: { lt: now } } }),
+    prisma.accountRecovery.deleteMany({ where: { expiresAt: { lt: now } } }), // the audit log keeps who gave it and why
   ]);
   return { sessions: s.count, verifications: v.count };
 }
