@@ -35,7 +35,7 @@ const sent = (method: string, url: string) => calls.filter((c) => c.method === m
 
 describe("«ورود و امنیت»", () => {
   it("one card for a customer: username, password, second step, email and mobile; the placeholder address is never shown", async () => {
-    show("/customer/info");
+    show("/dashboard/my/info");
     const c = await card();
     expect(c.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["نام کاربری", "رمز عبور", "مرحلهٔ دوم ورود", "ایمیل", "موبایل"]);
     expect(document.body.textContent).not.toContain("customer.invalid");
@@ -47,7 +47,7 @@ describe("«ورود و امنیت»", () => {
 
   it("a first password has no «رمز فعلی»; then the second step opens", async () => {
     routes["POST /api/account/password"] = () => { me = { ...me, hasPassword: true }; return [204]; };
-    show("/customer/info"); await card();
+    show("/dashboard/my/info"); await card();
     click("ویرایش رمز عبور");
     expect(screen.queryByLabelText("رمز فعلی")).toBeNull();
     type("رمز جدید", "a-long-password-1"); type("تکرار رمز جدید", "a-long-password-2"); click("ذخیرهٔ رمز");
@@ -61,7 +61,7 @@ describe("«ورود و امنیت»", () => {
   it("the SMS step is switched on and off", async () => {
     me = { ...CUSTOMER, hasPassword: true };
     routes["POST /api/account/sms-step"] = (b) => { me = { ...me, smsStep: b!.on as boolean }; return [204]; };
-    show("/customer/info"); await card();
+    show("/dashboard/my/info"); await card();
     click("ویرایش مرحلهٔ دوم ورود"); type("برای روشن کردن کد پیامکی، رمزت را بنویس", "pw"); click("کد پیامکی را روشن کن");
     expect(await screen.findByRole("button", { name: "کد پیامکی را خاموش کن" })).toBeInTheDocument();
     click("کد پیامکی را خاموش کن");
@@ -71,7 +71,7 @@ describe("«ورود و امنیت»", () => {
 
   it("an applicant isn't offered the SMS switch", async () => {
     me = { ...TECH, applicationStatus: "submitted" };
-    show("/technician/account"); await card();
+    show("/dashboard/my/info"); await card();
     click("ویرایش مرحلهٔ دوم ورود");
     expect(screen.queryByRole("button", { name: /کد پیامکی را/ })).toBeNull();
     expect(screen.getByRole("link", { name: "برنامهٔ کدساز را فعال می‌کنم" })).toBeInTheDocument();
@@ -81,30 +81,30 @@ describe("«ورود و امنیت»", () => {
     me = { ...CUSTOMER, hasPassword: true };
     routes["POST /api/auth/two-factor/enable"] = () => [200, { totpURI: "otpauth://totp/x?secret=ABCD", backupCodes: ["a-b"] }];
     routes["POST /api/auth/two-factor/verify-totp"] = () => { me = { ...me, twoFactorEnabled: true }; return [200, {}]; };
-    const first = show("/customer/info"); await card();
+    const first = show("/dashboard/my/info"); await card();
     click("ویرایش مرحلهٔ دوم ورود");
     fireEvent.click(screen.getByRole("link", { name: "برنامهٔ کدساز را فعال می‌کنم" }));
     fireEvent.change(await screen.findByLabelText(/رمز عبورت/), { target: { value: "pw" } }); click("ادامه");
     await screen.findByRole("heading", { name: /اسکن کن/ }); click("ادامه");
     fireEvent.click(await screen.findByLabelText("کدها را جای امن ذخیره کردم")); click("ادامه");
     fireEvent.paste(await screen.findByLabelText("رقم ۱ از ۶"), { clipboardData: { getData: () => "123456" } }); click("فعال کردن");
-    await waitFor(() => expect(at).toBe("/customer/info"));
+    await waitFor(() => expect(at).toBe("/dashboard/my/info"));
     first.unmount();
     me = CUSTOMER; show("/setup");
-    await waitFor(() => expect(at).toBe("/customer/info"));
+    await waitFor(() => expect(at).toBe("/dashboard/my/info"));
   });
 
   it("switching the app off asks for the password; an owner isn't offered it", async () => {
     me = { ...TECH, twoFactorEnabled: true };
     routes["POST /api/auth/two-factor/disable"] = () => [403, { code: "LAST_WAY", message: "LAST_WAY" }];
-    const first = show("/technician/account"); await card();
+    const first = show("/dashboard/my/info"); await card();
     expect(screen.queryByRole("button", { name: /کد پیامکی را/ })).toBeNull();
     click("ویرایش مرحلهٔ دوم ورود");
     type("برای خاموش کردن برنامه، رمزت را بنویس", "pw"); click("برنامهٔ کدساز را خاموش کن");
     expect(await screen.findByText("این آخرین راه بازیابی حسابت است؛ اول راه دیگری اضافه کن.")).toBeInTheDocument();
     expect(sent("POST", "/api/auth/two-factor/disable")).toEqual([{ password: "pw" }]);
     first.unmount();
-    me = OWNER; show("/admin/account"); await card();
+    me = OWNER; show("/dashboard/my/info"); await card();
     expect(screen.queryByRole("button", { name: "ویرایش مرحلهٔ دوم ورود" })).toBeNull();
     expect(screen.getByText(errorText("OWNER_NEEDS_APP"))).toBeInTheDocument();
   });
@@ -113,7 +113,7 @@ describe("«ورود و امنیت»", () => {
     routes["POST /api/auth/email-otp/request-email-change"] = () => [200, { success: true }];
     routes["POST /api/auth/email-otp/change-email"] = () => { me = { ...me, email: "a@b.example", emailConfirmed: true }; return [200, {}]; };
     routes["DELETE /api/account/email"] = () => { me = CUSTOMER; return [204]; };
-    const first = show("/customer/info"); await card();
+    const first = show("/dashboard/my/info"); await card();
     click("ویرایش ایمیل");
     type("ایمیل جدید", "a@b.example"); click("ارسال کد");
     fireEvent.change(await screen.findByLabelText("کد ایمیل"), { target: { value: "۱۲۳۴۵۶" } });
@@ -125,7 +125,7 @@ describe("«ورود و امنیت»", () => {
     await waitFor(() => expect(sent("DELETE", "/api/account/email")).toHaveLength(1));
     expect(await screen.findByText("اختیاری؛ اگر شماره‌ات را از دست بدهی، با آن حسابت را پس می‌گیری.")).toBeInTheDocument();
     first.unmount();
-    me = TECH; show("/technician/account"); await card(); click("ویرایش ایمیل");
+    me = TECH; show("/dashboard/my/info"); await card(); click("ویرایش ایمیل");
     expect(screen.queryByRole("button", { name: "حذف ایمیل" })).toBeNull();
   });
 

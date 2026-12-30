@@ -34,20 +34,20 @@ const SUBS = [{ userId: "u1", name: "سارا", phone: "0912***4567", plan: "hom
 describe("plans for staff", () => {
   it("queue shows a «اولویت» badge on priority requests", async () => {
     routes["/api/queue"] = () => [200, { isSenior: false, waiting: [ROW({ id: "r1", code: "PC-1", priority: true }), ROW({ id: "r2", code: "PC-2" })], escalated: [], mine: null, appointments: [] }];
-    show("/technician");
+    show("/dashboard/tech");
     expect(await screen.findByText("اولویت")).toBeTruthy();
     expect(screen.getAllByText("اولویت")).toHaveLength(1);
   });
   it("a plan free check reads «بررسی رایگان (طرح)»", async () => {
     routes["/api/price-items"] = () => [200, []];
     routes["/api/requests/r1"] = () => [200, DETAIL({ freeCheck: { startedAt: new Date().toISOString(), minutes: 15, byPlan: true }, quotes: [] })];
-    show("/technician/requests/r1");
+    show("/dashboard/tech/requests/r1");
     expect(await screen.findByText(/بررسی رایگان \(طرح\): ۱۵ دقیقه/)).toBeTruthy();
   });
   it("finance sees «اشتراک‌ها» with masked phones and the state filter", async () => {
     me = ADMIN; perms = { roles: ["finance_manager"], actions: ["subscriptions.view"] };
     routes["/api/admin/subscriptions"] = () => [200, SUBS];
-    show("/admin/subscriptions");
+    show("/dashboard/office/subscriptions");
     expect(await screen.findByText(/0912\*\*\*4567|۰۹۱۲\*\*\*۴۵۶۷/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("وضعیت"), { target: { value: "ending" } });
     await waitFor(() => expect(calls).toContain("/api/admin/subscriptions?state=ending"));
@@ -55,22 +55,22 @@ describe("plans for staff", () => {
   it("admin payments name a plan payment", async () => {
     me = ADMIN; perms = { roles: ["finance_manager"], actions: ["payments.view"] };
     routes["/api/admin/payments"] = () => [200, [{ id: "p1", credits: 900, amountToman: 5_670_000, status: "paid", createdAt: "2026-12-18T08:00:00Z", refId: "1", customerName: "سارا", customerPhone: "0912***4567", plan: "office" }]];
-    show("/admin/payments");
+    show("/dashboard/office/payments");
     expect(await screen.findByText(/طرح دفتر/)).toBeTruthy();
   });
   it("a signed-out visitor sent to sign-in keeps the address to come back to", async () => {
     globalThis.fetch = vi.fn(async (url: string) => new Response(String(url) === "/api/me" ? "null" : "[]", { status: String(url) === "/api/me" ? 401 : 200 })) as unknown as typeof fetch;
-    render(<SessionProvider><MemoryRouter initialEntries={["/customer/credits?plan=home"]}><App /><Where /></MemoryRouter></SessionProvider>);
-    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/login?next=%2Fcustomer%2Fcredits%3Fplan%3Dhome"));
+    render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/my/credits?plan=home"]}><App /><Where /></MemoryRouter></SessionProvider>);
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/login?next=%2Fdashboard%2Fmy%2Fcredits%3Fplan%3Dhome"));
   });
   it("the menu shows «اشتراک‌ها» to support, not to a dispatcher", async () => {
     me = ADMIN; perms = { roles: ["support"], actions: ["subscriptions.view", "requests.view_all"] };
-    const a = show("/admin");
+    const a = show("/dashboard/office");
     fireEvent.click(await screen.findByRole("button", { name: "منو" }));
     expect((await screen.findAllByRole("link", { name: "اشتراک‌ها" })).length).toBeGreaterThan(0);
     a.unmount();
     perms = { roles: ["dispatcher"], actions: ["requests.view_all", "requests.assign"] };
-    show("/admin");
+    show("/dashboard/office");
     fireEvent.click(await screen.findByRole("button", { name: "منو" }));
     await screen.findAllByRole("link");
     expect(screen.queryByRole("link", { name: "اشتراک‌ها" })).toBeNull();

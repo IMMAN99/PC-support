@@ -21,25 +21,25 @@ describe("a worker's own requests and credits", () => {
   for (const [who, me] of [["technician", TECH], ["admin", ADMIN]] as const) {
     it(`${who}: the menu has the link and the pages open`, async () => {
       serve(me);
-      show("/customer");
+      show("/dashboard/my");
       expect(await screen.findByRole("heading", { level: 1, name: /سلام/ })).toBeInTheDocument();
-      const own = screen.getByRole("navigation", { name: "درخواست‌های خودم" });
-      expect(within(own).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/customer", "/customer/new", "/customer/credits"]);
       fireEvent.click(screen.getByRole("button", { name: "منو" }));
-      expect(within(document.getElementById("adminMenu")!).getByRole("link", { name: /درخواست‌های خودم/ })).toHaveAttribute("href", "/customer");
+      const own = [...document.querySelectorAll("#adminMenu a")].slice(0, 3);
+      expect(own.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["درخواست‌های من", "/dashboard/my"], ["اعتبار من", "/dashboard/my/credits"], ["اطلاعات من", "/dashboard/my/info"]]);
+      expect(document.querySelector(".hdr-cta")).toHaveAttribute("href", "/dashboard/my/new");
     });
     it(`${who}: /customer/info leads to their own details`, async () => {
       serve(me);
-      show("/customer/info");
+      show("/dashboard/my/info");
       expect(await screen.findByRole("heading", { name: "نام کاربری" })).toBeInTheDocument();
     });
   }
 
-  it("a customer's pages have no extra row", async () => {
+  it("a customer's menu has their own pages only", async () => {
     serve({ ...BASE, role: "customer", twoFactorEnabled: false, applicationStatus: null });
-    show("/customer");
+    show("/dashboard/my");
     await screen.findByRole("heading", { level: 1, name: /سلام/ });
-    expect(screen.queryByRole("navigation", { name: "درخواست‌های خودم" })).toBeNull();
+    expect(document.querySelectorAll("#adminMenu a")).toHaveLength(3);
   });
 });
 
@@ -53,7 +53,7 @@ describe("only an owner changes admins", () => {
   for (const [owner, expected] of [[false, [false, false, true]], [true, [false, true, true]]] as const) {
     it(owner ? "an owner can, except for owners" : "an admin can't", async () => {
       serve({ ...ADMIN, isOwner: owner }, lists);
-      show("/admin/admins");
+      show("/dashboard/office/admins");
       expect([await canRemove("مالک یک"), await canRemove("مدیر دو"), await canRemove("پشتیبان سه")]).toEqual(expected);
       const card = (await screen.findByRole("heading", { name: "نقش‌ها" })).closest("form")!;
       const pick = within(card).getByLabelText("نفر");
@@ -69,9 +69,9 @@ describe("only an owner changes admins", () => {
 describe("a step the same person prepared or approved", () => {
   const money = { credits: 60, amountToman: 420000, sheba: "IR820540102680020817909002", holderName: "x", createdAt: "2026-12-24T08:00:00Z", preparedBy: "w1", approvedBy: "w1", customerName: "x", customerPhone: null, technicianName: "x", technicianId: "t9" };
   const pages: [string, string, object[], number][] = [
-    ["/admin/adjustments", "/api/admin/adjustments", [{ ...money, id: "a1", kind: "goodwill", reason: "x", status: "prepared" }], 1],
-    ["/admin/cashouts", "/api/admin/cashouts", [{ ...money, id: "c1", status: "prepared" }, { ...money, id: "c2", status: "approved" }], 2],
-    ["/admin/payouts", "/api/admin/payouts", [{ ...money, id: "p1", status: "prepared" }, { ...money, id: "p2", status: "approved" }], 2],
+    ["/dashboard/office/adjustments", "/api/admin/adjustments", [{ ...money, id: "a1", kind: "goodwill", reason: "x", status: "prepared" }], 1],
+    ["/dashboard/office/cashouts", "/api/admin/cashouts", [{ ...money, id: "c1", status: "prepared" }, { ...money, id: "c2", status: "approved" }], 2],
+    ["/dashboard/office/payouts", "/api/admin/payouts", [{ ...money, id: "p1", status: "prepared" }, { ...money, id: "p2", status: "approved" }], 2],
   ];
   for (const [page, url, rows, buttons] of pages) it(`${page}: only an owner gets the button (and then the skip dialog)`, async () => {
     for (const owner of [false, true]) {

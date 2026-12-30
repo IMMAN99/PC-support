@@ -117,10 +117,10 @@ function StatusNotes({ data, reload }: { data: Overview; reload: () => Promise<v
       <ul>{data.requestedItems.map((i) => <li key={i}>{itemLabel(i)}</li>)}</ul>
       فقط همین موارد قابل تغییرند. بعد از اصلاح، درخواست را دوباره بفرست.</div>}
     {(s === "submitted" || s === "under_review") && <div className="note ok">درخواستت در {faDate(data.submittedAt)} فرستاده شد و مدیر آن را بررسی می‌کند. نتیجه را همین‌جا می‌بینی.</div>}
-    {s === "approved" && <div className="note ok">درخواستت تأیید شد. مدارکت توسط مدیر بررسی شد. <a href="/technician">رفتن به صف درخواست‌ها</a></div>}
+    {s === "approved" && <div className="note ok">درخواستت تأیید شد. مدارکت توسط مدیر بررسی شد. <a href="/dashboard/tech">رفتن به صف درخواست‌ها</a></div>}
     {s === "rejected" && <div className="note bad">درخواستت رد شد. دلیل: {data.decisionReason}
       {data.reapplyAfter && <> · از {faDate(data.reapplyAfter)} می‌توانی دوباره درخواست بدهی.</>}</div>}
-    {(s === "suspended" || s === "revoked") && <div className="note bad">{STATUS[s]}. دلیل: {data.decisionReason}<br />برای پیگیری با دفتر تماس بگیر: <span className="mono">021-88972211</span><br />پولی که تا حالا درآورده‌ای در <Link to="/technician/wallet">کیف پول من</Link> است و می‌توانی برداشت کنی.</div>}
+    {(s === "suspended" || s === "revoked") && <div className="note bad">{STATUS[s]}. دلیل: {data.decisionReason}<br />برای پیگیری با دفتر تماس بگیر: <span className="mono">021-88972211</span><br />پولی که تا حالا درآورده‌ای در <Link to="/dashboard/tech/wallet">کیف پول من</Link> است و می‌توانی برداشت کنی.</div>}
     {s === "withdrawn" && <div className="note warn">درخواستت را پس گرفته‌ای.</div>}
     <ErrorNote error={act.error} />
     <div className="row">

@@ -38,7 +38,7 @@ const lookups = () => calls.filter((c) => c.url.startsWith("/api/map/address")).
 const posted = (url: string) => calls.find((c) => c.method === "POST" && c.url === url)?.body;
 /** The normal form with a home visit chosen, the map ready. */
 const open = async () => {
-  show("/customer/new?type=onsite");
+  show("/dashboard/my/new?type=onsite");
   fireEvent.click(await screen.findByLabelText("کارشناس پیش من بیاید"));
   await waitFor(frame);
   const tell = vi.spyOn(frame().contentWindow!, "postMessage");
@@ -48,7 +48,7 @@ const open = async () => {
 const pickDay = async () => { await screen.findByText("روز پیشنهادی"); fireEvent.click(screen.getAllByRole("button").find((b) => b.className === "day" && !(b as HTMLButtonElement).disabled)!); };
 
 it("is asked for only with a home visit; the sealed frame gets the web key, a position and the theme", async () => {
-  show("/customer/new?type=onsite");
+  show("/dashboard/my/new?type=onsite");
   const home = await screen.findByLabelText("کارشناس پیش من بیاید");
   expect(calls.some((c) => c.url === "/api/map")).toBe(false);
   fireEvent.click(home);
@@ -163,7 +163,7 @@ it("choosing a found place ends the search that was still waiting", async () => 
 
 it("the customer's yes to an offered home visit carries the point", async () => {
   detail = { ...detail, type: "onsite", status: "assigned", visitChoice: "office", handover: null, homeOffer: { fee: 50 } };
-  show("/customer/requests/PC-1");
+  show("/dashboard/my/requests/PC-1");
   await waitFor(frame);
   await act(async () => {}); // the page listens to the map only after its effects ran
   say({ type: "loaded" }); say({ type: "ready" }); moved(35.71, 51.41);
@@ -190,7 +190,7 @@ it("«جای من»: refused, outside Tehran, late, and inside", async () => {
 
 it.each(["nokey", "failed"])("%s: no map, and the form still sends", async (mode) => {
   if (mode === "nokey") key = null;
-  show("/customer/new?type=onsite");
+  show("/dashboard/my/new?type=onsite");
   fireEvent.click(await screen.findByLabelText("کارشناس پیش من بیاید"));
   if (mode === "failed") { await waitFor(frame); say({ type: "loaded" }); say({ type: "failed" }); }
   await waitFor(() => expect(calls.some((c) => c.url === "/api/map")).toBe(true));
@@ -203,7 +203,7 @@ it.each(["nokey", "failed"])("%s: no map, and the form still sends", async (mode
 });
 
 it("the answer to a handover carries the point too", async () => {
-  show("/customer/requests/PC-1");
+  show("/dashboard/my/requests/PC-1");
   fireEvent.click(await screen.findByLabelText("کارشناس پیش من بیاید"));
   await waitFor(frame);
   say({ type: "loaded" }); say({ type: "ready" }); moved(35.71, 51.41);

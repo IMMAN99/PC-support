@@ -42,8 +42,8 @@ const show = (p: string) => render(<SessionProvider><MemoryRouter initialEntries
 const asked = () => calls.filter((c) => c.url === "/api/customer/credit-check").length;
 const posts = () => calls.filter((c) => c.method === "POST");
 const comeBack = async (ms: number) => { time += ms; await act(async () => { window.dispatchEvent(new Event("focus")); }); };
-const urgent = async () => { show("/customer/new"); fireEvent.click(await screen.findByRole("checkbox", { name: /درخواست فوری/ })); };
-const visit = async () => { show("/customer/new?type=onsite"); fireEvent.click(await screen.findByRole("radio", { name: "کارشناس پیش من بیاید" })); };
+const urgent = async () => { show("/dashboard/my/new"); fireEvent.click(await screen.findByRole("checkbox", { name: /درخواست فوری/ })); };
+const visit = async () => { show("/dashboard/my/new?type=onsite"); fireEvent.click(await screen.findByRole("radio", { name: "کارشناس پیش من بیاید" })); };
 const send = () => screen.getByRole("button", { name: "ثبت درخواست" }) as HTMLButtonElement;
 const fillRemote = () => fireEvent.click(screen.getByRole("checkbox", { name: /اجازه می‌دهم/ }));
 
@@ -53,7 +53,7 @@ describe("credit check: a new request", () => {
     expect(await screen.findByText("۵۰ اعتبار لازم است. تو ۲۰ داری و ۳۰ کم داری.")).toBeTruthy();
     const buy = screen.getAllByRole("link", { name: /خرید اعتبار/ });
     expect(buy[0].closest("[role=status]")).toBeTruthy();
-    expect(buy.map((a) => [a.getAttribute("href"), a.getAttribute("target")])).toEqual([["/customer/credits?need=30", "_blank"]]);
+    expect(buy.map((a) => [a.getAttribute("href"), a.getAttribute("target")])).toEqual([["/dashboard/my/credits?need=30", "_blank"]]);
     await waitFor(() => expect(send().disabled).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: "دستگاه را به دفتر می‌آورم" }));
     expect((screen.getByRole("radio", { name: "دستگاه را به دفتر می‌آورم" }) as HTMLInputElement).checked).toBe(true);
@@ -110,7 +110,7 @@ describe("credit check: a new request", () => {
     expect(screen.queryByText(/داریم اعتبارت را می‌بینیم/)).toBeNull();
   });
   it("an office visit and a normal remote request ask nothing", async () => {
-    show("/customer/new?type=onsite");
+    show("/dashboard/my/new?type=onsite");
     await screen.findByRole("radio", { name: "کارشناس پیش من بیاید" });
     fireEvent.click(screen.getByRole("radio", { name: "ریموت" }));
     expect(asked()).toBe(0);
@@ -176,13 +176,13 @@ describe("credit check: after a refusal, and when the check fails", () => {
     await waitFor(() => expect(screen.queryByText(/داریم اعتبارت را می‌بینیم/)).toBeNull());
     fireEvent.click(send());
     expect(await screen.findByText(REFUSED)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "خرید اعتبار" }).getAttribute("href")).toBe("/customer/credits?need=1");
+    expect(screen.getByRole("link", { name: "خرید اعتبار" }).getAttribute("href")).toBe("/dashboard/my/credits?need=1");
   });
 });
 
 describe("credit check: accepting a price", () => {
   it("too little credit is said beside the price, before pressing", async () => {
-    show("/customer/requests/PC-1");
+    show("/dashboard/my/requests/PC-1");
     expect(await screen.findByText("۳۰ اعتبار لازم است. تو ۲۰ داری و ۱۰ کم داری.")).toBeTruthy();
     await waitFor(() => expect((screen.getByRole("button", { name: "قبول و نگه‌داشتن اعتبار" }) as HTMLButtonElement).disabled).toBe(true));
     expect((screen.getByRole("button", { name: "رد" }) as HTMLButtonElement).disabled).toBe(false);
@@ -192,14 +192,14 @@ describe("credit check: accepting a price", () => {
   });
   it("on site, paying the technician directly stays open", async () => {
     type = "onsite";
-    show("/customer/requests/PC-1");
+    show("/dashboard/my/requests/PC-1");
     await screen.findByText(/۱۰ کم داری/);
     await waitFor(() => expect((screen.getByRole("button", { name: "پرداخت با اعتبار" }) as HTMLButtonElement).disabled).toBe(true));
     expect((screen.getByRole("button", { name: "پرداخت مستقیم به کارشناس" }) as HTMLButtonElement).disabled).toBe(false);
   });
   it("a price already accepted asks nothing", async () => {
     quote.status = "accepted";
-    show("/customer/requests/PC-1");
+    show("/dashboard/my/requests/PC-1");
     await screen.findByText("نصب ویندوز");
     expect(asked()).toBe(0);
   });
@@ -207,24 +207,24 @@ describe("credit check: accepting a price", () => {
 
 describe("credit check: the buy page", () => {
   it.each([["45", "45"], ["12", "30"], ["9000", "3000"], ["x", ""]])("need=%s fills in %s", async (need, value) => {
-    show(`/customer/credits?need=${need}`);
+    show(`/dashboard/my/credits?need=${need}`);
     expect(((await screen.findByLabelText(/مقدار دلخواه/)) as HTMLInputElement).value).toBe(value);
   });
   it("after paying it sends the customer back to the page that waits", async () => {
-    const first = show("/customer/credits?need=30"); await screen.findByLabelText(/مقدار دلخواه/); first.unmount();
+    const first = show("/dashboard/my/credits?need=30"); await screen.findByLabelText(/مقدار دلخواه/); first.unmount();
     payments = [{ id: "p1", credits: 30, amountToman: 210000, status: "paid", createdAt: "2026-12-16T08:00:00Z" }];
-    show("/customer/credits?payment=p1");
+    show("/dashboard/my/credits?payment=p1");
     expect(await screen.findByText(/به صفحه‌ای که باز گذاشتی برگرد/)).toBeTruthy();
   });
   it("a later purchase of its own in the same tab says nothing about another page", async () => {
     sessionStorage.setItem("pp-credit-needed", "1");
-    show("/customer/credits");
+    show("/dashboard/my/credits");
     await screen.findByLabelText(/مقدار دلخواه/);
     expect(sessionStorage.getItem("pp-credit-needed")).toBeNull();
   });
   it("a purchase of its own says nothing about another page", async () => {
     payments = [{ id: "p1", credits: 30, amountToman: 210000, status: "paid", createdAt: "2026-12-16T08:00:00Z" }];
-    show("/customer/credits?payment=p1");
+    show("/dashboard/my/credits?payment=p1");
     await screen.findByText(/پرداخت انجام شد/);
     expect(screen.queryByText(/به صفحه‌ای که باز گذاشتی برگرد/)).toBeNull();
   });

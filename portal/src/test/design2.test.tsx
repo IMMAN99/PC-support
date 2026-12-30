@@ -25,9 +25,9 @@ describe("admin overview (DES-01)", () => {
     render(<MemoryRouter><AdminHome /></MemoryRouter>);
     const tile = (label: string) => screen.getByText(label).closest("a")!;
     await waitFor(() => expect(tile("درخواست همکاری برای بررسی")).toHaveTextContent("۲"));
-    expect(tile("درخواست همکاری برای بررسی")).toHaveAttribute("href", "/admin/applications");
+    expect(tile("درخواست همکاری برای بررسی")).toHaveAttribute("href", "/dashboard/office/applications");
     expect(tile("درخواست مشتری بدون کارشناس")).toHaveTextContent("۳");
-    expect(tile("درخواست مشتری بدون کارشناس")).toHaveAttribute("href", "/admin/requests?status=new");
+    expect(tile("درخواست مشتری بدون کارشناس")).toHaveAttribute("href", "/dashboard/office/requests?status=new");
     expect(tile("درخواست اصلاح باز")).toHaveTextContent("۱");
     expect(tile("مرخصی در انتظار تصمیم")).toHaveTextContent("۲");
   });
@@ -43,7 +43,7 @@ describe("admin requests list (DES-07, DES-08, DES-09)", () => {
     search([]);
     render(<MemoryRouter><AdminRequests /></MemoryRouter>);
     const banner = await screen.findByRole("status");
-    expect(within(banner).getByRole("link", { name: "دیدن صف" })).toHaveAttribute("href", "/admin/requests?status=new");
+    expect(within(banner).getByRole("link", { name: "دیدن صف" })).toHaveAttribute("href", "/dashboard/office/requests?status=new");
   });
 
   it("no match shows a real empty state whose button clears the search", async () => {
@@ -84,7 +84,7 @@ describe("activity log rows (DES-03)", () => {
     expect(within(container.querySelector("table")!).getByText("مدیر ساخته شد")).toBeInTheDocument();
     expect(screen.getByText("future.thing")).toBeInTheDocument(); // unknown keys stay readable
     expect(screen.queryByText("request.viewed")).toBeNull();
-    expect(screen.getAllByRole("link", { name: "باز کردن" })[0]).toHaveAttribute("href", "/admin/requests/11111111-2222-3333-4444-555555555555");
+    expect(screen.getAllByRole("link", { name: "باز کردن" })[0]).toHaveAttribute("href", "/dashboard/office/requests/11111111-2222-3333-4444-555555555555");
     expect(screen.queryByText("{}")).toBeNull();
     expect(container.querySelectorAll("details")).toHaveLength(1);
     expect(screen.getByText("جزئیات", { selector: "summary" })).toBeInTheDocument();
@@ -105,7 +105,7 @@ describe("application review decision (DES-04)", () => {
       return new Response(JSON.stringify(detail), { status: 200 });
     }) as unknown as typeof fetch;
   });
-  const show = () => render(<MemoryRouter initialEntries={["/admin/applications/a1"]}><Routes><Route path="/admin/applications/:id" element={<AdminReview />} /></Routes></MemoryRouter>);
+  const show = () => render(<MemoryRouter initialEntries={["/dashboard/office/applications/a1"]}><Routes><Route path="/dashboard/office/applications/:id" element={<AdminReview />} /></Routes></MemoryRouter>);
 
   it("has three separate actions; reject needs a reason and a confirmation", async () => {
     show();
@@ -148,7 +148,7 @@ describe("change request before/after (DES-10)", () => {
     const d = { id: "c1", subject: "name", note: "غلط املایی", newName: "علی رضایی", hasFile: false, status: "open", reason: null, createdAt: "2026-10-20T08:00:00Z", decidedAt: null,
       user: { id: "u1", name: "علی رضائی", email: "a@example.test" }, currentName: "علی رضائی", currentDocuments: [] };
     globalThis.fetch = vi.fn(async () => new Response(JSON.stringify(d), { status: 200 })) as unknown as typeof fetch;
-    const { container } = render(<MemoryRouter initialEntries={["/admin/change-requests/c1"]}><Routes><Route path="/admin/change-requests/:id" element={<AdminChangeRequest />} /></Routes></MemoryRouter>);
+    const { container } = render(<MemoryRouter initialEntries={["/dashboard/office/change-requests/c1"]}><Routes><Route path="/dashboard/office/change-requests/:id" element={<AdminChangeRequest />} /></Routes></MemoryRouter>);
     await screen.findByText("نام فعلی");
     expect(screen.getByText("نام درخواستی")).toBeInTheDocument();
     const [before, after] = [...container.querySelectorAll(".diff-col")];

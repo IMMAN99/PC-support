@@ -66,12 +66,12 @@ const urgentLabel = (until?: string | null) => {
 };
 const minutes = (iso: string) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 
-export const TechnicianHome = () => <QueueBoard base="/technician" />;
+export const TechnicianHome = () => <QueueBoard base="/dashboard/tech" />;
 
 /** The queue body, shared by the technician home and the admin «کار فنی» page; `base` picks where request links go. */
-export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
-  const reqBase = base === "/technician" ? "/technician/requests" : "/admin/requests";
-  const title = base === "/technician" ? "صف درخواست‌ها" : "کار فنی";
+export function QueueBoard({ base }: { base: "/dashboard/tech" | "/dashboard/office/work" }) {
+  const reqBase = base === "/dashboard/tech" ? "/dashboard/tech/requests" : "/dashboard/office/requests";
+  const title = base === "/dashboard/tech" ? "صف درخواست‌ها" : "کار فنی";
   const navigate = useNavigate();
   const { me } = useSession();
   const [q, setQ] = useState<Queue | null>(null);
@@ -93,7 +93,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
     const t = setInterval(() => { if (!document.hidden) void load(); }, 15_000);
     return () => clearInterval(t);
   }, [load, blocked]);
-  if (blocked) return base === "/technician" ? <Navigate to="/apply" replace />
+  if (blocked) return base === "/dashboard/tech" ? <Navigate to="/dashboard/apply" replace />
     : <main><h1>{title}</h1><ErrorNote error={new ApiError(403, "FORBIDDEN", null)} /></main>;
   if (!q) return loadError
     ? <main><h1>{title}</h1><ErrorCard error={loadError} onRetry={() => { setLoadError(null); void load(); }} /></main>
@@ -106,7 +106,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
       <div className="pv-titlerow">
         <div><h1>{title}</h1>
           <p className="lead">{q.isSenior ? "کارشناس ارشد" : "کارشناس"} · هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p></div>
-        {base === "/technician" && !me?.inside && <Availability />}
+        {base === "/dashboard/tech" && !me?.inside && <Availability />}
       </div>
       {wallet && <div className={`note${wallet.owed > 0 ? " warn" : ""}`}>
         {wallet.owed > 0 ? `بدهی به شرکت: ${n(wallet.owed)} تومان` : `قابل برداشت: ${n(wallet.available)} تومان · در انتظار: ${n(wallet.waiting)} تومان`}

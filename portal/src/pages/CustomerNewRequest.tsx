@@ -72,14 +72,14 @@ export function CustomerNewRequest() {
     await act.run(async () => {
       const r = await api<{ code: string }>("/api/requests", { humanCheck: true, method: "POST", json: body })
         .catch((e) => { if (e instanceof ApiError && e.code === "INVALID_SERVICES") loadServices(); throw e; });
-      navigate(`/customer/requests/${r.code}`);
+      navigate(`/dashboard/my/requests/${r.code}`);
     });
   }
 
   const send = (e: FormEvent) => { e.preventDefault(); void submit(); };
   return (
     <main className="form">
-      <p className="small"><Link to="/customer">→ بازگشت</Link></p>
+      <p className="small"><Link to="/dashboard/my">→ بازگشت</Link></p>
       <h1>درخواست جدید</h1>
       <form className="card" onSubmit={send}>
         <fieldset className="chips">

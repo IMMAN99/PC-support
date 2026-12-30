@@ -13,7 +13,7 @@ it("a page file that cannot load shows a note with a reload, never a blank page"
   const reload = vi.fn();
   vi.stubGlobal("location", { ...window.location, reload });
   globalThis.fetch = vi.fn(async (url: string) => new Response(JSON.stringify(String(url) === "/api/me" ? ME : {}), { status: 200 })) as unknown as typeof fetch;
-  render(<SessionProvider><MemoryRouter initialEntries={["/customer"]}><App /></MemoryRouter></SessionProvider>);
+  render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/my"]}><App /></MemoryRouter></SessionProvider>);
   expect(await screen.findByRole("alert")).toHaveTextContent("مشکلی پیش آمد؛ دوباره امتحان کن.");
   fireEvent.click(screen.getByRole("button", { name: "تلاش دوباره" }));
   expect(reload).toHaveBeenCalled();

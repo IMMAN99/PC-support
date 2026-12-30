@@ -40,7 +40,7 @@ export function CustomerRequest() {
     return () => clearInterval(t);
   }, [promised, code]);
 
-  if (loadError) return <main><ErrorNote error={loadError} /><Link to="/customer">بازگشت</Link></main>;
+  if (loadError) return <main><ErrorNote error={loadError} /><Link to="/dashboard/my">بازگشت</Link></main>;
   if (!d) return <main><p className="muted">در حال بارگذاری…</p></main>;
   // A-46: 12 months after closing, the description, address and notes are erased; say so instead of showing blanks.
   const ERASED = "پاک شده";
@@ -65,7 +65,7 @@ export function CustomerRequest() {
 
   return (
     <main>
-      <p className="small"><Link to="/customer">→ بازگشت</Link></p>
+      <p className="small"><Link to="/dashboard/my">→ بازگشت</Link></p>
       <div className="title-row">
         <h1><span className="mono">{d.code}</span> · {REQUEST_TYPE[d.type]}</h1>
         <StatusBadge domain="customer" status={d.status} label={d.status === "appointment_scheduled" && !d.appointment ? "منتظر تعیین وقت" : undefined} />

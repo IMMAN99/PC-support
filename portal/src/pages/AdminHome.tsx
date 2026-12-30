@@ -8,10 +8,10 @@ import { OfficeClosed } from "../components/OfficeClosed";
 import { Icon, StatusBadge, type IconName } from "../components/ui";
 
 const TILES: [path: string, to: string, icon: IconName, label: string][] = [
-  ["/admin/applications", "/admin/applications", "user", "درخواست همکاری برای بررسی"],
-  ["/admin/requests", "/admin/requests?status=new", "inbox", "درخواست مشتری بدون کارشناس"],
-  ["/admin/change-requests", "/admin/change-requests", "list", "درخواست اصلاح باز"],
-  ["/admin/leave", "/admin/leave", "calendar", "مرخصی در انتظار تصمیم"],
+  ["/dashboard/office/applications", "/dashboard/office/applications", "user", "درخواست همکاری برای بررسی"],
+  ["/dashboard/office/requests", "/dashboard/office/requests?status=new", "inbox", "درخواست مشتری بدون کارشناس"],
+  ["/dashboard/office/change-requests", "/dashboard/office/change-requests", "list", "درخواست اصلاح باز"],
+  ["/dashboard/office/leave", "/dashboard/office/leave", "calendar", "مرخصی در انتظار تصمیم"],
 ];
 
 type Raw = Record<string, unknown>;
@@ -21,10 +21,10 @@ const nameOf = (r: Raw, k: string) => str((r[k] as Raw | null)?.name);
 
 /** One row per waiting item, with the existing page that holds it. */
 const toItems: Record<string, (r: Raw) => Item> = {
-  "/admin/applications": (r) => ({ key: `ap${r.id}`, type: "درخواست همکاری", who: nameOf(r, "user"), at: str(r.submittedAt) || str(r.createdAt) || null, domain: "application", status: str(r.status), to: `/admin/applications/${r.id}`, action: "بررسی" }),
-  "/admin/requests": (r) => ({ key: `rq${r.id}`, type: "درخواست مشتری", who: str(r.customerName), at: str(r.createdAt) || null, domain: "request", status: str(r.status), to: `/admin/requests/${r.id}`, action: "باز کردن" }),
-  "/admin/change-requests": (r) => ({ key: `cr${r.id}`, type: "درخواست اصلاح", who: nameOf(r, "user"), at: str(r.createdAt) || null, domain: "change", status: str(r.status), to: `/admin/change-requests/${r.id}`, action: "بررسی" }),
-  "/admin/leave": (r) => ({ key: `lv${r.id}`, type: "مرخصی", who: nameOf(r, "technician"), at: str(r.createdAt) || null, domain: "leave", status: str(r.status), to: "/admin/leave", action: "بررسی" }),
+  "/dashboard/office/applications": (r) => ({ key: `ap${r.id}`, type: "درخواست همکاری", who: nameOf(r, "user"), at: str(r.submittedAt) || str(r.createdAt) || null, domain: "application", status: str(r.status), to: `/dashboard/office/applications/${r.id}`, action: "بررسی" }),
+  "/dashboard/office/requests": (r) => ({ key: `rq${r.id}`, type: "درخواست مشتری", who: str(r.customerName), at: str(r.createdAt) || null, domain: "request", status: str(r.status), to: `/dashboard/office/requests/${r.id}`, action: "باز کردن" }),
+  "/dashboard/office/change-requests": (r) => ({ key: `cr${r.id}`, type: "درخواست اصلاح", who: nameOf(r, "user"), at: str(r.createdAt) || null, domain: "change", status: str(r.status), to: `/dashboard/office/change-requests/${r.id}`, action: "بررسی" }),
+  "/dashboard/office/leave": (r) => ({ key: `lv${r.id}`, type: "مرخصی", who: nameOf(r, "technician"), at: str(r.createdAt) || null, domain: "leave", status: str(r.status), to: "/dashboard/office/leave", action: "بررسی" }),
 };
 const ms = (at: string | null) => { const t = at ? new Date(at).getTime() : NaN; return Number.isNaN(t) ? null : t; };
 const ROWS = 8;
@@ -75,7 +75,7 @@ export function AdminHome() {
       {!loading && !failed && can("settings.edit") && <OfficeClosed />}
       <div className="ov-grid">
         {items.length > 0 && <section className="card ov-block">
-          <div className="ov-head"><h2>منتظر تو</h2>{can("requests.view_all") && <Link to="/admin/requests?status=new">همه ←</Link>}</div>
+          <div className="ov-head"><h2>منتظر تو</h2>{can("requests.view_all") && <Link to="/dashboard/office/requests?status=new">همه ←</Link>}</div>
           <table className="cards-on-phone pv-table">
             <thead><tr><th>نوع</th><th>نام</th><th>زمان</th><th>وضعیت</th><th></th></tr></thead>
             <tbody>{items.map((i) => <tr key={i.key}>
@@ -88,7 +88,7 @@ export function AdminHome() {
           </table>
         </section>}
         {audit.length > 0 && <section className="card ov-block">
-          <div className="ov-head"><h2>آخرین فعالیت‌ها</h2><Link to="/admin/audit">همه ←</Link></div>
+          <div className="ov-head"><h2>آخرین فعالیت‌ها</h2><Link to="/dashboard/office/audit">همه ←</Link></div>
           <ul className="plain ov-feed">{audit.map((a) => <li key={a.id}>
             <span>{AUDIT_LABEL[a.action] ?? a.action}{a.actorName ? <span className="muted"> · {a.actorName}</span> : null}</span>
             <span className="muted small nw">{faRelative(a.createdAt)}</span>

@@ -36,7 +36,7 @@ describe("the customer chooses after a handover", () => {
   const pickDay = async () => { await screen.findByText("روز پیشنهادی"); fireEvent.click((await screen.findAllByRole("button")).find((b) => b.className === "day" && !(b as HTMLButtonElement).disabled)!); };
 
   it("office: reads the text, picks a day, agrees and sends", async () => {
-    show("/customer/requests/PC-1");
+    show("/dashboard/my/requests/PC-1");
     expect(await screen.findByRole("heading", { name: "کارشناس می‌گوید این مشکل حضوری حل می‌شود" })).toBeTruthy();
     expect(screen.getByText(TEXT)).toBeTruthy();
     expect(screen.getByText("منتظر انتخاب توست")).toBeTruthy();
@@ -50,7 +50,7 @@ describe("the customer chooses after a handover", () => {
   });
 
   it("home: address, neighbourhood and the cost; the tick belongs to the choice it was given for", async () => {
-    show("/customer/requests/PC-1");
+    show("/dashboard/my/requests/PC-1");
     await pickDay();
     fireEvent.click(screen.getByLabelText(/دستگاه را به دفتر می‌آورم\.$/));
     fireEvent.click(screen.getByLabelText("کارشناس پیش من بیاید"));
@@ -66,7 +66,7 @@ describe("the customer chooses after a handover", () => {
 
   it("too little credit stops the home visit, not the office", async () => {
     routes["GET /api/customer/credit-check"] = () => [200, { available: 10, freeUrgent: false, paying: false }];
-    show("/customer/requests/PC-1");
+    show("/dashboard/my/requests/PC-1");
     await pickDay();
     fireEvent.click(screen.getByLabelText("کارشناس پیش من بیاید"));
     expect(await screen.findByText(/۴۰ کم داری/)).toBeTruthy();
@@ -81,7 +81,7 @@ describe("the customer chooses after a handover", () => {
     let fee = 50;
     routes[`GET ${R}`] = () => [200, detail({ fee, officeOnly: fee === 70 })];
     routes[`POST ${R}/place`] = () => { fee = 70; return [409, { message: "COST_CHANGED:70" }]; };
-    show("/customer/requests/PC-1");
+    show("/dashboard/my/requests/PC-1");
     await pickDay();
     fireEvent.click(screen.getByLabelText("کارشناس پیش من بیاید"));
     fireEvent.change(screen.getByLabelText("محله"), { target: { value: "ونک" } });
@@ -96,13 +96,13 @@ describe("the customer chooses after a handover", () => {
   it("an erased request's history says what the customer chose, not that a note was erased", async () => {
     const at = (toStatus: string, byCustomer = false) => ({ toStatus, byCustomer, createdAt: "2026-12-28T07:00:00Z", note: null });
     routes[`GET ${R}`] = () => [200, detail({}, { status: "resolved", erased: true, handover: null, events: [at("new"), at("awaiting_choice"), at("resolved", true)] })];
-    show("/customer/requests/PC-1");
+    show("/dashboard/my/requests/PC-1");
     await screen.findByRole("heading", { name: "تاریخچه" });
     expect(screen.queryByText(/یادداشت تو/)).toBeNull();
   });
 
   it("no in-person service: back to online help, or close", async () => {
-    show("/customer/requests/PC-1");
+    show("/dashboard/my/requests/PC-1");
     fireEvent.click(await screen.findByRole("button", { name: "خدمات حضوری نمی‌خواهم" }));
     fireEvent.click(screen.getByRole("button", { name: "ادامهٔ کمک آنلاین" }));
     await waitFor(() => expect(sent(`${R}/online`)).toHaveLength(1));
@@ -114,7 +114,7 @@ describe("the customer chooses after a handover", () => {
   it("the list puts it first as the customer's turn, and the old link to a second request is gone", async () => {
     const row = (code: string, status: string) => ({ code, type: "remote", status, category: code, createdAt: "2026-12-28T07:00:00Z" });
     routes["GET /api/customer/requests"] = () => [200, [row("PC-9", "in_progress"), row("PC-1", "awaiting_choice")]];
-    const list = show("/customer");
+    const list = show("/dashboard/my");
     expect(await screen.findByText("یک درخواست منتظر جواب توست.")).toBeTruthy();
     expect(screen.getByText(/درخواست را باز کن و دفتر یا خانه را انتخاب کن/)).toBeTruthy();
     expect(list.container.querySelector(".req-card")?.textContent).toContain("PC-1");
@@ -122,7 +122,7 @@ describe("the customer chooses after a handover", () => {
     const failed = { id: "q1", kind: "job", status: "not_fixed", listCredits: 30, offPercent: 0, credits: 30, reason: null, quantity: 1, priceItemId: "p1", byCustomer: false, toldAt: null, priceItemName: "x", payMethod: "credits",
       tomanValue: 1, doneAt: null, chargedAt: null, refundedAt: null, createdAt: "2026-12-17T08:00:00Z", dispute: null };
     routes[`GET ${R}`] = () => [200, detail({}, { money: { ...detail().money, quotes: [failed] } })];
-    show("/customer/requests/PC-1");
+    show("/dashboard/my/requests/PC-1");
     await screen.findByText("انجام نشد و اعتباری برداشته نشد.");
     expect(screen.queryByRole("link", { name: "رزرو نوبت حضوری" })).toBeNull();
   });
@@ -136,7 +136,7 @@ describe("staff and a handover", () => {
 
   it("the technician writes both texts, adds a service and is back at the queue", async () => {
     me = TECH; routes["GET /api/requests/r1"] = () => [200, detail()];
-    show("/technician/requests/r1");
+    show("/dashboard/tech/requests/r1");
     await open();
     expect(screen.queryByRole("button", { name: "نوبت حضوری" })).toBeNull();
     expect(screen.getByText(/خدمتی را که تمام کرده‌ای اول «انجام شد» بزن/)).toBeTruthy();
@@ -154,7 +154,7 @@ describe("staff and a handover", () => {
 
   it("still sends without the service list", async () => {
     me = TECH; routes["GET /api/requests/r1"] = () => [200, detail()]; routes["GET /api/price-items"] = () => [500, {}];
-    show("/technician/requests/r1");
+    show("/dashboard/tech/requests/r1");
     await open();
     fireEvent.change(screen.getByLabelText(/مشتری می‌خواند/), { target: { value: TEXT } });
     fireEvent.click(screen.getByRole("button", { name: "فرستادن برای مشتری" }));
@@ -163,7 +163,7 @@ describe("staff and a handover", () => {
 
   it("an in-person request has the time button without a place to choose, and shows the texts", async () => {
     me = TECH; routes["GET /api/requests/r1"] = () => [200, detail({ type: "onsite", status: "assigned", visitChoice: "visit", neighbourhood: "ونک", handoverText: TEXT, handoverNote: "فن یدک", choiceNote: "زنگ دوم" })];
-    show("/technician/requests/r1");
+    show("/dashboard/tech/requests/r1");
     fireEvent.click(await screen.findByRole("button", { name: "نوبت حضوری" }));
     expect(screen.queryByLabelText("نوع")).toBeNull();
     expect(screen.getByText("محله: ونک")).toBeTruthy();
@@ -174,14 +174,14 @@ describe("staff and a handover", () => {
   it("customer service returns a mistaken one; who may not, doesn't see the button", async () => {
     me = ADMIN; routes["GET /api/requests/r1"] = () => [200, detail({ status: "awaiting_choice", assignee: null })];
     routes["GET /api/me/permissions"] = () => [200, { roles: ["support"], actions: ["requests.view_all", "reservations.handle"] }];
-    const page = show("/admin/requests/r1");
+    const page = show("/dashboard/office/requests/r1");
     expect(await screen.findByText("منتظر انتخاب مشتری")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "برگشت به صف آنلاین" }));
     fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "برگشت به صف آنلاین" }));
     await waitFor(() => expect(sent("/api/admin/requests/r1/online")).toHaveLength(1));
     page.unmount();
     routes["GET /api/me/permissions"] = () => [200, { roles: ["dispatcher"], actions: ["requests.view_all", "requests.assign"] }];
-    show("/admin/requests/r1");
+    show("/dashboard/office/requests/r1");
     await screen.findByText("منتظر انتخاب مشتری");
     await waitFor(() => expect(screen.queryByRole("button", { name: "برگشت به صف آنلاین" })).toBeNull());
   });
@@ -190,7 +190,7 @@ describe("staff and a handover", () => {
     me = TECH;
     routes["GET /api/queue"] = () => [200, { isSenior: false, escalated: [], mine: null, appointments: [], waiting: [{ id: "r1", code: "PC-1", type: "onsite", category: "ویندوز", os: null, tool: null, description: "x", createdAt: new Date().toISOString(), isSample: false,
       escalationNote: null, services: ["نصب ویندوز و درایورها × ۲"], handoverText: TEXT, handoverNote: "فن یدک", neighbourhood: "ونک", visitChoice: "visit", preferredDate: "شنبه، ۱۲ دی ۱۴۰۵", preferredSlot: "۱۰:۰۰ الی ۱۳:۰۰" }] }];
-    show("/technician");
+    show("/dashboard/tech");
     expect(await screen.findByText("مراجعهٔ کارشناس · محله: ونک · شنبه، ۱۲ دی ۱۴۰۵ · ۱۰:۰۰ الی ۱۳:۰۰")).toBeTruthy();
     expect(screen.getByText(/نصب ویندوز و درایورها × ۲/)).toBeTruthy();
   });

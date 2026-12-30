@@ -35,29 +35,29 @@ const address = () => window.location.pathname + window.location.search + window
 
 describe("coming from the website: the portal asks for the sign-in with its own secret", () => {
   it("signed out here: asks once, with this page and a secret kept in the tab", async () => {
-    arrive("/customer/credits?need=30#from-site");
+    arrive("/dashboard/my/credits?need=30#from-site");
     await waitFor(() => expect(left.length).toBe(1));
     expect(left[0].pathname).toBe("/api/portal-link/start");
-    expect(left[0].searchParams.get("to")).toBe("/customer/credits?need=30");
+    expect(left[0].searchParams.get("to")).toBe("/dashboard/my/credits?need=30");
     expect(left[0].searchParams.get("state")).toMatch(/^[\w-]{36}$/);
     expect(sessionStorage.getItem("pp-arriving")).toBe(left[0].searchParams.get("state"));
-    expect(address()).toBe("/customer/credits?need=30");
+    expect(address()).toBe("/dashboard/my/credits?need=30");
   });
   it("another customer signed in here: asks too, so nobody buys credit for the last person", async () => {
     me = user("customer");
-    arrive("/customer/credits#from-site");
+    arrive("/dashboard/my/credits#from-site");
     await waitFor(() => expect(left.length).toBe(1));
   });
   it.each(["technician", "admin"])("a %s signed in here keeps the sign-in", async (role) => {
     me = user(role);
-    arrive("/customer/credits#from-site");
-    await waitFor(() => expect(document.querySelector(".own-nav")).not.toBeNull());   // their own credits, with the sign-in they have
-    expect(window.location.pathname).toBe("/customer/credits");
+    arrive("/dashboard/my/credits#from-site");
+    await waitFor(() => expect(document.querySelector(".pv-side")).not.toBeNull());   // their own credits, with the sign-in they have
+    expect(window.location.pathname).toBe("/dashboard/my/credits");
     expect(left).toEqual([]);
   });
   it("the server doesn't answer clearly: nothing is tried, the normal sign-in shows", async () => {
     broken = true;
-    arrive("/customer/credits#from-site");
+    arrive("/dashboard/my/credits#from-site");
     await waitFor(() => expect(window.location.pathname).toBe("/login"));
     expect(left).toEqual([]);
   });
@@ -66,28 +66,28 @@ describe("coming from the website: the portal asks for the sign-in with its own 
 describe("the ticket", () => {
   it("with this tab's secret signs in without a code, once, and leaves the address", async () => {
     sessionStorage.setItem("pp-arriving", S);
-    arrive(`/customer/credits?need=30#signin=Abc_12-3.${S}`);
+    arrive(`/dashboard/my/credits?need=30#signin=Abc_12-3.${S}`);
     await waitFor(() => expect(spent).toEqual([{ token: "Abc_12-3" }]));
     await waitFor(() => expect(screen.queryByText("در حال بارگذاری…")).toBeNull());
-    expect(address()).toBe("/customer/credits?need=30");
+    expect(address()).toBe("/dashboard/my/credits?need=30");
     expect(sessionStorage.getItem("pp-arriving")).toBeNull();
   });
   it.each([["no secret in this tab", null], ["another secret", "99999999-2222-3333-4444-555555555555"]])("prepared by somebody else (%s): thrown away", async (_n, mine) => {
     if (mine) sessionStorage.setItem("pp-arriving", mine);
-    arrive(`/customer/credits#signin=abc.${S}`);
+    arrive(`/dashboard/my/credits#signin=abc.${S}`);
     await waitFor(() => expect(window.location.pathname).toBe("/login"));
     expect(spent).toEqual([]);
     expect(address()).not.toContain("abc");
   });
   it("without any secret in it: thrown away", async () => {
-    arrive("/customer/credits#signin=abc");
+    arrive("/dashboard/my/credits#signin=abc");
     await waitFor(() => expect(window.location.pathname).toBe("/login"));
     expect(spent).toEqual([]);
   });
   it("an old one: the normal sign-in, and then the same page", async () => {
     good = false; sessionStorage.setItem("pp-arriving", S);
-    arrive(`/customer/credits?need=30#signin=old.${S}`);
-    await waitFor(() => expect(address()).toBe("/login?next=%2Fcustomer%2Fcredits%3Fneed%3D30"));
+    arrive(`/dashboard/my/credits?need=30#signin=old.${S}`);
+    await waitFor(() => expect(address()).toBe("/login?next=%2Fdashboard%2Fmy%2Fcredits%3Fneed%3D30"));
     expect(spent.length).toBe(1);
   });
 });

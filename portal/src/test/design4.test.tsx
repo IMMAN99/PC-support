@@ -41,10 +41,10 @@ function detail(status: string, extra: object = {}, events: object[] = []) {
 describe("customer home (DES-18, DES-19)", () => {
   it("a new customer sees a welcome with the two choices and the response target", async () => {
     routes["GET /api/customer/requests"] = () => [200, []];
-    show("/customer");
+    show("/dashboard/my");
     expect(await screen.findByText(/هدف ما پاسخ تا ۱۵ دقیقه است/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /ریموت/ })).toHaveAttribute("href", "/customer/new?type=remote");
-    expect(screen.getByRole("link", { name: /حضوری/ })).toHaveAttribute("href", "/customer/new?type=onsite");
+    expect(screen.getByRole("link", { name: /ریموت/ })).toHaveAttribute("href", "/dashboard/my/new?type=remote");
+    expect(screen.getByRole("link", { name: /حضوری/ })).toHaveAttribute("href", "/dashboard/my/new?type=onsite");
     expect(screen.queryByText("موردی نیست.")).toBeNull();
   });
 
@@ -53,9 +53,9 @@ describe("customer home (DES-18, DES-19)", () => {
       { code: "PC-AAA111", type: "remote", status: "waiting_customer", category: "شبکه", createdAt: AT },
       { code: "PC-BBB222", type: "onsite", status: "assigned", category: "ارتقای رم", createdAt: AT },
     ]];
-    const { container } = show("/customer");
+    const { container } = show("/dashboard/my");
     const link = await screen.findByRole("link", { name: "شبکه" });
-    expect(link).toHaveAttribute("href", "/customer/requests/PC-AAA111");
+    expect(link).toHaveAttribute("href", "/dashboard/my/requests/PC-AAA111");
     const cards = [...container.querySelectorAll("li.req-card")];
     expect(cards).toHaveLength(2);
     expect(cards[0]).toHaveClass("needs-reply");
@@ -71,18 +71,18 @@ describe("new request (DES-18, DES-20)", () => {
   const profile = (name: string) => ({ name, phone: "09120000000", contactMethod: null, address: null, devices: [] });
   it("leaves the name empty when it is only the phone number (temporary account name)", async () => {
     routes["GET /api/customer/me"] = () => [200, profile("09120000000")];
-    show("/customer/new");
+    show("/dashboard/my/new");
     expect(await screen.findByLabelText("نام و نام خانوادگی")).toHaveValue("");
   });
   it("keeps a real name", async () => {
     routes["GET /api/customer/me"] = () => [200, profile("سارا")];
-    show("/customer/new");
+    show("/dashboard/my/new");
     expect(await screen.findByLabelText("نام و نام خانوادگی")).toHaveValue("سارا");
   });
   it("?type=onsite opens the in-person form", async () => {
     routes["GET /api/customer/me"] = () => [200, profile("سارا")];
     routes["GET /api/office-days"] = () => [200, { days: [{ day: "2026-12-26", slots: [0, 1] }] }];
-    show("/customer/new?type=onsite");
+    show("/dashboard/my/new?type=onsite");
     expect(await screen.findByRole("group", { name: "روز پیشنهادی" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "حضوری" })).toBeChecked();
   });
@@ -107,7 +107,7 @@ describe("customer request page (DES-21, DES-23)", () => {
   const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
   it("shows the badge beside the title and a four-step progress strip with the current step marked", async () => {
     routes["GET /api/customer/requests/PC-AAA111"] = () => [200, detail("in_progress")];
-    const { container } = show("/customer/requests/PC-AAA111");
+    const { container } = show("/dashboard/my/requests/PC-AAA111");
     const strip = await screen.findByRole("list", { name: "مراحل درخواست" });
     const steps = within(strip).getAllByRole("listitem");
     expect(steps.map((x) => x.textContent)).toEqual(["ثبت شد", "کارشناس برداشت", "در حال انجام", "تمام شد"]);
@@ -118,19 +118,19 @@ describe("customer request page (DES-21, DES-23)", () => {
   });
   it("a cancelled request has no progress strip", async () => {
     routes["GET /api/customer/requests/PC-AAA111"] = () => [200, detail("cancelled")];
-    show("/customer/requests/PC-AAA111");
+    show("/dashboard/my/requests/PC-AAA111");
     await screen.findByText("PC-AAA111");
     expect(screen.queryByRole("list", { name: "مراحل درخواست" })).toBeNull();
   });
   it("history lines show how long ago, with the full date as a tooltip", async () => {
     routes["GET /api/customer/requests/PC-AAA111"] = () => [200, detail("in_progress", {}, [{ toStatus: "in_progress", createdAt: ago(3 * 3_600_000), byCustomer: false, note: null }])];
-    const { container } = show("/customer/requests/PC-AAA111");
+    const { container } = show("/dashboard/my/requests/PC-AAA111");
     expect(await screen.findByText("۳ ساعت پیش")).toBeInTheDocument();
     expect(container.querySelector(".timeline time[title]")).not.toBeNull();
   });
   it("the note button explains itself while empty and works once there is text", async () => {
     routes["GET /api/customer/requests/PC-AAA111"] = () => [200, detail("in_progress")];
-    show("/customer/requests/PC-AAA111");
+    show("/dashboard/my/requests/PC-AAA111");
     const btn = await screen.findByRole("button", { name: "افزودن یادداشت" });
     expect(btn).toBeDisabled();
     expect(screen.getByText("اول یادداشت را بنویس.")).toBeInTheDocument();
@@ -140,7 +140,7 @@ describe("customer request page (DES-21, DES-23)", () => {
   });
   it("a long description is clamped with «نمایش بیشتر» and opens fully", async () => {
     routes["GET /api/customer/requests/PC-AAA111"] = () => [200, detail("new", { description: "وای‌فای ".repeat(150) })];
-    const { container } = show("/customer/requests/PC-AAA111");
+    const { container } = show("/dashboard/my/requests/PC-AAA111");
     const more = await screen.findByRole("button", { name: "نمایش بیشتر" });
     expect(container.querySelector(".long-text")).toHaveClass("clamped");
     fireEvent.click(more);
@@ -149,7 +149,7 @@ describe("customer request page (DES-21, DES-23)", () => {
   });
   it("a short description has no toggle", async () => {
     routes["GET /api/customer/requests/PC-AAA111"] = () => [200, detail("new")];
-    show("/customer/requests/PC-AAA111");
+    show("/dashboard/my/requests/PC-AAA111");
     await screen.findByText("وای‌فای وصل نمی‌شود");
     expect(screen.queryByRole("button", { name: "نمایش بیشتر" })).toBeNull();
   });
@@ -161,7 +161,7 @@ describe("customer info (DES-22)", () => {
   it("deleting a device asks first; «انصراف» keeps it, confirming deletes it", async () => {
     routes["GET /api/customer/me"] = prof;
     routes["DELETE /api/customer/devices/d1"] = () => [204];
-    show("/customer/info");
+    show("/dashboard/my/info");
     fireEvent.click(await screen.findByRole("button", { name: "حذف" }));
     const dlg = await screen.findByRole("alertdialog");
     expect(within(dlg).getByText("این دستگاه حذف شود؟")).toBeInTheDocument();
@@ -175,7 +175,7 @@ describe("customer info (DES-22)", () => {
   });
   it("account deletion sits in its own danger card", async () => {
     routes["GET /api/customer/me"] = prof;
-    const { container } = show("/customer/info");
+    const { container } = show("/dashboard/my/info");
     const btn = await screen.findByRole("button", { name: "حذف حساب" });
     expect(btn.closest(".card")).toHaveClass("danger-zone");
     expect(container.querySelectorAll(".danger-zone")).toHaveLength(1);
@@ -189,7 +189,7 @@ describe("entry page (DES-24, DES-25, DES-26)", () => {
     await waitFor(() => expect(where()).toBe("/login"));
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.getByLabelText("شمارهٔ موبایل، نام کاربری یا ایمیل")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "همکاری با ما" })).toHaveAttribute("href", "/apply");
+    expect(screen.getByRole("link", { name: "همکاری با ما" })).toHaveAttribute("href", "/dashboard/apply");
   });
   it("the entry pages explain the portal beside the form", async () => {
     me = null;
@@ -222,7 +222,7 @@ describe("entry page (DES-24, DES-25, DES-26)", () => {
       routes["POST /api/auth/login/prove"] = () => { me = CUSTOMER; return [200, { done: true }]; };
       routes["GET /api/customer/requests"] = () => [200, []];
       fireEvent.click(screen.getByRole("button", { name: "تأیید" }));
-      await waitFor(() => expect(where()).toBe("/customer"));
+      await waitFor(() => expect(where()).toBe("/dashboard/my"));
       expect(sent("POST", "/api/auth/login/prove")[0].body).toEqual({ way: "sms", value: "123456" });
     });
     it("typing one digit moves to the next box; backspace in an empty box goes back", async () => {
@@ -276,7 +276,7 @@ describe("no native date or time pickers", () => {
         contactMethod: null, preferredDate: null, preferredSlot: null, visitChoice: null, address: null, escalationNote: null, appointmentKind: null, appointmentAt: null,
         appointmentNote: null, publicNote: null, closingNote: null, waitingSince: null, isSample: false, createdAt: "2026-11-01T08:00:00Z", assignee: null, events: [] }), { status: 200 });
     }) as unknown as typeof fetch;
-    const { container } = render(<MemoryRouter initialEntries={["/technician/requests/x"]}><Routes><Route path="/technician/requests/:id" element={<RequestDetail role="technician" />} /></Routes></MemoryRouter>);
+    const { container } = render(<MemoryRouter initialEntries={["/dashboard/tech/requests/x"]}><Routes><Route path="/dashboard/tech/requests/:id" element={<RequestDetail role="technician" />} /></Routes></MemoryRouter>);
     fireEvent.click(await screen.findByRole("button", { name: "نوبت حضوری" }));
     expect(container.querySelector("input[type=datetime-local], input[type=date], input[type=time]")).toBeNull();
     const send = screen.getByRole("button", { name: "ثبت نوبت حضوری" });
@@ -299,7 +299,7 @@ describe("no native date or time pickers", () => {
       if (init?.method === "PUT") { puts.push(JSON.parse(String(init.body))); return new Response("{}", { status: 200 }); }
       return new Response(JSON.stringify(detailBody), { status: 200 });
     }) as unknown as typeof fetch;
-    const { container } = render(<MemoryRouter initialEntries={["/admin/applications/a1"]}><Routes><Route path="/admin/applications/:id" element={<AdminReview />} /></Routes></MemoryRouter>);
+    const { container } = render(<MemoryRouter initialEntries={["/dashboard/office/applications/a1"]}><Routes><Route path="/dashboard/office/applications/:id" element={<AdminReview />} /></Routes></MemoryRouter>);
     fireEvent.change(await screen.findByLabelText("نتیجه"), { target: { value: "passed" } });
     expect(container.querySelector("input[type=datetime-local]")).toBeNull();
     fireEvent.change(screen.getByLabelText(/تاریخ مصاحبه/), { target: { value: "1405/08/20" } });
@@ -315,7 +315,7 @@ describe("no native date or time pickers", () => {
       if (init?.body) bodies.push(JSON.parse(String(init.body)));
       return new Response(JSON.stringify({ items: [], nextCursor: null, total: 0, mode: "all" }), { status: 200 });
     }) as unknown as typeof fetch;
-    const { container } = render(<MemoryRouter initialEntries={["/admin/audit?from=2026-10-01"]}><AdminAudit /></MemoryRouter>);
+    const { container } = render(<MemoryRouter initialEntries={["/dashboard/office/audit?from=2026-10-01"]}><AdminAudit /></MemoryRouter>);
     expect(container.querySelector("input[type=date]")).toBeNull();
     expect(screen.getByLabelText("از تاریخ")).toHaveValue("1405/07/09");
     fireEvent.change(screen.getByLabelText("تا تاریخ"), { target: { value: "1405/07/28" } });

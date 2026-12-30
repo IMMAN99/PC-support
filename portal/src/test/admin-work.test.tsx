@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { FULL } from "./perms";
 import { MemoryRouter } from "react-router";
 import axe from "axe-core";
 import { App } from "../App";
@@ -18,6 +19,7 @@ function serve(me: object, extra: Record<string, unknown> = {}) {
     const u = String(url);
     calls.push({ url: u, init });
     if (u.endsWith("/api/me")) return new Response(JSON.stringify(me), { status: 200 });
+    if (u.endsWith("/api/me/permissions")) return new Response(JSON.stringify(FULL), { status: 200 });
     if (u.endsWith("/api/presence/me")) return new Response(JSON.stringify({ available: false, onLeaveUntil: null }), { status: 200 });
     if (u.endsWith("/api/presence/heartbeat")) return new Response(JSON.stringify({ available: true }), { status: 200 });
     if (u.endsWith("/api/queue")) return new Response(JSON.stringify(QUEUE), { status: 200 });
@@ -31,7 +33,7 @@ const show = (path: string) => render(<SessionProvider><MemoryRouter initialEntr
 describe("admin availability switch", () => {
   it("sits in the top bar and sends a heartbeat when turned on", async () => {
     serve(ME);
-    show("/admin");
+    show("/dashboard/office");
     const sw = await screen.findByRole("switch", { name: "در دسترس هستم" });
     expect(sw.closest("header")).not.toBeNull();
     fireEvent.click(sw);
@@ -48,7 +50,7 @@ describe("admin availability switch", () => {
       if (String(url).endsWith("/api/presence/heartbeat")) online = 1;
       return base(url, init);
     }) as unknown as typeof fetch;
-    show("/admin");
+    show("/dashboard/office");
     await screen.findByText("۰ آنلاین");
     fireEvent.click(await screen.findByRole("switch", { name: "در دسترس هستم" }));
     expect(await screen.findByText("۱ آنلاین")).toBeInTheDocument();
@@ -66,13 +68,13 @@ describe("admin availability switch", () => {
 describe("«کار فنی» page", () => {
   it("is in the admin menu", async () => {
     serve(ME);
-    show("/admin");
+    show("/dashboard/office");
     const side = within(await waitFor(() => { const n = document.querySelector(".pv-side nav"); if (!n) throw new Error("no menu"); return n as HTMLElement; }));
-    expect(side.getByText("کار فنی")).toHaveAttribute("href", "/admin/work");
+    expect(await side.findByText("کار فنی")).toHaveAttribute("href", "/dashboard/office/work");
   });
   it("shows the queue; take posts the claim; links open admin pages", async () => {
     serve(ME, { "/api/requests/w1": DETAIL("a1") });
-    show("/admin/work");
+    show("/dashboard/office/work");
     expect(await screen.findByText("PC-WAIT01")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: /ارجاع‌شده‌ها/ }));
     expect(await screen.findByText("PC-ESC001")).toBeInTheDocument();
@@ -83,7 +85,7 @@ describe("«کار فنی» page", () => {
   });
   it("has no serious or critical axe violation", async () => {
     serve(ME);
-    show("/admin/work");
+    show("/dashboard/office/work");
     await screen.findByText("PC-WAIT01");
     const r = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
     expect(r.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
@@ -93,18 +95,18 @@ describe("«کار فنی» page", () => {
 describe("admin request page", () => {
   it("shows technician actions and release on the admin's own request", async () => {
     serve(ME, { "/api/requests/r1": DETAIL("a1") });
-    show("/admin/requests/r1");
+    show("/dashboard/office/requests/r1");
     expect(await screen.findByRole("button", { name: "شروع کار" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /آزاد کردن/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /بازگشت/ })).toHaveAttribute("href", "/admin/work");
+    expect(screen.getByRole("link", { name: /بازگشت/ })).toHaveAttribute("href", "/dashboard/office/work");
   });
   it("keeps today's admin view on someone else's request", async () => {
     serve(ME, { "/api/requests/r1": DETAIL("t9") });
-    show("/admin/requests/r1");
+    show("/dashboard/office/requests/r1");
     await screen.findByText("PC-MINE01", { exact: false });
     expect(screen.queryByRole("button", { name: "شروع کار" })).toBeNull();
     expect(screen.queryByRole("button", { name: /آزاد کردن/ })).toBeNull();
-    expect(screen.getByRole("link", { name: /بازگشت/ })).toHaveAttribute("href", "/admin/requests");
+    expect(screen.getByRole("link", { name: /بازگشت/ })).toHaveAttribute("href", "/dashboard/office/requests");
   });
 });
 
@@ -114,7 +116,7 @@ describe("admin work queue 403", () => {
     const base = globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
     globalThis.fetch = vi.fn(async (u: string, i?: RequestInit) => String(u).endsWith("/api/queue") ? new Response(JSON.stringify({ error: "x" }), { status: 403 }) : base(u, i)) as unknown as typeof fetch;
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const { unmount } = show("/admin/work");
+    const { unmount } = show("/dashboard/office/work");
     try {
       expect(await screen.findByRole("alert")).toBeInTheDocument();
       expect(screen.getByRole("heading", { level: 1, name: "کار فنی" })).toBeInTheDocument();

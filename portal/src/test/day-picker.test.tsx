@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 function Box({ seen }: { seen: (c: Choice | null) => void }) { const [v, set] = useState<Choice | null>(null); return <DayPicker value={v} onChange={(c) => { set(c); seen(c); }} />; }
-const page = () => render(<SessionProvider><MemoryRouter initialEntries={["/customer/requests/PC-AAA111"]}><App /></MemoryRouter></SessionProvider>);
+const page = () => render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/my/requests/PC-AAA111"]}><App /></MemoryRouter></SessionProvider>);
 
 describe("choosing a day at the office", () => {
   it("only open days can be pressed; a day without the chosen slot moves to the one it has", async () => {

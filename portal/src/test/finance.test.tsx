@@ -31,16 +31,16 @@ const ADJ = [{ id: "a1", userId: "u1", kind: "goodwill", credits: 10, reason: "�
 describe("finance and billing pages", () => {
   it("billing lands on cash-outs, finance on adjustments", async () => {
     serve(BILLING, { "/api/admin/cashouts": () => [200, CASHOUTS] });
-    const a = show("/admin/start");
+    const a = show("/dashboard/office/start");
     expect(await screen.findByRole("heading", { name: "برداشت‌ها" })).toBeTruthy();
     a.unmount();
     serve(FINANCE, { "/api/admin/adjustments": () => [200, ADJ] });
-    show("/admin/start");
+    show("/dashboard/office/start");
     expect(await screen.findByRole("heading", { name: "اصلاح‌های اعتبار" })).toBeTruthy();
   });
   it("billing's menu has the money pages, not the request pages", async () => {
     serve(BILLING, { "/api/admin/cashouts": () => [200, CASHOUTS] });
-    show("/admin/cashouts");
+    show("/dashboard/office/cashouts");
     await screen.findByRole("heading", { name: "برداشت‌ها" });
     await waitFor(() => expect(document.getElementById("adminMenu")!.textContent).not.toContain("درخواست‌های مشتری"));
     const menu = document.getElementById("adminMenu")!.textContent!;
@@ -48,7 +48,7 @@ describe("finance and billing pages", () => {
   });
   it("a cash-out row shows the full Sheba and Toman; marking paid needs a bank reference", async () => {
     serve(BILLING, { "/api/admin/cashouts/co1/paid": () => [200, { id: "co1", status: "paid" }], "/api/admin/cashouts": () => [200, CASHOUTS] });
-    show("/admin/cashouts");
+    show("/dashboard/office/cashouts");
     expect(await screen.findByText(SHEBA)).toBeTruthy();
     expect(screen.getByText(/۶۳۰٬۰۰۰/)).toBeTruthy();
     const paid = screen.getByRole("button", { name: "ثبت واریز" });
@@ -59,7 +59,7 @@ describe("finance and billing pages", () => {
   });
   it("the approve button is absent on items the viewer prepared", async () => {
     serve(FINANCE, { "/api/admin/adjustments": () => [200, ADJ] });
-    show("/admin/adjustments");
+    show("/dashboard/office/adjustments");
     const rows = await screen.findAllByRole("listitem");
     const mine = rows.find((r) => r.textContent!.includes("جبران"))!, other = rows.find((r) => r.textContent!.includes("کار انجام نشد"))!;
     expect(within(mine).queryByRole("button", { name: "تأیید" })).toBeNull();
@@ -67,7 +67,7 @@ describe("finance and billing pages", () => {
   });
   it("a refusal by rule shows its Persian text", async () => {
     serve(FINANCE, { "/api/admin/adjustments/a2/approve": () => [403, { message: "POLICY_DENIED:over-limit-needs-md", statusCode: 403 }], "/api/admin/adjustments": () => [200, ADJ] });
-    show("/admin/adjustments");
+    show("/dashboard/office/adjustments");
     fireEvent.click(await screen.findByRole("button", { name: "تأیید" }));
     expect(await screen.findByText("بالاتر از سقف فقط مدیر کل می‌تواند تأیید کند.")).toBeTruthy();
   });
@@ -78,7 +78,7 @@ describe("finance and billing pages", () => {
       "/api/admin/adjustments": (m) => (m === "POST" ? [201, { id: "a9" }] : [200, []]),
       "/api/admin/credits/search": () => [200, [{ id: "u1", name: "علی", phone: "0912***4567", available: 60, cashable: 0, held: 0 }]],
     });
-    show("/admin/credits");
+    show("/dashboard/office/credits");
     fireEvent.change(await screen.findByLabelText("جست‌وجوی مشتری (نام یا شمارهٔ کامل موبایل)"), { target: { value: "علی" } });
     fireEvent.click(await screen.findByRole("button", { name: /علی/ }));
     fireEvent.change(await screen.findByLabelText("نوع"), { target: { value: "refund" } });
@@ -90,7 +90,7 @@ describe("finance and billing pages", () => {
   });
   it("no being-prepared card for billing", async () => {
     serve(BILLING);
-    show("/admin");
+    show("/dashboard/office");
     await screen.findByRole("heading", { name: "نمای کلی" });
     await new Promise((r) => setTimeout(r, 30));
     expect(screen.queryByText("بخش‌های نقش تو در حال آماده‌سازی است.")).toBeNull();
@@ -103,7 +103,7 @@ describe("finance and billing pages", () => {
     credits: 30, payMethod: "credits", tomanValue: 210000, quoteStatus: "done", requestCode: "PC-1", technicianName: "سارا" }];
   it("finance edits a price", async () => {
     serve(FIN2, { "/api/admin/prices": () => [200, PRICES], "/api/services": () => [200, { creditToman: 7000 }] });
-    show("/admin/prices");
+    show("/dashboard/office/prices");
     fireEvent.click(await screen.findByRole("button", { name: "ویرایش نصب یا راه‌اندازی یک نرم‌افزار" }));
     fireEvent.change(screen.getByLabelText(/^اعتبار/), { target: { value: "۳۵" } });
     fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
@@ -111,14 +111,14 @@ describe("finance and billing pages", () => {
   });
   it("billing sees prices read-only", async () => {
     serve(BILL2, { "/api/admin/prices": () => [200, PRICES], "/api/services": () => [200, { creditToman: 7000 }] });
-    show("/admin/prices");
+    show("/dashboard/office/prices");
     expect(await screen.findByText("نصب یا راه‌اندازی یک نرم‌افزار")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /ویرایش/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "افزودن خدمت" })).toBeNull();
   });
   it("finance lands on disputes and approves one with a note", async () => {
     serve(FIN2, { "/api/admin/disputes": (m) => m === "GET" ? [200, DISPUTES] : [200, { id: "d1", status: "approved" }] });
-    show("/admin/start");
+    show("/dashboard/office/start");
     expect(await screen.findByRole("heading", { name: "اعتراض‌ها" })).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "پذیرفتن" }));
     fireEvent.change(screen.getByLabelText("یادداشت تصمیم"), { target: { value: "کار ناقص بود" } });
@@ -128,7 +128,7 @@ describe("finance and billing pages", () => {
   it("job records filter by technician", async () => {
     serve(FIN2, { "/api/admin/jobs": () => [200, [{ id: "q1", requestCode: "PC-1", kind: "job", technicianName: "سارا", credits: 30, tomanValue: 210000, offPercent: 0,
       payMethod: "credits", chargedAt: "2026-12-17T08:00:00Z", chargedBy: "customer", refundedAt: null, technicianId: "t1" }]] });
-    show("/admin/jobs");
+    show("/dashboard/office/jobs");
     expect(await screen.findByText(/۲۱۰٬۰۰۰ تومان/)).toBeTruthy();
     fireEvent.change(await screen.findByLabelText("کارشناس"), { target: { value: "t1" } });
     await waitFor(() => expect(calls.some((c) => c.url === "/api/admin/jobs?technicianId=t1")).toBe(true));
@@ -138,7 +138,7 @@ describe("finance and billing pages", () => {
   const CO = (i: number) => ({ ...CASHOUTS[0], id: `co${i}`, status: "paid" });
   const DIS = (i: number) => ({ ...DISPUTES[0], id: `d${i}` });
   const OUT = (i: number) => ({ id: `o${i}`, technicianId: "t1", technicianName: "سارا", amountToman: 600000, sheba: SHEBA, shebaHolder: "سارا", status: "paid", preparedBy: null, approvedBy: null, createdAt: "2026-12-19T08:00:00Z" });
-  it.each([["/admin/payments", "/api/admin/payments", PAY], ["/admin/cashouts", "/api/admin/cashouts", CO], ["/admin/disputes", "/api/admin/disputes?status=open", DIS], ["/admin/payouts", "/api/admin/payouts", OUT]] as [string, string, (i: number) => object][])(
+  it.each([["/dashboard/office/payments", "/api/admin/payments", PAY], ["/dashboard/office/cashouts", "/api/admin/cashouts", CO], ["/dashboard/office/disputes", "/api/admin/disputes?status=open", DIS], ["/dashboard/office/payouts", "/api/admin/payouts", OUT]] as [string, string, (i: number) => object][])(
     "%s: «بیشتر» loads the rows past the first 200, then goes away", async (page, url, row) => {
       serve({ roles: ["md"], actions: [...FIN2.actions, "payouts.view"] });
       const all = Array.from({ length: 230 }, (_, i) => row(i)), rest = globalThis.fetch;

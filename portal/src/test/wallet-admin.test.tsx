@@ -30,7 +30,7 @@ const P = (status: string, extra: Record<string, unknown> = {}) => ({ id: `p-${s
 describe("staff wallets and payouts", () => {
   it("finance can clear a last debt under 1,000 Toman, but only the whole of it", async () => {
     serve(FINANCE, { "/api/admin/debts/t2/repayment": () => [201, {}], "/api/admin/wallets": () => [200, [{ ...WALLETS[0], available: -700, owed: 700 }]] });
-    show("/admin/debts");
+    show("/dashboard/office/debts");
     fireEvent.click(await screen.findByRole("button", { name: "ثبت بازپرداخت رضا" }));
     fireEvent.change(screen.getByLabelText("کد پیگیری بانک"), { target: { value: "REF-1" } });
     const amount = (v: string) => fireEvent.change(screen.getByLabelText("مبلغ (تومان)"), { target: { value: v } });
@@ -45,7 +45,7 @@ describe("staff wallets and payouts", () => {
       "/api/admin/wallets/t1": () => [200, { technicianId: "t1", name: "سارا", available: 705000, waiting: 441000, owed: 0, lines: [{ id: "l1", at: "2026-12-19T08:00:00Z", change: 441000, reason: "job_earning", requestCode: "R-1", availableAt: "2026-12-21T08:00:00Z", waiting: true }] }],
       "/api/admin/wallets": () => [200, WALLETS],
     });
-    show("/admin/debts");
+    show("/dashboard/office/debts");
     expect(await screen.findByRole("heading", { name: "کیف پول کارشناس‌ها" })).toBeTruthy();
     const names = (await screen.findAllByText(/^(رضا|سارا)$/)).map((e) => e.textContent);
     expect(names).toEqual(["رضا", "سارا"]);
@@ -55,7 +55,7 @@ describe("staff wallets and payouts", () => {
   });
   it("finance records a repayment from the wallets page", async () => {
     serve(FINANCE, { "/api/admin/debts/t2/repayment": () => [201, {}], "/api/admin/wallets": () => [200, WALLETS] });
-    show("/admin/debts");
+    show("/dashboard/office/debts");
     fireEvent.click(await screen.findByRole("button", { name: "ثبت بازپرداخت رضا" }));
     fireEvent.change(screen.getByLabelText("مبلغ (تومان)"), { target: { value: "۴۰۰۰۰" } });
     fireEvent.change(screen.getByLabelText("کد پیگیری بانک"), { target: { value: "REF-7788" } });
@@ -64,7 +64,7 @@ describe("staff wallets and payouts", () => {
   });
   it("billing prepares a requested payout and marks an approved one paid with a bank reference", async () => {
     serve(BILLING, { "/api/admin/payouts/": () => [200, {}], "/api/admin/payouts": () => [200, [P("requested"), P("approved", { id: "p2" })]] });
-    show("/admin/payouts");
+    show("/dashboard/office/payouts");
     expect(await screen.findByRole("heading", { name: "برداشت کارشناس‌ها" })).toBeTruthy();
     expect((await screen.findAllByText(SHEBA)).length).toBe(2);
     fireEvent.click(screen.getByRole("button", { name: "آماده‌سازی" }));
@@ -78,7 +78,7 @@ describe("staff wallets and payouts", () => {
   });
   it("finance approves; reject asks a reason", async () => {
     serve(FINANCE, { "/api/admin/payouts/": () => [200, {}], "/api/admin/payouts": () => [200, [P("prepared")]] });
-    show("/admin/payouts");
+    show("/dashboard/office/payouts");
     fireEvent.click(await screen.findByRole("button", { name: "تأیید" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === "/api/admin/payouts/p-prepared/approve")).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: "رد" }));
@@ -88,33 +88,33 @@ describe("staff wallets and payouts", () => {
   });
   it("POLICY_DENIED:money-prepare-approve shows its text", async () => {
     serve(FINANCE, { "/api/admin/payouts/p-prepared/approve": () => [403, { message: "POLICY_DENIED:money-prepare-approve" }], "/api/admin/payouts": () => [200, [P("prepared")]] });
-    show("/admin/payouts");
+    show("/dashboard/office/payouts");
     fireEvent.click(await screen.findByRole("button", { name: "تأیید" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
   it("job records show «سهم کارشناس»", async () => {
     serve(FINANCE, { "/api/admin/jobs": () => [200, [{ id: "q1", requestCode: "PC-1", kind: "job", technicianName: "سارا", credits: 90, tomanValue: 630000, offPercent: 0,
       payMethod: "credits", chargedAt: "2026-12-17T08:00:00Z", chargedBy: "customer", refundedAt: null, technicianId: "t1", earningToman: 441000 }]] });
-    show("/admin/jobs");
+    show("/dashboard/office/jobs");
     expect(await screen.findByText(/سهم کارشناس ۴۴۱٬۰۰۰ تومان/)).toBeTruthy();
   });
   it("the menu has both wallet links for billing", async () => {
     serve(BILLING, { "/api/admin/payouts": () => [200, []] });
-    show("/admin/payouts");
+    show("/dashboard/office/payouts");
     await screen.findByRole("heading", { name: "برداشت کارشناس‌ها" });
     await waitFor(() => expect(document.getElementById("adminMenu")!.textContent).toContain("کیف پول کارشناس‌ها"));
     expect(document.getElementById("adminMenu")!.textContent).toContain("برداشت کارشناس‌ها");
   });
   it("whoever releases a withdrawal sees that the technician's work was stopped", async () => {
     serve(FINANCE, { "/api/admin/payouts": () => [200, [P("prepared", { technicianStatus: "revoked" }), P("requested", { technicianStatus: "approved" })]] });
-    show("/admin/payouts");
+    show("/dashboard/office/payouts");
     expect((await screen.findAllByText("همکاری لغو شده")).length).toBe(1);
   });
   it("whoever approves a gift sees what it can cost the company", async () => {
     serve({ roles: ["finance_manager"], actions: ["balances.view", "adjustments.approve"] }, { "/api/admin/adjustments": () => [200, [
       { id: "g", kind: "goodwill", credits: 30, reason: "جبران", status: "prepared", preparedBy: "x", createdAt: "2026-12-19T08:00:00Z", maxCostToman: 163800 },
       { id: "r", kind: "refund", credits: 30, reason: "بازگشت", status: "prepared", preparedBy: "x", createdAt: "2026-12-19T08:00:00Z", maxCostToman: null }]] });
-    show("/admin/adjustments");
+    show("/dashboard/office/adjustments");
     expect((await screen.findAllByText(/هزینه برای شرکت: تا ۱۶۳٬۸۰۰ تومان/)).length).toBe(1);
   });
 });

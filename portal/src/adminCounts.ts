@@ -4,11 +4,11 @@ import { api } from "./api";
 type Raw = Record<string, unknown>;
 /** DES-01: how much work waits, keyed by the admin page that holds it. Best effort: a call that fails leaves its key out. */
 export const SOURCES: [path: string, url: string, action: string, keep?: (r: Raw) => boolean][] = [
-  ["/admin/applications", "/api/admin/applications?status=needs_action", "applications.view"],
-  ["/admin/requests", "/api/admin/requests?status=new", "requests.view_all"],
-  ["/admin/change-requests", "/api/admin/change-requests", "change_requests.view", (r) => r.status === "open"],
-  ["/admin/reservations", "/api/admin/reservations", "reservations.handle"],
-  ["/admin/leave", "/api/admin/leave", "leave.view", (r) => r.status === "pending" || (!!r.endRequestedAt && !r.endDecision && !r.endedAt)],
+  ["/dashboard/office/applications", "/api/admin/applications?status=needs_action", "applications.view"],
+  ["/dashboard/office/requests", "/api/admin/requests?status=new", "requests.view_all"],
+  ["/dashboard/office/change-requests", "/api/admin/change-requests", "change_requests.view", (r) => r.status === "open"],
+  ["/dashboard/office/reservations", "/api/admin/reservations", "reservations.handle"],
+  ["/dashboard/office/leave", "/api/admin/leave", "leave.view", (r) => r.status === "pending" || (!!r.endRequestedAt && !r.endDecision && !r.endedAt)],
 ];
 
 /** The counts and the waiting rows themselves, from the same calls (V3 phase 3: the overview table reads the rows). */

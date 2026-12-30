@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { api, faDate } from "../api";
 import { CR_STATUS, CR_SUBJECT } from "../fa";
 import { Card, EmptyState, ErrorNote, StatusBadge, useAction, useConfirm } from "../components/ui";
+import { usePermissions } from "../session";
 import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
 
@@ -44,7 +45,7 @@ export function AdminChangeRequests() {
             <td data-label="موضوع"><Highlight text={CR_SUBJECT[r.subject] ?? r.subject} words={words} /></td>
             <td data-label="وضعیت" className="nw"><StatusBadge domain="change" status={r.status} label={<Highlight text={CR_STATUS[r.status] ?? ""} words={words} />} /></td>
             <td data-label="زمان" className="nw"><Highlight text={faDate(r.createdAt)} words={words} /></td>
-            <td data-label=""><Link to={`/admin/change-requests/${r.id}`}>بررسی</Link></td>
+            <td data-label=""><Link to={`/dashboard/office/change-requests/${r.id}`}>بررسی</Link></td>
           </tr>)}</tbody>
         </table></div>
       ))}
@@ -59,6 +60,7 @@ export function AdminChangeRequest() {
   const [newName, setNewName] = useState("");
   const [reason, setReason] = useState("");
   const act = useAction();
+  const { can } = usePermissions();
   const { confirm, dialog } = useConfirm();
   const load = useCallback(() => api<Detail>(`/api/admin/change-requests/${id}`).then((x) => { setD(x); setNewName(x.newName ?? ""); }).catch(setLoadError), [id]);
   useEffect(() => { void load(); }, [load]);
@@ -68,7 +70,7 @@ export function AdminChangeRequest() {
   const isName = d.subject === "name";
   return (
     <main>
-      <p className="small"><Link to="/admin/change-requests">→ بازگشت به فهرست</Link></p>
+      <p className="small"><Link to="/dashboard/office/change-requests">→ بازگشت به فهرست</Link></p>
       <div className="spread"><h1>{CR_SUBJECT[d.subject] ?? d.subject} · {d.user.name}</h1><StatusBadge domain="change" status={d.status} /></div>
       <p className="muted small">{d.user.email} · {faDate(d.createdAt)}</p>
       <ErrorNote error={act.error} />
@@ -82,13 +84,13 @@ export function AdminChangeRequest() {
           </div>); })()}
         {isName && !d.newName && <p>نام فعلی: <strong className="user-text">{d.currentName}</strong></p>}
         {d.hasFile && <p><a href={`/api/admin/change-requests/${d.id}/file`} target="_blank" rel="noreferrer">مشاهدهٔ فایل جدید</a></p>}
-        {!isName && d.currentDocuments.map((doc) =>
+        {!isName && can("documents.view") && d.currentDocuments.map((doc) =>
           <p key={doc.id}><a href={`/api/admin/documents/${doc.id}`} target="_blank" rel="noreferrer">مشاهدهٔ مدرک فعلی</a> <span className="muted small">· {faDate(doc.createdAt)}</span></p>)}
         {!isName && d.currentDocuments.length === 0 && <p className="muted small">مدرک فعلی از این نوع ثبت نشده.</p>}
         <p className="muted small">هر بار مشاهدهٔ فایل در گزارش فعالیت ثبت می‌شود.</p>
       </Card>
 
-      {d.status === "open" ? (
+      {d.status === "open" ? can("change_requests.decide") && (
         <Card title="تصمیم" icon="shield">
           {isName && <label className="field"><span>نام جدید</span>
             <input type="text" required minLength={3} maxLength={100} value={newName} onChange={(e) => setNewName(e.target.value)} /></label>}

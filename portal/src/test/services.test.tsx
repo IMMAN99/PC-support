@@ -19,7 +19,7 @@ beforeEach(() => {
     return json({});
   }) as unknown as typeof fetch;
 });
-const show = () => render(<SessionProvider><MemoryRouter initialEntries={["/admin/prices"]}><App /></MemoryRouter></SessionProvider>);
+const show = () => render(<SessionProvider><MemoryRouter initialEntries={["/dashboard/office/prices"]}><App /></MemoryRouter></SessionProvider>);
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 

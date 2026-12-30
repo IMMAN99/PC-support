@@ -49,7 +49,7 @@ export function CreditCheck({ fee, urgent, other, error, onKnown }:
         {a.paying && <p>یک پرداخت تو هنوز در حال بررسی است. اگر پول از کارتت کم شده، دوباره نخر؛ نتیجه تا چند دقیقهٔ دیگر معلوم می‌شود.</p>}
         <p>بعد از خرید به همین صفحه برگرد؛ چیزهایی که نوشته‌ای می‌ماند.</p>
         <div className="row-actions">
-          <Link className="btn btn-primary" to={`/customer/credits?need=${fee - a.available}`} target="_blank">خرید اعتبار</Link>
+          <Link className="btn btn-primary" to={`/dashboard/my/credits?need=${fee - a.available}`} target="_blank">خرید اعتبار</Link>
           {other && <button type="button" className="btn-ghost" onClick={other.onPick}>{other.label}</button>}
           <button type="button" className="btn-ghost" onClick={() => ask(false)}>دوباره ببین</button>
         </div>
@@ -61,5 +61,5 @@ export function CreditCheck({ fee, urgent, other, error, onKnown }:
 /** A form's refusal, unless the credit check beside it already says it with numbers. */
 export function RefusalNote({ error, known }: { error: unknown; known: boolean | null }) {
   if (!notEnough(error)) return <ErrorNote error={error} />;
-  return known === null ? <><ErrorNote error={error} /><p className="small"><Link to="/customer/credits?need=1" target="_blank">خرید اعتبار</Link></p></> : null;
+  return known === null ? <><ErrorNote error={error} /><p className="small"><Link to="/dashboard/my/credits?need=1" target="_blank">خرید اعتبار</Link></p></> : null;
 }

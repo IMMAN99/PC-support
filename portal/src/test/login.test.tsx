@@ -40,8 +40,8 @@ beforeEach(() => {
 
 describe("one login page", () => {
   it("a mobile number gets its SMS code at once and lands on the page that was asked for", async () => {
-    show("/customer/credits?plan=home");
-    await waitFor(() => expect(where()).toBe("/login?next=%2Fcustomer%2Fcredits%3Fplan%3Dhome"));
+    show("/dashboard/my/credits?plan=home");
+    await waitFor(() => expect(where()).toBe("/login?next=%2Fdashboard%2Fmy%2Fcredits%3Fplan%3Dhome"));
     await name("۰۹۱۲۳۴۵۶۷۸۹");
     await codeStep();
     expect(screen.getByText("0912•••6789")).toBeInTheDocument();
@@ -49,7 +49,7 @@ describe("one login page", () => {
     routes.prove = () => { me = CUSTOMER; return [200, { done: true }]; };
     fireEvent.change(boxes()[0], { target: { value: "۱۲۳۴۵۶" } });
     click("تأیید");
-    await waitFor(() => expect(where()).toBe("/customer/credits?plan=home"));
+    await waitFor(() => expect(where()).toBe("/dashboard/my/credits?plan=home"));
     expect(sent("prove")).toEqual([{ way: "sms", value: "123456" }]);
   });
 
@@ -78,7 +78,7 @@ describe("one login page", () => {
     expect(await screen.findByText("0912•••6789")).toBeInTheDocument();
     expect(sent("send")).toHaveLength(1);
     fireEvent.change(boxes()[0], { target: { value: "654321" } }); click("تأیید");
-    await waitFor(() => expect(where()).toBe("/technician"));
+    await waitFor(() => expect(where()).toBe("/dashboard/tech"));
     expect(sent("prove")).toEqual([{ way: "password", value: "correct horse" }, { way: "sms", value: "654321" }]);
   });
 
@@ -153,25 +153,25 @@ describe("one login page", () => {
     me = { ...TECH, more: true };
     routes.start = (b) => (b?.name === undefined ? [200, { done: false, ways: ["password"] }] : [500, {}]);
     routes.prove = () => { me = TECH; return [200, { done: true }]; };
-    show("/customer/credits");
+    show("/dashboard/my/credits");
     expect(await screen.findByText("برای باز کردن این بخش، یک بار دیگر هویتت را تأیید کن.")).toBeInTheDocument();
-    expect(where()).toBe("/login?next=%2Fcustomer%2Fcredits");
+    expect(where()).toBe("/login?next=%2Fdashboard%2Fmy%2Fcredits");
     expect(document.querySelector(".pv-side, .menu-btn")).toBeNull();
     type("رمز عبور", "x"); click("ورود");
-    await waitFor(() => expect(where()).toBe("/customer/credits"));
+    await waitFor(() => expect(where()).toBe("/dashboard/my/credits"));
   });
 
   it("a customer's sign-in from before the update goes on with an SMS code, not with a password they may not have", async () => {
     me = { ...CUSTOMER, more: true };
     routes.start = () => [200, { done: false, ways: ["password", "sms"], phone: "0912***6789" }];
-    show("/customer");
+    show("/dashboard/my");
     await codeStep();
     expect(sent("send")).toHaveLength(1);
   });
 
   it("a worker without a second way sees only the setup page", async () => {
     me = { ...STAFF, twoFactorEnabled: false, phoneNumber: null, more: true, setup: true };
-    show("/admin/requests");
+    show("/dashboard/office/requests");
     expect(await screen.findByRole("heading", { name: "یک راه دوم برای ورود بساز" })).toBeInTheDocument();
     expect(where()).toBe("/setup");
     expect(screen.getByLabelText("شمارهٔ موبایل")).toBeInTheDocument();
@@ -186,15 +186,15 @@ describe("one login page", () => {
     expect(screen.queryByLabelText("شمارهٔ موبایل")).toBeNull();
   });
 
-  it.each([["/signin", "/login"], ["/customer/signin?next=%2Fcustomer%2Fcredits", "/login?next=%2Fcustomer%2Fcredits"], ["/admin/audit", "/login?next=%2Fadmin%2Faudit"], ["/", "/login"]])("%s leads to %s", async (from, to) => {
+  it.each([["/signin", "/login"], ["/customer/signin?next=%2Fcustomer%2Fcredits", "/login?next=%2Fcustomer%2Fcredits"], ["/dashboard/office/audit", "/login?next=%2Fdashboard%2Foffice%2Faudit"], ["/", "/login"]])("%s leads to %s", async (from, to) => {
     show(from);
     await waitFor(() => expect(where()).toBe(to));
   });
 
   it("only pages of our own portal are accepted as the next one", () => {
     for (const bad of [null, "", "//evil.example/x", "/\\evil.example", "https://evil.example", "javascript:alert(1)", "customer", "/login?next=/login", "/signin", "/\t/evil.example", "//", "/\\"]) expect(nextPage(bad), String(bad)).toBeNull();
-    expect(nextPage("/customer/credits?plan=home")).toBe("/customer/credits?plan=home");
-    expect(nextPage("/admin/requests/5")).toBe("/admin/requests/5");
+    expect(nextPage("/dashboard/my/credits?plan=home")).toBe("/dashboard/my/credits?plan=home");
+    expect(nextPage("/dashboard/office/requests/5")).toBe("/dashboard/office/requests/5");
   });
 
   it("no serious accessibility problem on any step", async () => {

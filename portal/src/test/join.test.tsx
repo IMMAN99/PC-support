@@ -34,29 +34,29 @@ describe("the name page after a first sign-in", () => {
   beforeEach(() => { me = NEW; routes["PATCH /api/customer/me"] = (b) => { me = { ...me!, name: b!.name as string, nameNeeded: false }; return [200, {}]; }; });
 
   it("comes before the page the person wanted and leads on to it; the name is enough", async () => {
-    show("/customer/credits?plan=home");
+    show("/dashboard/my/credits?plan=home");
     expect(await screen.findByRole("heading", { name: "خوش آمدی، یک قدم مانده" })).toBeInTheDocument();
-    expect(at).toBe("/welcome?next=%2Fcustomer%2Fcredits%3Fplan%3Dhome");
+    expect(at).toBe("/welcome?next=%2Fdashboard%2Fmy%2Fcredits%3Fplan%3Dhome");
     type("نام و نام خانوادگی", "۰۹۱۲"); click("ادامه");
     expect(await screen.findByText("نامت را با حروف بنویس.")).toBeInTheDocument();
     expect(sent("PATCH", "/api/customer/me")).toEqual([]);
     type("نام و نام خانوادگی", " سارا محمدی "); click("ادامه");
-    await waitFor(() => expect(at).toBe("/customer/credits?plan=home"));
+    await waitFor(() => expect(at).toBe("/dashboard/my/credits?plan=home"));
     expect(sent("PATCH", "/api/customer/me")).toEqual([{ name: "سارا محمدی" }]);
   });
 
   it("a sign-in that is too old for an email keeps the page they came for", async () => {
     routes["POST /api/auth/email-otp/request-email-change"] = () => [403, { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" }];
-    show("/customer/credits?plan=home");
+    show("/dashboard/my/credits?plan=home");
     await screen.findByRole("heading", { name: "خوش آمدی، یک قدم مانده" });
     type("نام و نام خانوادگی", "سارا محمدی"); type(/^ایمیل/, "s@test.example"); click("ادامه");
-    await waitFor(() => expect(at).toBe(`/login?next=${encodeURIComponent("/customer/credits?plan=home")}`));
+    await waitFor(() => expect(at).toBe(`/login?next=${encodeURIComponent("/dashboard/my/credits?plan=home")}`));
   });
 
   it("a typed email is confirmed by its code; «بعداً» skips it and the name stays", async () => {
     routes["POST /api/auth/email-otp/request-email-change"] = () => [200, { success: true }];
     routes["POST /api/auth/email-otp/change-email"] = () => [400, { code: "INVALID_OTP", message: "Invalid OTP" }];
-    show("/customer");
+    show("/dashboard/my");
     await screen.findByRole("heading", { name: "خوش آمدی، یک قدم مانده" });
     type("نام و نام خانوادگی", "سارا محمدی"); type(/^ایمیل/, "s@test.example"); click("ادامه");
     fireEvent.change(await screen.findByLabelText("کد ایمیل"), { target: { value: "۱۱۱۱۱۱" } }); click("تأیید ایمیل");
@@ -64,22 +64,22 @@ describe("the name page after a first sign-in", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(at).toContain("/welcome");
     click("بعداً");
-    await waitFor(() => expect(at).toBe("/customer"));
+    await waitFor(() => expect(at).toBe("/dashboard/my"));
   });
 
   it("never comes for somebody with a name, and the address alone leads home", async () => {
     me = SARA; show("/welcome?next=//evil.example");
-    await waitFor(() => expect(at).toBe("/customer"));
+    await waitFor(() => expect(at).toBe("/dashboard/my"));
   });
 });
 
 describe("joining as a technician", () => {
   it("old addresses lead to the form; a visitor signs in first and hears why", async () => {
     me = null;
-    for (const path of ["/signup", "/verify", "/apply", "/apply?lang=fa"]) {
+    for (const path of ["/signup", "/verify", "/dashboard/apply", "/dashboard/apply?lang=fa"]) {
       const v = show(path);
       expect(await screen.findByText("برای درخواست همکاری، اول با شمارهٔ موبایلت وارد شو. اگر حساب نداری، همین‌جا ساخته می‌شود.")).toBeInTheDocument();
-      expect(at).toBe(`/login?next=${encodeURIComponent(path.startsWith("/apply") ? path : "/apply")}`);
+      expect(at).toBe(`/login?next=${encodeURIComponent(path.startsWith("/dashboard/apply") ? path : "/dashboard/apply")}`);
       expect(screen.queryByRole("link", { name: "همکاری با ما" })).toBeNull();
       v.unmount();
     }
@@ -91,7 +91,7 @@ describe("joining as a technician", () => {
     routes["POST /api/auth/email-otp/request-email-change"] = () => [200, { success: true }];
     routes["POST /api/auth/email-otp/change-email"] = () => { me = READY; return [200, {}]; };
     routes["POST /api/applications/me/start"] = () => { me = { ...READY, applicationStatus: "draft" }; routes["GET /api/applications/me"] = () => [200, DRAFT]; return [201, { status: "draft" }]; };
-    show("/apply");
+    show("/dashboard/apply");
     const card = within((await screen.findByRole("heading", { name: "حساب کاری" })).closest("section")!);
     expect(card.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["رمز عبور", "ایمیل"]);
     expect(card.queryByText(/اختیاری/)).toBeNull();
@@ -109,13 +109,13 @@ describe("joining as a technician", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /حریم خصوصی/ })); click("شروع درخواست");
     expect(await screen.findByRole("heading", { name: /پروفایل کاری/ })).toBeInTheDocument();
     expect(sent("POST", "/api/applications/me/start")).toEqual([{ acceptTerms: true, acceptPrivacy: true }]);
-    expect(screen.getAllByRole("link", { name: "درخواست همکاری", hidden: true })[0]).toHaveAttribute("href", "/apply");
+    expect(screen.getAllByRole("link", { name: "درخواست همکاری", hidden: true })[0]).toHaveAttribute("href", "/dashboard/apply");
   });
 
   it("a piece that went missing later is asked again inside the form", async () => {
     me = { ...READY, email: NEW.email, emailConfirmed: false, applicationStatus: "draft" };
     routes["GET /api/applications/me"] = () => [200, { ...DRAFT, missing: ["account:email", "profile"] }];
-    show("/apply");
+    show("/dashboard/apply");
     expect(within((await screen.findByRole("heading", { name: "حساب کاری" })).closest("section")!).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["ایمیل"]);
     expect(screen.getByText("ایمیل تأییدشده")).toBeInTheDocument();
   });
@@ -124,7 +124,7 @@ describe("joining as a technician", () => {
     me = { ...READY, applicationStatus: "draft" };
     routes["GET /api/applications/me"] = () => [200, { ...DRAFT, missing: [] }];
     routes["POST /api/applications/me/submit"] = (b) => (b?.password ? [200, { status: "submitted" }] : [403, { message: "PASSWORD_NEEDED" }]);
-    show("/apply");
+    show("/dashboard/apply");
     fireEvent.click(await screen.findByRole("button", { name: "ارسال درخواست" }));
     fireEvent.change(await screen.findByLabelText("برای فرستادن درخواست، رمزت را بنویس."), { target: { value: "pw" } });
     click("ارسال درخواست");
@@ -133,10 +133,10 @@ describe("joining as a technician", () => {
 
   it("office staff get a plain message; a customer without an application has no such link in the menu", async () => {
     me = { ...READY, role: "admin" };
-    const first = show("/apply");
+    const first = show("/dashboard/apply");
     expect(await screen.findByText("با حساب کارمند نمی‌شود درخواست همکاری فرستاد.")).toBeInTheDocument();
     first.unmount();
-    me = SARA; show("/customer");
+    me = SARA; show("/dashboard/my");
     await screen.findAllByRole("link", { name: "اطلاعات من", hidden: true });
     expect(screen.queryByRole("link", { name: "درخواست همکاری", hidden: true })).toBeNull();
   });

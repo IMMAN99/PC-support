@@ -3,7 +3,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { MessageBell, MESSAGE_TEXT } from "../components/MessageBell";
 
 type Item = { id: string; kind: string; code: string | null; count: number | null; rush: string | null; link: string; createdAt: string; unread: boolean };
-const item = (n: number, o: Partial<Item> = {}): Item => ({ id: `m${n}`, kind: "request_new", code: `PC-AAAAA${n}`, count: null, rush: null, link: "/technician", createdAt: new Date(Date.UTC(2026, 11, 23, 9, n)).toISOString(), unread: true, ...o });
+const item = (n: number, o: Partial<Item> = {}): Item => ({ id: `m${n}`, kind: "request_new", code: `PC-AAAAA${n}`, count: null, rush: null, link: "/dashboard/tech", createdAt: new Date(Date.UTC(2026, 11, 23, 9, n)).toISOString(), unread: true, ...o });
 let items: Item[] = [], calls: { url: string; body: unknown }[] = [], fail = false, unread: number | null = null;
 const gets = () => calls.filter((c) => c.url === "/api/messages").length;
 const tones = vi.fn();
@@ -63,7 +63,7 @@ describe("the message bell", () => {
     expect(bell()).toHaveTextContent("۱");
   });
   it("opens the list; a message goes to its page and is read; Escape closes and gives the focus back", async () => {
-    items = [item(1, { kind: "customer_note", link: "/technician/requests/r1" }), item(2, { kind: "office_closed", code: null, count: 3, link: "/admin/reservations" })];
+    items = [item(1, { kind: "customer_note", link: "/dashboard/tech/requests/r1" }), item(2, { kind: "office_closed", code: null, count: 3, link: "/dashboard/office/reservations" })];
     show(); await tick(0);
     fireEvent.click(bell());
     const list = screen.getByRole("region", { name: "پیام‌ها" });
@@ -76,7 +76,7 @@ describe("the message bell", () => {
     fireEvent.click(screen.getByRole("link", { name: /یادداشت تازهٔ مشتری/ })); await tick(0);
     expect(bell()).toHaveTextContent("۱");
     await tick(100);
-    expect(screen.getByText("/technician/requests/r1")).toBeInTheDocument();
+    expect(screen.getByText("/dashboard/tech/requests/r1")).toBeInTheDocument();
     expect(calls.some((c) => c.url === "/api/messages/m1/read")).toBe(true);
     expect(screen.queryByRole("region", { name: "پیام‌ها" })).toBeNull();
     expect(bell()).toHaveTextContent("۱");

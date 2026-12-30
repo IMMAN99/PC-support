@@ -12,7 +12,7 @@ const FULL = { closed: [row("A1", { appointmentAt: "2026-12-26T06:30:00Z" })],
     row("B3", { status: "new", assignee: null, preferredDay: "2026-12-26", preferredDate: "شنبه، ۵ دی ۱۴۰۵" })],
   home: [row("C1", { appointmentAt: "2026-12-26T10:30:00Z" })] };
 let posts: [string, unknown][];
-function open(list: unknown = FULL, actions = ["requests.view_all", "reservations.handle"], at = "/admin/reservations") {
+function open(list: unknown = FULL, actions = ["requests.view_all", "reservations.handle"], at = "/dashboard/office/reservations") {
   posts = [];
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url), json = (v: unknown, s = 200) => new Response(JSON.stringify(v), { status: s });
@@ -85,11 +85,11 @@ describe("reservations page of customer service", () => {
     expect(screen.getByRole("alert")).toBeTruthy();
   });
   it("the menu counts people to handle, and only for those who may", async () => {
-    open(FULL, undefined, "/admin");
-    await waitFor(() => expect([...document.querySelectorAll('a[href="/admin/reservations"] .menu-count')].map((e) => e.textContent)).toContain("۴"));
+    open(FULL, undefined, "/dashboard/office");
+    await waitFor(() => expect([...document.querySelectorAll('a[href="/dashboard/office/reservations"] .menu-count')].map((e) => e.textContent)).toContain("۴"));
     cleanup();
-    open(FULL, ["requests.view_all"], "/admin");
-    await waitFor(() => expect(document.querySelector('a[href="/admin/requests"]')).toBeTruthy());
-    await waitFor(() => expect(document.querySelector('a[href="/admin/reservations"]')).toBeNull());
+    open(FULL, ["requests.view_all"], "/dashboard/office");
+    await waitFor(() => expect(document.querySelector('a[href="/dashboard/office/requests"]')).toBeTruthy());
+    await waitFor(() => expect(document.querySelector('a[href="/dashboard/office/reservations"]')).toBeNull());
   });
 });

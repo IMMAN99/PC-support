@@ -1,5 +1,7 @@
 import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
+import { type Group, type Item, mayOpen, menuFor } from "./menu";
+import { newPath } from "./paths";
 import { homeFor, usePermissions, useSession } from "./session";
 import { landingFor } from "./roleHome";
 import { api, faDigits, siteUrl } from "./api";
@@ -46,70 +48,42 @@ class LoadBoundary extends Component<{ at: string; fallback: (error: unknown) =>
   render() { return this.state.error ? this.props.fallback(this.state.error) : this.props.children; }
 }
 
-/** UI-only routing. The server decides every permission; these redirects only avoid showing dead ends. */
+/** A page this person's role doesn't open. */
+function NoAccess() {
+  return <main><h1>به این بخش دسترسی نداری.</h1><p><Link to="/dashboard">رفتن به داشبورد خودم</Link></p></main>;
+}
+const Waiting = () => <main><p className="muted">در حال بارگذاری…</p></main>;
+
+/** UI-only routing. The server decides every permission; this only says it before a page full of refusals opens. role customer: every signed-in person, everybody is a customer too. */
 function Require({ role, children }: { role: "admin" | "technician" | "customer"; children: ReactNode }) {
   const { me, loading } = useSession();
+  const { can, loading: permsLoading, failed } = usePermissions();
   const at = useLocation();
-  if (loading) return <main><p className="muted">در حال بارگذاری…</p></main>;
-  // people come back here after signing in (e.g. the site's plan button → /customer/credits?plan=home)
+  if (loading) return <Waiting />;
+  // people come back here after signing in (e.g. the site's plan button → /dashboard/my/credits?plan=home)
   if (me?.setup) return <Navigate to="/setup" replace />;
   if (!me || me.more) return <Navigate to={`/login?next=${encodeURIComponent(at.pathname + at.search)}`} replace />;   // more: signed in, but a proof is missing
   if (me.nameNeeded) return <Navigate to={`/welcome?next=${encodeURIComponent(at.pathname + at.search)}`} replace />;
-  if (role === "customer") {   // everyone is a customer too; a worker's own details stay on their account page
-    if (me.role !== "customer" && at.pathname === "/customer/info") return <Navigate to={me.role === "admin" ? "/admin/account" : "/technician/account"} replace />;
-    return <>{me.role !== "customer" && at.pathname !== "/apply" && <OwnNav />}{children}</>;
+  if (role === "customer") return <>{children}</>;
+  if (me.role !== role) return <NoAccess />;
+  if (me.numberNeeded) return <Navigate to="/dashboard/my/info" replace />; // the server refuses the rest until the number is confirmed
+  if (role === "admin") {
+    if (failed) return <main><ErrorCard error={new Error("permissions")} onRetry={() => window.location.reload()} /></main>; // never a page with buttons that may not be theirs
+    if (permsLoading) return <Waiting />;
+    if (!mayOpen(at.pathname, can)) return <NoAccess />;
   }
-  if (me.role !== role) return <Navigate to={homeFor(me)} replace />;
-  if (me.numberNeeded && at.pathname !== "/admin/account") return <Navigate to="/admin/account" replace />; // the server refuses the rest until the number is confirmed
   return <>{children}</>;
 }
-
-const OWN_LINK: [string, string, boolean?] = ["/customer", "درخواست‌های خودم", true];
-/** A worker on their own customer pages: the links a customer has in the header. */
-function OwnNav() {
-  return <nav className="own-nav" aria-label={OWN_LINK[1]}>
-    {[OWN_LINK, ["/customer/new", "درخواست جدید"], ["/customer/credits", "اعتبار من"]].map(([to, text]) => <NavLink key={String(to)} to={String(to)} end>{text}</NavLink>)}
-  </nav>;
-}
-
-export const ADMIN_LINKS: [string, string, boolean?][] = [
-  ["/admin", "نمای کلی", true], ["/admin/requests", "درخواست‌های مشتری"], ["/admin/work", "کار فنی"], ["/admin/applications", "درخواست‌های همکاری"], ["/admin/admins", "مدیرها"],
-  ["/admin/audit", "گزارش فعالیت"], ...(import.meta.env.DEV ? [["/admin/outbox", "پیام‌های آزمایشی"] as [string, string]] : []), // C-23: development builds only
-  ["/admin/change-requests", "درخواست‌های اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/onsite", "ویزیت‌های حضوری"], ["/admin/reservations", "نوبت‌ها"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/payments", "پرداخت‌ها"], ["/admin/credits", "اعتبار مشتری‌ها"], ["/admin/adjustments", "اصلاح‌های اعتبار"], ["/admin/cashouts", "برداشت‌ها"], ["/admin/prices", "خدمات و قیمت اعتبار"], ["/admin/disputes", "اعتراض‌ها"], ["/admin/jobs", "کارهای پرداخت‌شده"], ["/admin/debts", "کیف پول کارشناس‌ها"], ["/admin/payouts", "برداشت کارشناس‌ها"], ["/admin/subscriptions", "اشتراک‌ها"], ["/admin/account", "اطلاعات من"],
-];
-/** The policy action each admin link needs (policy engine); links not listed always show. */
-const LINK_ACTION: Record<string, string> = {
-  "/admin/requests": "requests.view_all", "/admin/work": "requests.work", "/admin/applications": "applications.view", "/admin/admins": "staff.manage_admins", "/admin/audit": "audit.read",
-  "/admin/outbox": "outbox.read", "/admin/change-requests": "change_requests.view", "/admin/leave": "leave.view",
-  "/admin/onsite": "onsite.view", "/admin/reservations": "reservations.handle", "/admin/stats": "stats.view",
-  "/admin/payments": "payments.view", "/admin/credits": "balances.view", "/admin/adjustments": "balances.view", "/admin/cashouts": "cashouts.view",
-  "/admin/prices": "jobs.view", "/admin/disputes": "disputes.view", "/admin/jobs": "jobs.view", "/admin/debts": "wallets.view", "/admin/payouts": "payouts.view", "/admin/subscriptions": "subscriptions.view",
-};
-/** Phone menu groups for admins (DES-33): paths from ADMIN_LINKS, grouped as work / people / system. */
-const ADMIN_GROUPS: [string, string[]][] = [
-  ["کار", ["/admin", "/admin/requests", "/admin/work", "/admin/applications", "/admin/change-requests", "/admin/leave", "/admin/onsite", "/admin/reservations", "/admin/stats"]],
-  ["مالی", ["/admin/payments", "/admin/credits", "/admin/adjustments", "/admin/cashouts", "/admin/prices", "/admin/disputes", "/admin/jobs", "/admin/debts", "/admin/payouts", "/admin/subscriptions"]],
-  ["افراد", ["/admin/admins", "/admin/account", "/customer"]],
-  ["سیستم", import.meta.env.DEV ? ["/admin/audit", "/admin/outbox"] : ["/admin/audit"]],
-];
-const APPLY_LINK: [string, string, boolean?] = ["/apply", "درخواست همکاری", true];
-const CUSTOMER_LINKS: [string, string, boolean?][] = [["/customer", "درخواست‌ها", true], ["/customer/credits", "اعتبار من"], ["/customer/info", "اطلاعات من"]];
-export const TECH_LINKS_APPROVED: [string, string, boolean?][] = [
-  ["/technician", "صف درخواست‌ها", true], ["/technician/wallet", "کیف پول من"], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/apply", "وضعیت همکاری"],
-];
-/** Work stopped by the office: what was earned can still be taken out. */
-const TECH_LINKS_STOPPED: [string, string, boolean?][] = [["/apply", "وضعیت همکاری", true], ["/technician/wallet", "کیف پول من"], ["/technician/account", "اطلاعات من"]];
-export const TECH_LINKS_PENDING: [string, string, boolean?][] = [APPLY_LINK, ["/technician/account", "اطلاعات من"]];
 
 /** PA11Y-02: one Persian title per route (draft wording). */
 const ROUTE_TITLES: [string, string][] = [
   ["/login", "ورود"], ["/setup", "راه دوم ورود"], ["/welcome", "تکمیل مشخصات"], ["/recover", "فراموشی رمز"], ["/reset", "تنظیم رمز تازه"], ["/policy/:key", "قوانین و سیاست‌ها"],
-  ["/apply", "درخواست همکاری"], ["/technician", "صف درخواست‌ها"], ["/technician/requests/:id", "درخواست"],
-  ["/technician/wallet", "کیف پول من"], ["/technician/leave", "مرخصی"], ["/technician/account", "اطلاعات من"], ["/admin/start", "در حال بارگذاری"], ["/admin", "نمای کلی"], ["/admin/applications", "درخواست‌های همکاری"],
-  ["/admin/applications/:id", "بررسی درخواست همکاری"], ["/admin/admins", "مدیرها"], ["/admin/audit", "گزارش فعالیت"], ["/admin/outbox", "پیام‌های آزمایشی"],
-  ["/admin/requests", "درخواست‌های مشتری"], ["/admin/requests/:id", "درخواست مشتری"], ["/admin/work", "کار فنی"], ["/admin/work/wallet", "کیف پول من"], ["/admin/change-requests", "درخواست‌های اصلاح"],
-  ["/admin/change-requests/:id", "بررسی درخواست اصلاح"], ["/admin/leave", "مرخصی‌ها"], ["/admin/onsite", "ویزیت‌های حضوری"], ["/admin/reservations", "نوبت‌ها"], ["/admin/stats", "آمار درخواست‌ها"], ["/admin/payments", "پرداخت‌ها"], ["/admin/credits", "اعتبار مشتری‌ها"], ["/admin/adjustments", "اصلاح‌های اعتبار"], ["/admin/cashouts", "برداشت‌ها"], ["/admin/prices", "خدمات و قیمت اعتبار"], ["/admin/disputes", "اعتراض‌ها"], ["/admin/jobs", "کارهای پرداخت‌شده"], ["/admin/debts", "کیف پول کارشناس‌ها"], ["/admin/payouts", "برداشت کارشناس‌ها"], ["/admin/subscriptions", "اشتراک‌ها"], ["/admin/account", "اطلاعات من"], ["/customer/signin", "ورود مشتری"],
-  ["/customer", "درخواست‌ها"], ["/customer/new", "درخواست جدید"], ["/customer/requests/:code", "پیگیری درخواست"], ["/customer/credits", "اعتبار من"], ["/customer/info", "اطلاعات من"],
+  ["/dashboard/apply", "درخواست همکاری"], ["/dashboard/tech", "صف درخواست‌ها"], ["/dashboard/tech/requests/:id", "درخواست"],
+  ["/dashboard/tech/wallet", "کیف پول من"], ["/dashboard/tech/leave", "مرخصی"], ["/dashboard/office/start", "در حال بارگذاری"], ["/dashboard/office", "نمای کلی"], ["/dashboard/office/applications", "درخواست‌های همکاری"],
+  ["/dashboard/office/applications/:id", "بررسی درخواست همکاری"], ["/dashboard/office/admins", "مدیرها"], ["/dashboard/office/audit", "گزارش فعالیت"], ["/dashboard/office/outbox", "پیام‌های آزمایشی"],
+  ["/dashboard/office/requests", "درخواست‌های مشتری"], ["/dashboard/office/requests/:id", "درخواست مشتری"], ["/dashboard/office/work", "کار فنی"], ["/dashboard/office/work/wallet", "کیف پول من"], ["/dashboard/office/change-requests", "درخواست‌های اصلاح"],
+  ["/dashboard/office/change-requests/:id", "بررسی درخواست اصلاح"], ["/dashboard/office/leave", "مرخصی‌ها"], ["/dashboard/office/onsite", "ویزیت‌های حضوری"], ["/dashboard/office/reservations", "نوبت‌ها"], ["/dashboard/office/stats", "آمار درخواست‌ها"], ["/dashboard/office/payments", "پرداخت‌ها"], ["/dashboard/office/credits", "اعتبار مشتری‌ها"], ["/dashboard/office/adjustments", "اصلاح‌های اعتبار"], ["/dashboard/office/cashouts", "برداشت‌ها"], ["/dashboard/office/prices", "خدمات و قیمت اعتبار"], ["/dashboard/office/disputes", "اعتراض‌ها"], ["/dashboard/office/jobs", "کارهای پرداخت‌شده"], ["/dashboard/office/debts", "کیف پول کارشناس‌ها"], ["/dashboard/office/payouts", "برداشت کارشناس‌ها"], ["/dashboard/office/subscriptions", "اشتراک‌ها"],
+  ["/dashboard/my", "درخواست‌های من"], ["/dashboard/my/new", "درخواست جدید"], ["/dashboard/my/requests/:code", "پیگیری درخواست"], ["/dashboard/my/credits", "اعتبار من"], ["/dashboard/my/info", "اطلاعات من"],
 ];
 export const SITE_NAME = "پشتیبان پی‌سی";
 export function titleFor(pathname: string): string {
@@ -142,8 +116,8 @@ export function SkipLink() {
   }}>رفتن به محتوا</a>;
 }
 
-/** Workers get the desktop side menu, once they are fully signed in. */
-export const hasSide = (me: { role: string; more?: boolean } | null) => !!me && !me.more && (me.role === "admin" || me.role === "technician");
+/** Everybody gets the desktop side menu, once they are fully signed in. */
+export const hasSide = (me: { more?: boolean } | null) => !!me && !me.more;
 
 export function TopBar() {
   const { me, signOut } = useSession();
@@ -154,9 +128,7 @@ export function TopBar() {
   const role = me?.more ? null : me?.role;   // a sign-in with a missing proof has no menu: every page would ask for it
   const admin = role === "admin", customer = role === "customer", technician = role === "technician";
   const { can, loading: permsLoading, failed: permsFailed } = usePermissions();
-  const adminLinks = [...ADMIN_LINKS, OWN_LINK].filter(([to]) => !LINK_ACTION[to] || can(LINK_ACTION[to]));
-  const menu = admin ? adminLinks : customer ? (me!.applicationStatus ? [...CUSTOMER_LINKS, APPLY_LINK] : CUSTOMER_LINKS)
-    : technician ? [...(me!.applicationStatus === "approved" ? TECH_LINKS_APPROVED : me!.applicationStatus === "suspended" || me!.applicationStatus === "revoked" ? TECH_LINKS_STOPPED : TECH_LINKS_PENDING), OWN_LINK] : null;
+  const groups = me && !me.more ? menuFor(me, can) : null;
   useEffect(() => { setOpen(false); }, [location.pathname]);
   useEffect(() => {
     if (!open) return;
@@ -165,7 +137,7 @@ export function TopBar() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
   const out = async () => { setOpen(false); await signOut(); navigate("/login"); };
-  const adminCounts = useAdminCounts(!!admin && (!permsLoading || permsFailed), location.pathname, can); // wait for the permissions so a role asks only its own queues
+  const adminCounts = useAdminCounts(!!admin && !permsLoading, location.pathname, can); // wait for the permissions so a role asks only its own queues
   const [waiting, setWaiting] = useState<number | null>(null);
   const approved = technician && me?.applicationStatus === "approved";
   useEffect(() => {
@@ -174,13 +146,18 @@ export function TopBar() {
     api<{ waiting?: unknown[] }>("/api/queue").then((q) => { if (live && Array.isArray(q?.waiting)) setWaiting(q.waiting.length); }).catch(() => {});
     return () => { live = false; };
   }, [approved, location.pathname]);
-  const counts: Record<string, number> = approved && waiting ? { ...adminCounts, "/technician": waiting } : adminCounts;
-  const link = ([to, text, end]: [string, string, boolean?]) => <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}>{text}
+  const counts: Record<string, number> = approved && waiting ? { ...adminCounts, "/dashboard/tech": waiting } : adminCounts;
+  const link = ([to, text, end]: Item) => <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}>{text}
     {!!counts[to] && <><span className="menu-count" aria-hidden="true">{counts[to].toLocaleString("fa-IR")}</span><span className="sr-only"> ({counts[to].toLocaleString("fa-IR")} مورد تازه)</span></>}</NavLink>;
-  const links = menu?.map(link);
   const home = me ? homeFor(me) : "/login";
-  const groups = admin ? ADMIN_GROUPS.map(([name, paths]) => [name, paths.flatMap((p) => adminLinks.filter((l) => l[0] === p))] as const)
-    .filter(([, items]) => items.length) : null;
+  const holds = (items: Item[]) => items.some(([to, , end]) => !!matchPath({ path: to, end: !!end }, location.pathname));
+  /** Staff may have twenty pages: their groups close, the one with the open page stays open. */
+  const section = ({ name, items }: Group) => !admin
+    ? <div key={name} role="group" aria-label={name}><div className="menu-group" aria-hidden="true">{name}</div>{items.map(link)}</div>
+    : <details key={`${name}${holds(items)}`} open={holds(items)}>
+      <summary>{name}{items.some(([to]) => !!counts[to]) && <span className="menu-dot"><span className="sr-only">کار تازه دارد</span></span>}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></summary>
+      {items.map(link)}</details>;
   return (
     <>
     <header className="topbar">
@@ -190,35 +167,34 @@ export function TopBar() {
         </svg>
         پشتیبان پی‌سی
       </Link>
-      <span className="who muted small">{customer ? "پنل مشتری" : me ? <>پرتال · <span className="top-name" title={faDigits(me.name)}>{faDigits(me.name)}</span></> : "پرتال کارشناس‌ها"}</span>
-      {customer && menu && <nav className="desk" aria-label="منو">{links}</nav>}
+      <span className="who muted small">داشبورد{me && <> · <span className="top-name" title={faDigits(me.name)}>{faDigits(me.name)}</span></>}</span>
       <div className="right">
         {me && <OnlinePill />}
-        {customer && <Link to="/customer/new" className="btn btn-primary hdr-cta">درخواست جدید</Link>}
-        {admin && !me!.inside && can("requests.work") && (!permsLoading || permsFailed) && <LoadBoundary at={location.pathname} fallback={() => null}><Suspense fallback={null}><Availability compact /></Suspense></LoadBoundary>}
+        {(customer || (!!groups && /^\/dashboard\/my(\/|$)/.test(location.pathname))) && <Link to="/dashboard/my/new" className="btn btn-primary hdr-cta">درخواست جدید</Link>}
+        {admin && !me!.inside && can("requests.work") && !permsLoading && <LoadBoundary at={location.pathname} fallback={() => null}><Suspense fallback={null}><Availability compact /></Suspense></LoadBoundary>}
         {me && !me.inside && (admin || approved) && <MessageBell key={me.id} />}
         <ThemeToggle />
-        {me && !me.inside && <button type="button" className={`btn-ghost${menu ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
-        {menu && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>
+        {me && !me.inside && <button type="button" className={`btn-ghost${groups ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
+        {groups && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>}
       </div>
-      {menu && open && <button type="button" className="menu-backdrop" aria-label="بستن منو" tabIndex={-1} onClick={() => setOpen(false)} />}
-      {menu && <nav id="adminMenu" className="topbar-menu" aria-label={admin ? "منوی مدیر" : "منو"} hidden={!open}>
+      {groups && open && <button type="button" className="menu-backdrop" aria-label="بستن منو" tabIndex={-1} onClick={() => setOpen(false)} />}
+      {groups && <nav id="adminMenu" className="topbar-menu" aria-label="داشبورد" hidden={!open}>
         {me && <div className="menu-who">{faDigits(me.name)}</div>}
-        {groups ? groups.map(([name, items]) => <div key={name} role="group" aria-label={name}><div className="menu-group" aria-hidden="true">{name}</div>{items.map(link)}</div>) : links}
+        {groups.map(section)}
         {!me!.inside && <button type="button" className="menu-out" onClick={() => void out()}>خروج</button>}
       </nav>}
     </header>
-    {hasSide(me) && menu && <aside className="pv-side">
+    {groups && <aside className="pv-side">
       <Link to={home} className="brand">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17" />
         </svg>
         پشتیبان پی‌سی
       </Link>
-      <nav aria-label={admin ? "منوی مدیر" : "منو"}>
-        {groups ? groups.map(([name, items]) => <div key={name} role="group" aria-label={name}><div className="menu-group" aria-hidden="true">{name}</div>{items.map(link)}</div>) : links}
+      <nav aria-label="داشبورد">
+        {groups.map(section)}
       </nav>
     </aside>}
     </>
@@ -227,6 +203,10 @@ export function TopBar() {
 
 /** The addresses from before the one login page: printed, saved and linked ones keep working. */
 function OldSignIn() { return <Navigate to={`/login${useLocation().search}`} replace />; }
+function OldAddress() {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={newPath(pathname + search + hash)!} replace />;
+}
 
 function Home() {
   const { me, loading } = useSession();
@@ -234,11 +214,10 @@ function Home() {
   return <Navigate to={me ? homeFor(me) : "/login"} replace />;
 }
 
-/** After sign-in: wait for the permissions, then open the first page of the person's own job (the overview if the call fails). */
+/** After sign-in: the first page of the person's own job. Require has waited for the permissions. */
 function AdminStart() {
-  const { roles, can, loading, failed } = usePermissions();
-  if (loading && !failed) return <main><p className="muted">در حال بارگذاری…</p></main>;
-  return <Navigate to={failed ? "/admin" : landingFor(roles, can)} replace />;
+  const { roles, can } = usePermissions();
+  return <Navigate to={landingFor(roles, can)} replace />;
 }
 
 /** The public site's own legal pages (tools/ops/assemble_offline.py). */
@@ -263,54 +242,53 @@ export function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
-        {["/signin", "/customer/signin"].map((p) => <Route key={p} path={p} element={<OldSignIn />} />)}
+        <Route path="/dashboard" element={<Home />} />
+        <Route path="/signin" element={<OldSignIn />} />
+        {["/customer/*", "/technician/*", "/admin/*", "/apply/*"].map((p) => <Route key={p} path={p} element={<OldAddress />} />)}
         <Route path="/setup" element={<Setup />} />
-        <Route path="/admin/totp" element={<Navigate to="/setup" replace />} />
         <Route path="/welcome" element={<Welcome />} />
-        {["/signup", "/verify"].map((p) => <Route key={p} path={p} element={<Navigate to="/apply" replace />} />)}
+        {["/signup", "/verify"].map((p) => <Route key={p} path={p} element={<Navigate to="/dashboard/apply" replace />} />)}
         <Route path="/recover" element={<Recover />} />
         <Route path="/forgot" element={<Navigate to="/recover" replace />} />
         <Route path="/reset" element={<Reset />} />
         <Route path="/policy/:key" element={<PolicyPage />} />
-        <Route path="/apply" element={<Require role="customer"><Apply /></Require>} />
-        <Route path="/technician" element={<Require role="technician"><TechnicianHome /></Require>} />
-        <Route path="/technician/requests/:id" element={<Require role="technician"><RequestDetail role="technician" /></Require>} />
-        <Route path="/technician/wallet" element={<Require role="technician"><TechnicianWallet /></Require>} />
-        <Route path="/technician/leave" element={<Require role="technician"><Leave /></Require>} />
-        <Route path="/technician/account" element={<Require role="technician"><Account /></Require>} />
-        <Route path="/admin/start" element={<Require role="admin"><AdminStart /></Require>} />
-        <Route path="/admin" element={<Require role="admin"><AdminHome /></Require>} />
-        <Route path="/admin/applications" element={<Require role="admin"><AdminApplications /></Require>} />
-        <Route path="/admin/applications/:id" element={<Require role="admin"><AdminReview /></Require>} />
-        <Route path="/admin/admins" element={<Require role="admin"><AdminAdmins /></Require>} />
-        <Route path="/admin/audit" element={<Require role="admin"><AdminAudit /></Require>} />
-        {AdminOutbox && <Route path="/admin/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />}
-        <Route path="/admin/requests" element={<Require role="admin"><AdminRequests /></Require>} />
-        <Route path="/admin/requests/:id" element={<Require role="admin"><RequestDetail role="admin" /></Require>} />
-        <Route path="/admin/work" element={<Require role="admin"><AdminWork /></Require>} />
-        <Route path="/admin/work/wallet" element={<Require role="admin"><TechnicianWallet /></Require>} />
-        <Route path="/admin/change-requests" element={<Require role="admin"><AdminChangeRequests /></Require>} />
-        <Route path="/admin/change-requests/:id" element={<Require role="admin"><AdminChangeRequest /></Require>} />
-        <Route path="/admin/leave" element={<Require role="admin"><AdminLeave /></Require>} />
-        <Route path="/admin/stats" element={<Require role="admin"><AdminStats /></Require>} />
-        <Route path="/admin/onsite" element={<Require role="admin"><AdminOnsite /></Require>} />
-        <Route path="/admin/reservations" element={<Require role="admin"><AdminReservations /></Require>} />
-        <Route path="/admin/payments" element={<Require role="admin"><AdminPayments /></Require>} />
-        <Route path="/admin/credits" element={<Require role="admin"><AdminCredits /></Require>} />
-        <Route path="/admin/adjustments" element={<Require role="admin"><AdminAdjustments /></Require>} />
-        <Route path="/admin/cashouts" element={<Require role="admin"><AdminCashouts /></Require>} />
-        <Route path="/admin/prices" element={<Require role="admin"><AdminServices /></Require>} />
-        <Route path="/admin/disputes" element={<Require role="admin"><AdminDisputes /></Require>} />
-        <Route path="/admin/jobs" element={<Require role="admin"><AdminJobs /></Require>} />
-        <Route path="/admin/debts" element={<Require role="admin"><AdminDebts /></Require>} />
-        <Route path="/admin/payouts" element={<Require role="admin"><AdminPayouts /></Require>} />
-        <Route path="/admin/subscriptions" element={<Require role="admin"><AdminSubscriptions /></Require>} />
-        <Route path="/admin/account" element={<Require role="admin"><Account /></Require>} />
-        <Route path="/customer" element={<Require role="customer"><CustomerHome /></Require>} />
-        <Route path="/customer/new" element={<Require role="customer"><CustomerNewRequest /></Require>} />
-        <Route path="/customer/requests/:code" element={<Require role="customer"><CustomerRequest /></Require>} />
-        <Route path="/customer/credits" element={<Require role="customer"><CustomerCredits /></Require>} />
-        <Route path="/customer/info" element={<Require role="customer"><CustomerInfo /></Require>} />
+        <Route path="/dashboard/apply" element={<Require role="customer"><Apply /></Require>} />
+        <Route path="/dashboard/tech" element={<Require role="technician"><TechnicianHome /></Require>} />
+        <Route path="/dashboard/tech/requests/:id" element={<Require role="technician"><RequestDetail role="technician" /></Require>} />
+        <Route path="/dashboard/tech/wallet" element={<Require role="technician"><TechnicianWallet /></Require>} />
+        <Route path="/dashboard/tech/leave" element={<Require role="technician"><Leave /></Require>} />
+        <Route path="/dashboard/office/start" element={<Require role="admin"><AdminStart /></Require>} />
+        <Route path="/dashboard/office" element={<Require role="admin"><AdminHome /></Require>} />
+        <Route path="/dashboard/office/applications" element={<Require role="admin"><AdminApplications /></Require>} />
+        <Route path="/dashboard/office/applications/:id" element={<Require role="admin"><AdminReview /></Require>} />
+        <Route path="/dashboard/office/admins" element={<Require role="admin"><AdminAdmins /></Require>} />
+        <Route path="/dashboard/office/audit" element={<Require role="admin"><AdminAudit /></Require>} />
+        {AdminOutbox && <Route path="/dashboard/office/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />}
+        <Route path="/dashboard/office/requests" element={<Require role="admin"><AdminRequests /></Require>} />
+        <Route path="/dashboard/office/requests/:id" element={<Require role="admin"><RequestDetail role="admin" /></Require>} />
+        <Route path="/dashboard/office/work" element={<Require role="admin"><AdminWork /></Require>} />
+        <Route path="/dashboard/office/work/wallet" element={<Require role="admin"><TechnicianWallet /></Require>} />
+        <Route path="/dashboard/office/change-requests" element={<Require role="admin"><AdminChangeRequests /></Require>} />
+        <Route path="/dashboard/office/change-requests/:id" element={<Require role="admin"><AdminChangeRequest /></Require>} />
+        <Route path="/dashboard/office/leave" element={<Require role="admin"><AdminLeave /></Require>} />
+        <Route path="/dashboard/office/stats" element={<Require role="admin"><AdminStats /></Require>} />
+        <Route path="/dashboard/office/onsite" element={<Require role="admin"><AdminOnsite /></Require>} />
+        <Route path="/dashboard/office/reservations" element={<Require role="admin"><AdminReservations /></Require>} />
+        <Route path="/dashboard/office/payments" element={<Require role="admin"><AdminPayments /></Require>} />
+        <Route path="/dashboard/office/credits" element={<Require role="admin"><AdminCredits /></Require>} />
+        <Route path="/dashboard/office/adjustments" element={<Require role="admin"><AdminAdjustments /></Require>} />
+        <Route path="/dashboard/office/cashouts" element={<Require role="admin"><AdminCashouts /></Require>} />
+        <Route path="/dashboard/office/prices" element={<Require role="admin"><AdminServices /></Require>} />
+        <Route path="/dashboard/office/disputes" element={<Require role="admin"><AdminDisputes /></Require>} />
+        <Route path="/dashboard/office/jobs" element={<Require role="admin"><AdminJobs /></Require>} />
+        <Route path="/dashboard/office/debts" element={<Require role="admin"><AdminDebts /></Require>} />
+        <Route path="/dashboard/office/payouts" element={<Require role="admin"><AdminPayouts /></Require>} />
+        <Route path="/dashboard/office/subscriptions" element={<Require role="admin"><AdminSubscriptions /></Require>} />
+        <Route path="/dashboard/my" element={<Require role="customer"><CustomerHome /></Require>} />
+        <Route path="/dashboard/my/new" element={<Require role="customer"><CustomerNewRequest /></Require>} />
+        <Route path="/dashboard/my/requests/:code" element={<Require role="customer"><CustomerRequest /></Require>} />
+        <Route path="/dashboard/my/credits" element={<Require role="customer"><CustomerCredits /></Require>} />
+        <Route path="/dashboard/my/info" element={<Require role="customer">{me?.role === "customer" ? <CustomerInfo /> : <Account />}</Require>} />
         <Route path="*" element={<main><h1>صفحه پیدا نشد</h1><Link to="/">بازگشت</Link></main>} />
       </Routes>
       <RouteFocus first={first} />

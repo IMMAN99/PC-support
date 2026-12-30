@@ -1,3 +1,4 @@
+import { newPath } from "../paths";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { api, ApiError, faDigits, latinDigits } from "../api";
@@ -13,7 +14,7 @@ export function nextPage(next: string | null): string | null {
   if (!next?.startsWith("/")) return null;
   let u: URL;
   try { u = new URL(next, window.location.origin); } catch { return null; }   // "//" is not an address at all
-  return u.origin === window.location.origin && !/^\/(login|signin|customer\/signin)(\/|$)/.test(u.pathname) ? u.pathname + u.search : null;
+  return u.origin === window.location.origin && !/^\/(login|signin|customer\/signin)(\/|$)/.test(u.pathname) ? newPath(u.pathname + u.search) ?? u.pathname + u.search : null;
 }
 const after = (me: Me, next: string | null) => nextPage(next) ?? homeFor(me);
 
@@ -38,7 +39,7 @@ export function Login() {
   const { me, loading, refresh, signOut } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const next = params.get("next"), joining = nextPage(next)?.split("?")[0] === "/apply";
+  const next = params.get("next"), joining = nextPage(next)?.split("?")[0] === "/dashboard/apply";
   const { busy, error, run, setError } = useAction();
   const [name, setName] = useState("");
   const [ways, setWays] = useState<Way[]>([]);   // empty: the name is asked
@@ -131,7 +132,7 @@ export function Login() {
             <input type="text" dir="ltr" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={254} autoFocus={again} value={name} onChange={(e) => setName(e.target.value)} /></label>
           {note}
           <button className="btn-primary block" disabled={busy}>ادامه</button>
-          {!joining && <p className="small"><Link to="/apply">همکاری با ما</Link></p>}
+          {!joining && <p className="small"><Link to="/dashboard/apply">همکاری با ما</Link></p>}
         </form>
       )) : (
         <form key={way} onSubmit={onProof} className="card">

@@ -22,7 +22,7 @@ beforeEach(() => {
 });
 const show = (path: string) => render(<SessionProvider><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></SessionProvider>);
 
-it.each(["/admin/start", "/admin", "/admin/requests"])("staff without a confirmed number are sent from %s to the number form, and in once it is confirmed", async (path) => {
+it.each(["/dashboard/office/start", "/dashboard/office", "/dashboard/office/requests"])("staff without a confirmed number are sent from %s to the number form, and in once it is confirmed", async (path) => {
   show(path);
   expect(await screen.findByText(NOTICE)).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "درخواست‌های مشتری" })).toBeNull();
@@ -32,7 +32,7 @@ it.each(["/admin/start", "/admin", "/admin/requests"])("staff without a confirme
   fireEvent.click(screen.getByRole("button", { name: "تأیید شماره" }));
   await waitFor(() => expect(screen.queryByText(NOTICE)).toBeNull());
   expect((await screen.findAllByRole("link", { name: /درخواست‌های مشتری/ })).length).toBeGreaterThan(0);
-  expect(screen.getByRole("link", { name: "رفتن به کارها" })).toHaveAttribute("href", "/admin/start");
+  expect(screen.getByRole("link", { name: "رفتن به کارها" })).toHaveAttribute("href", "/dashboard/office/start");
 });
 it("a refusal says what to do", () => {
   render(<ErrorNote error={new ApiError(403, "POLICY_DENIED:number-not-confirmed", null)} />);
