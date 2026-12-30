@@ -35,7 +35,7 @@ export const leave = { to: (url: string) => window.location.replace(url) };   //
 
 /** Whose account an owner is inside, for every tab of this browser (also after its session is over). */
 const INSIDE = "pp-inside";
-const insideOf = () => { try { return localStorage.getItem(INSIDE); } catch { return null; } };
+export const insideOf = () => { try { return localStorage.getItem(INSIDE); } catch { return null; } };
 export function markInside(id: string | null) {
   try { if (id) localStorage.setItem(INSIDE, id); else localStorage.removeItem(INSIDE); } catch { /* storage unavailable: this tab still has the bar */ }
 }
@@ -93,6 +93,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const over = e instanceof ApiError && e.status === 401;
       if (over && insideOf() && await goBack().then(() => true, () => false)) { away = true; return null; }
       if (!over) console.error(e);
+      if (!over && insideOf()) return null;   // no clear answer: the page and the way back stay (InsideBar)
       setMe(null);
       clearSearchKeys(); // no session: no search text left behind (a 401 mid-search ends here)
       return null;

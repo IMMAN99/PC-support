@@ -43,7 +43,7 @@ export class AuditController {
       const where: Prisma.Sql[] = [];
       if (set(person)) {
         const p = likePrefix(person!); // a full id is its own prefix; the audit log has no FK, so deleted accounts match too
-        where.push(Prisma.sql`(l."actorId" LIKE ${p} ESCAPE '\\' OR l.target LIKE ${p} ESCAPE '\\')`);
+        where.push(Prisma.sql`(l."actorId" LIKE ${p} ESCAPE '\\' OR l.target LIKE ${p} ESCAPE '\\' OR l.details->>'insideOf' LIKE ${p} ESCAPE '\\')`);
       }
       if (set(action)) where.push(Prisma.sql`l.action LIKE ${likePrefix(action!)} ESCAPE '\\'`);
       if (set(from)) where.push(Prisma.sql`l."createdAt" >= ${tehranDayStart(from)}::timestamp`);

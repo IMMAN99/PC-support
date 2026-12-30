@@ -269,6 +269,33 @@ describe("the time is over", () => {
   });
 });
 
+describe("no clear answer while inside", () => {
+  it("a server error on the first load still shows the way back", async () => {
+    localStorage.setItem("pp-inside", "customer-1");
+    routes["GET /api/me"] = () => [500, {}];
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    show("/customer");
+    fireEvent.click(await back());
+    await waitFor(() => expect(left).toEqual(["/"]));
+  });
+  it("a server error later keeps the page and the bar", async () => {
+    let again!: () => Promise<unknown>;
+    const Ask = () => { again = useSession().refresh; return null; };
+    routes["GET /api/me"] = () => [200, inside("customer")];
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<SessionProvider><MemoryRouter initialEntries={["/customer"]}><Ask /><App /></MemoryRouter></SessionProvider>);
+    await bar();
+    routes["GET /api/me"] = () => [500, {}];
+    await act(async () => { await again(); });
+    expect(await bar()).toHaveTextContent("داخل حساب «علی رضایی» هستی");
+  });
+  it("the last five minutes are said in the bar", async () => {
+    routes["GET /api/me"] = () => [200, { ...inside("customer"), inside: { until: new Date(Date.now() + 4 * 60_000).toISOString() } }];
+    show("/customer");
+    await waitFor(async () => expect(await bar()).toHaveTextContent("کمتر از ۵ دقیقه مانده"));
+  });
+});
+
 describe("other tabs", () => {
   const change = (value: string | null) => {
     if (value) localStorage.setItem("pp-inside", value); else localStorage.removeItem("pp-inside");
@@ -325,6 +352,7 @@ describe("closed inside", () => {
     show("/admin/account");
     await screen.findByRole("heading", { name: "نام" });
     expect(screen.queryByRole("heading", { name: "موبایل" })).toBeNull();
+    expect(screen.getByText("این شخص هنوز شمارهٔ موبایلش را تأیید نکرده؛ تا آن موقع بخش‌های کاری او بسته است.")).toBeInTheDocument();
   });
   it("signing out from code goes back, without a heartbeat or a sign-out", async () => {
     routes["GET /api/me"] = () => [200, inside("technician")];
@@ -371,11 +399,11 @@ describe("closed inside", () => {
 
 it("«گزارش فعالیت» names the account an action was done inside", async () => {
   const row = (id: string, action: string, insideOfName: string | null) => ({ id, action, actorId: "o1", actorName: "ایمان مالک", actorRole: "admin", target: null, details: { reason: "کمک" }, ip: null, createdAt: "2026-12-30T08:00:00Z", insideOfName });
-  routes["POST /api/admin/audit/search"] = () => [200, { items: [row("1", "owner.inside_action", "09121112233"), row("2", "owner.entered", null)], total: 2, nextCursor: null }];
+  routes["POST /api/admin/audit/search"] = () => [200, { items: [row("1", "owner.inside_action", "09121112233"), row("2", "owner.entered", null), { ...row("3", "customer.request_cancelled", null), details: { insideOf: "gone-1" } }], total: 3, nextCursor: null }];
   show("/admin/audit");
   const cell = (await screen.findByText("از داخل حساب ۰۹۱۲۱۱۱۲۲۳۳")).closest("td")!;
   expect(cell).toHaveTextContent("ایمان مالک");
-  expect(screen.getAllByText(/از داخل حساب/)).toHaveLength(1);
+  expect(screen.getAllByText(/از داخل حساب/).map((e) => e.textContent)).toEqual(["از داخل حساب ۰۹۱۲۱۱۱۲۲۳۳", "از داخل حساب حذف‌شده"]);
   expect(screen.getByRole("cell", { name: "کار مالک داخل حساب" })).toBeInTheDocument();
   expect(screen.getByRole("cell", { name: "مالک وارد حساب شد" })).toBeInTheDocument();
   expect(screen.getByRole("option", { name: "مالک از حساب برگشت" })).toBeInTheDocument();

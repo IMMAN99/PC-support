@@ -18,6 +18,7 @@ import { prisma } from "../prisma.js";
 import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
 import { CONTACT_METHODS, COUNTED, latinDigits, newCode, TOOLS } from "./rules.js";
 import { UNKNOWN_SERVICE } from "./topics.js";
+import { insideNow } from "../auth/acting.js";
 import { AnySignIn, OpenInside } from "../auth/full-sign-in.guard.js";
 import { tehranPoint } from "../map/tehran.js";
 
@@ -119,7 +120,7 @@ export class PublicRequestsController {
           const saved = await tx.customerProfile.findUnique({ where: { userId: u.id } });
           const fill = { ...(created.contactMethod ? { contactMethod: created.contactMethod } : {}), ...(created.address ? { address: created.address } : {}) };
           const empty = { ...(saved?.contactMethod ? {} : fill.contactMethod ? { contactMethod: fill.contactMethod } : {}), ...(saved?.address ? {} : fill.address ? { address: fill.address } : {}) };
-          await tx.customerProfile.upsert({ where: { userId: u.id }, create: { userId: u.id, lastActiveAt: new Date(), ...fill }, update: { lastActiveAt: new Date(), ...empty } });
+          await tx.customerProfile.upsert({ where: { userId: u.id }, create: { userId: u.id, lastActiveAt: new Date(), ...fill }, update: { ...(insideNow() ? {} : { lastActiveAt: new Date() }), ...empty } });
           await tellMoved(tx, null, await tx.serviceRequest.findUniqueOrThrow({ where: { id: created.id } }), u.id);
           return created;
         });

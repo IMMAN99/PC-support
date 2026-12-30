@@ -7,7 +7,7 @@ import { setOwner } from "../src/cli/owner.js";
 import { prisma as db } from "../src/prisma.js";
 import { acting } from "../src/auth/acting.js";
 import { pruneExpiredAuth } from "../src/retention/retention.js";
-import { adminWithTotp, type Agent, approvedTechnician, createRequest, customerAgent, lastOutbox, loginPost, makeApp, ORIGIN, PASSWORD, prisma, prove, request, resetAll, resetRequests, totp, withHumanCheck } from "./helpers.js";
+import { adminWithTotp, type Agent, approvedTechnician, createRequest, customerAgent, lastOutbox, loginPost, makeApp, ORIGIN, PASSWORD, prisma, prove, REMOTE_REQUEST, request, resetAll, resetRequests, totp, withHumanCheck } from "./helpers.js";
 import { staff } from "./money-helpers.js";
 
 type Owner = { agent: Agent; secret: string; id: string };
@@ -275,7 +275,7 @@ describe("an owner inside another account (auth/inside.ts)", () => {
       const c = await prisma.user.findUniqueOrThrow({ where: { id: customer.userId } });
       assert.deepEqual(found.body.items.map((i: { insideOfName: string | null }) => i.insideOfName), [c.name]);
       const plain = await post(owner.agent, "/api/admin/audit/search", { person: customer.userId, action: "customer.request_cancelled" });
-      assert.deepEqual(plain.body.items.map((i: { insideOfName: string | null }) => i.insideOfName), [null]);
+      assert.deepEqual(plain.body.items.map((i: { insideOfName: string | null }) => i.insideOfName), [null, c.name], "a search for the person finds what was done inside their account too");
     });
 
     it("also inside a transaction, and a row that names nobody", async () => {
@@ -324,6 +324,9 @@ describe("an owner inside another account (auth/inside.ts)", () => {
       await goIn(customer.userId);
       await owner.agent.get("/api/customer/me").expect(200);
       assert.deepEqual(await last(), old);
+      const made = await withHumanCheck(owner.agent.post("/api/requests")).set("Origin", ORIGIN).send({ ...REMOTE_REQUEST, phone: customer.phone });
+      assert.equal(made.status, 201, JSON.stringify(made.body));
+      assert.deepEqual(await last(), old, "nor by a request the owner sends for them");
       await customer.agent.get("/api/customer/me").expect(200);
       assert.ok(await last() > old);
     });

@@ -63,6 +63,8 @@ Only an owner can do this: to help somebody who is stuck, or to see what they se
 
 **Closed inside:** password, mobile number, email, username, the second step and deleting the account; buying credit, cashing out, the bank account number, confirming a finished job for a customer, anything that pays the technician at once (the visit fee, the urgent fee, finishing a job paid by hand), and preparing or approving money; staff roles, adding or removing staff, recovery codes, prices and settings; accepting the rules, and starting or sending a job application; being shown as available for work, and the messages. Do these from your own account, or let the person do them.
 
+**Good to know:** you can accept a price for a customer or send an urgent or home-visit request for them, and that holds their credit. A job you mark as done inside a technician's account is paid by itself after the confirm time, like any other, unless the customer objects. A remote request you send for a customer also records their consent to the remote connection, so ask them first.
+
 **Where it is recorded:** «گزارش فعالیت» shows going in (with the reason), coming back, and everything you change there, under your own name with «از داخل حساب …». After 12 months the details are emptied and only your name stays. The history inside a request keeps the name of the account you were in, so look in «گزارش فعالیت» to see who really did it. The person gets no message about it.
 
 ## 4. Automatic clean-up (retention)

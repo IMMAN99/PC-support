@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { createPortal } from "react-dom";
 import { api, ApiError, faDigits } from "../api";
 import { errorText } from "../fa";
-import { clearSearchKeys, goBack, leave, markInside, useSession, type Me } from "../session";
+import { clearSearchKeys, goBack, insideOf, leave, markInside, useSession, type Me } from "../session";
 import { CodeInput, ErrorNote, useAction } from "./ui";
 
 export { goBack };
@@ -73,25 +73,27 @@ function EnterDialog({ id, who, onClose }: { id: string; who: string; onClose: (
 
 /** On top of every page while an owner is inside another account: whose it is, and the way back. */
 export function InsideBar() {
-  const { me } = useSession();
-  const until = me?.inside?.until;
+  const { me, loading } = useSession();
+  const until = me?.inside?.until, lost = !me && !loading && !!insideOf();   // lost: the server didn't say who is here
   const [text, setText] = useState("");   // filled after the first paint, so screen readers hear it once
+  const [soon, setSoon] = useState(false);
   const { busy, error, run } = useAction();
   const who = faDigits(me?.name ?? "");
   const failed = error ? (error instanceof ApiError ? errorText(error.code, error.status) : "مشکلی پیش آمد؛ دوباره امتحان کن.") : "";
-  useEffect(() => { setText(failed || `داخل حساب «${who}» هستی`); }, [failed, who]);
+  useEffect(() => { setText(failed || (lost ? "داخل حساب شخص دیگری هستی" : `داخل حساب «${who}» هستی${soon ? " · کمتر از ۵ دقیقه مانده" : ""}`)); }, [failed, who, lost, soon]);
   useEffect(() => {
     if (!until) return;
     // The server knows whether it is over (this computer's clock may be wrong); a lost answer is asked again at the next look.
     const ask = () => void api("/api/me").catch((e: unknown) => { if (e instanceof ApiError && e.status === 401) return goBack().catch(() => {}); });
-    const look = () => { if (Date.now() >= Date.parse(until)) ask(); };
+    const look = () => { setSoon(Date.now() >= Date.parse(until) - 5 * 60_000); if (Date.now() >= Date.parse(until)) ask(); };
+    look();
     const t = setInterval(look, 15_000);
     window.addEventListener("focus", look);
     document.addEventListener("visibilitychange", look);   // a timer stands still while the computer sleeps
     window.addEventListener("signed-out", ask);   // ended early: a call was refused (api.ts)
     return () => { clearInterval(t); window.removeEventListener("focus", look); document.removeEventListener("visibilitychange", look); window.removeEventListener("signed-out", ask); };
   }, [until]);
-  if (!until) return null;
+  if (!until && !lost) return null;
   return (
     <section className="inside-bar" aria-label="داخل حساب دیگر">
       <button type="button" className="btn-primary" disabled={busy} onClick={() => void run(goBack)}>

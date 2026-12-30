@@ -116,7 +116,7 @@ export function AdminAudit() {
         <tbody>{s.items.map((r) => <tr key={r.id}>
           <td data-label="زمان" className="nw">{faDate(r.createdAt)}</td><td data-label="رویداد">{AUDIT_LABEL[r.action] ?? r.action}</td>
           <td data-label="انجام‌دهنده">{r.actorName ? r.actorName
-            : r.actorId ? <><span>حساب حذف‌شده</span> <span className="mono small">{r.actorId.slice(0, 8)}</span></> : "سیستم"}{r.insideOfName && <> <span className="muted small">از داخل حساب {faDigits(r.insideOfName)}</span></>}</td>
+            : r.actorId ? <><span>حساب حذف‌شده</span> <span className="mono small">{r.actorId.slice(0, 8)}</span></> : "سیستم"}{(r.insideOfName || !!(r.details as { insideOf?: string } | null)?.insideOf) && <> <span className="muted small">از داخل حساب {r.insideOfName ? faDigits(r.insideOfName) : "حذف‌شده"}</span></>}</td>
           <td data-label="هدف" className="nw">{!r.target ? "—" : <>{targetPage(r.action, r.target) && <><Link to={targetPage(r.action, r.target)!}>باز کردن</Link>{" "}</>}
             <span className="mono small muted" title={r.target}>{r.target.slice(0, 8)}</span></>}</td>
           <td data-label="جزئیات">{hasDetails(r.details) ? <details><summary>جزئیات</summary><pre className="mono small">{JSON.stringify(r.details, null, 1)}</pre></details> : ""}</td>

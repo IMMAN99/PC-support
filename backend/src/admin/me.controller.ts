@@ -8,7 +8,6 @@ import { AnySignIn } from "../auth/full-sign-in.guard.js";
 import { accountOf, isFull, setupOnly } from "../auth/proofs.js";
 import { prisma } from "../prisma.js";
 
-
 /** Any signed-in account (the global guard rejects anonymous requests). */
 @Controller("me")
 export class MeController {
