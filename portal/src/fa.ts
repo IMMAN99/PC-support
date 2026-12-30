@@ -115,6 +115,11 @@ const ERRORS: Record<string, string> = {
   OWN_REQUEST: "این درخواست خودت است؛ همکار دیگری باید آن را بردارد.",
   WORK_ACCESS: "تا وقتی حسابت به کار وصل است، نمی‌توانی آن را پاک کنی. با دفتر تماس بگیر.",
   PHONE_NEEDED: "اول شمارهٔ موبایلت را در «اطلاعات من» تأیید کن.",
+  // an owner inside another account (drafts, 2026-12-30)
+  INSIDE_CLOSED: "این کار از داخل حساب دیگری بسته است. به حساب خودت برگرد.",
+  OWNER_CLOSED: "نمی‌توانی وارد حساب یک مالک شوی.",
+  OWNER_ONLY: "فقط مالک می‌تواند این کار را انجام بدهد.",
+  USER_NOT_FOUND: "این حساب پیدا نشد.",
   OWNER_SKIP_CODE_WRONG: "کد درست نیست یا قبلاً استفاده شده؛ کد تازه را بنویس.",
   BANK_REF_REQUIRED: "شمارهٔ پیگیری بانک را بنویس.",
   // in-person visits (city lead), wording approved by the owner 2026-12-16
@@ -369,7 +374,7 @@ export const SLOTS = ["۱۰:۰۰ الی ۱۳:۰۰", "۱۴:۰۰ الی ۱۷:۰۰"
 export const OPEN_STATUSES = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled", "awaiting_choice"];
 
 /** Activity-log actions (every `writeAudit` action in the backend) plus the prefix groups «leave.» etc. — the filter is a prefix match (spec §10). */
-export const AUDIT_ACTION_GROUPS = ["account.", "admin.", "application.", "audit.", "auth.", "change_request.", "customer.", "document.", "leave.", "request.", "technician."];
+export const AUDIT_ACTION_GROUPS = ["account.", "admin.", "application.", "audit.", "auth.", "change_request.", "customer.", "document.", "leave.", "owner.", "request.", "technician."];
 export const AUDIT_ACTIONS = [
   "account.desk_code_asked", "account.email_changed", "account.email_code_asked", "account.email_code_sent", "account.email_removed", "account.mobile_changed", "account.mobile_changed_in_person", "account.mobile_conflict", "account.password_changed", "account.password_reset", "account.recovery_code", "account.sign_in_code_mailed", "account.sms_step_off", "account.sms_step_on", "account.username_changed",
   "admin.created", "admin.removed",
@@ -380,6 +385,7 @@ export const AUDIT_ACTIONS = [
   "customer.profile_updated", "customer.request_cancelled", "customer.signed_in",
   "declarations.accepted", "document.deleted", "document.uploaded", "document.viewed",
   "leave.approved", "leave.cancelled", "leave.end_approved", "leave.end_rejected", "leave.end_requested", "leave.rejected", "leave.requested",
+  "owner.entered", "owner.inside_action", "owner.left",
   "request.address_corrected", "request.back_online", "request.cancelled", "request.closed_unanswered", "request.created", "request.handed_over", "request.home_accepted", "request.home_declined", "request.home_offered", "request.personal_data_erased", "request.place_chosen", "request.time_lost", "request.unassigned", "request.viewed", "request.visit_stuck", "seed.demo", "sms.daily_cap_reached",
   "technician.profile_updated", "retention.ran", "technician.sign_up_existing", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
 ];
@@ -408,13 +414,14 @@ export const AUDIT_LABEL: Record<string, string> = {
   "declarations.accepted": "متن‌ها پذیرفته شد", "document.deleted": "مدرک پاک شد", "document.uploaded": "مدرک بارگذاری شد", "document.viewed": "مدرک دیده شد",
   "leave.approved": "مرخصی تأیید شد", "leave.cancelled": "مرخصی لغو شد", "leave.end_approved": "پایان زودتر مرخصی تأیید شد",
   "leave.end_rejected": "پایان زودتر مرخصی رد شد", "leave.end_requested": "پایان زودتر مرخصی خواسته شد", "leave.rejected": "مرخصی رد شد", "leave.requested": "مرخصی خواسته شد",
+  "owner.entered": "مالک وارد حساب شد", "owner.inside_action": "کار مالک داخل حساب", "owner.left": "مالک از حساب برگشت",
   "request.created": "درخواست مشتری ثبت شد", "request.viewed": "درخواست مشتری دیده شد", "seed.demo": "داده‌های نمونه ساخته شد",
   "technician.profile_updated": "پروفایل کارشناس عوض شد", "technician.senior_removed": "سطح ارشد برداشته شد", "technician.senior_set": "کارشناس ارشد شد",
   "technician.signed_up": "کارشناس ثبت‌نام کرد", "technician.sign_up_existing": "ثبت‌نام با ایمیلی که حساب دارد", "retention.ran": "پاک‌سازی روزانه انجام شد",
 };
 export const AUDIT_GROUP_LABEL: Record<string, string> = {
   "account.": "حساب", "admin.": "مدیرها", "application.": "درخواست همکاری", "audit.": "گزارش فعالیت", "auth.": "ورود", "change_request.": "درخواست اصلاح",
-  "customer.": "مشتری", "document.": "مدارک", "leave.": "مرخصی", "request.": "درخواست مشتری", "technician.": "کارشناس",
+  "customer.": "مشتری", "document.": "مدارک", "leave.": "مرخصی", "owner.": "مالک", "request.": "درخواست مشتری", "technician.": "کارشناس",
 };
 export const ROLE_NAME: Record<string, string> = { admin: "مدیر", technician: "کارشناس", customer: "مشتری" };
 

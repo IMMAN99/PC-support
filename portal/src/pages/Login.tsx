@@ -122,6 +122,7 @@ export function Login() {
   return (
     <EntryLayout>
       <h2>ورود</h2>
+      {params.has("over") && ways.length === 0 && <p className="note" role="status">زمانت تمام شد؛ دوباره وارد شو.</p>}
       {more && ways.length > 0 && <p className="lead">برای باز کردن این بخش، یک بار دیگر هویتت را تأیید کن.</p>}
       {joining && ways.length === 0 && <p className="lead">برای درخواست همکاری، اول با شمارهٔ موبایلت وارد شو. اگر حساب نداری، همین‌جا ساخته می‌شود.</p>}
       {ways.length === 0 ? (more && !error ? <p className="muted">در حال بارگذاری…</p> : (

@@ -7,6 +7,7 @@ import { Highlight } from "../search/Highlight";
 import { useLocalSearch } from "../search/useLocalSearch";
 import { debtLimitNote, n, type Wallet } from "./TechnicianWallet";
 import { useExpiredSession } from "../search/useExpiredSession";
+import { useSession } from "../session";
 
 interface Summary { id: string; code: string; type: string; category: string; os: string | null; tool: string | null; description: string;
   createdAt: string; isSample: boolean; escalationNote: string | null; priority?: boolean; urgent?: boolean; urgentUntil?: string | null;
@@ -72,6 +73,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
   const reqBase = base === "/technician" ? "/technician/requests" : "/admin/requests";
   const title = base === "/technician" ? "صف درخواست‌ها" : "کار فنی";
   const navigate = useNavigate();
+  const { me } = useSession();
   const [q, setQ] = useState<Queue | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -104,7 +106,7 @@ export function QueueBoard({ base }: { base: "/technician" | "/admin/work" }) {
       <div className="pv-titlerow">
         <div><h1>{title}</h1>
           <p className="lead">{q.isSenior ? "کارشناس ارشد" : "کارشناس"} · هر بار فقط یک درخواست فعال. فهرست هر ۱۵ ثانیه به‌روز می‌شود.</p></div>
-        {base === "/technician" && <Availability />}
+        {base === "/technician" && !me?.inside && <Availability />}
       </div>
       {wallet && <div className={`note${wallet.owed > 0 ? " warn" : ""}`}>
         {wallet.owed > 0 ? `بدهی به شرکت: ${n(wallet.owed)} تومان` : `قابل برداشت: ${n(wallet.available)} تومان · در انتظار: ${n(wallet.waiting)} تومان`}
