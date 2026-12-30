@@ -6,6 +6,8 @@ import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
 import { writeAudit } from "../audit/audit.js";
 import { auth } from "../auth/auth.js";
+import { accountOf } from "../auth/proofs.js";
+import { giveRecoveryCode } from "../auth/recovery-code.js";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { shownName } from "../credits/sheba.js";
@@ -53,6 +55,20 @@ export class AdminPeopleController {
       const items = orderedByIds(page.ids, rows).map(({ phoneNumber, ...u }) => ({ ...u, name: shownName({ name: u.name, phoneNumber }) }));
       return { mode: page.mode, results: items.length, response: items };
     }, { emptyWhenNoQuery: [] });
+  }
+
+  /** A one-time code for a worker who stands at the desk and has lost every way to a new password (login design §5). A customer has the SMS code. */
+  @Post("people/:userId/recover")
+  @Can("accounts.recover")
+  @HttpCode(201)
+  async recover(@Param("userId") userId: string, @Body() body: { reason?: unknown }, @Req() req: AdminReq) {
+    const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+    if (reason.length < 3 || reason.length > 500) throw new BadRequestException("REASON_REQUIRED");
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { isOwner: true, banned: true } }), a = await accountOf(userId);
+    if (!target || !a || target.banned) throw new NotFoundException();
+    await assertCan(req.session.user.id, "accounts.recover", { targetUserId: userId, targetOwner: target.isOwner, touchesAdmin: !!await prisma.staffRoleGrant.count({ where: { userId, role: "md" } }) }, skipOf(req), userId);
+    if (!a.worker) throw new ConflictException("NOT_A_WORKER");
+    return { code: await giveRecoveryCode(userId, req.session.user.id, reason) };
   }
 
   @Get("admins")

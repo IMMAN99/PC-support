@@ -25,13 +25,13 @@ describe("human check on better-auth routes (send-otp, password reset, staff ste
     assert.equal((await withHumanCheck(post("/phone-number/send-otp")).send({ phoneNumber: phone })).status, 200);
   });
 
-  it("password_reset_needs_check; email-otp reset paths stay blocked (403) with or without a header", async () => {
-    const body = { email: "nobody@example.test", redirectTo: `${ORIGIN}/reset` };
-    const bare = await post("/request-password-reset").send(body);
+  it("password_reset_needs_check; the old link and the email-otp reset paths stay blocked (403) with or without a header", async () => {
+    const start = await post("/reset/start").send({ name: "nobody@example.test" }), cookie = String(start.headers["set-cookie"]).split(";")[0];
+    const bare = await post("/reset/send").set("Cookie", cookie).send({ way: "email" });
     assert.equal(bare.status, 400);
     assert.equal(bare.body.code, "HUMAN_CHECK_FAILED");
-    assert.equal((await withHumanCheck(post("/request-password-reset")).send(body)).status, 200);
-    for (const path of ["/email-otp/send-verification-otp", "/email-otp/request-password-reset", "/forget-password/email-otp"]) {
+    assert.equal((await withHumanCheck(post("/reset/send").set("Cookie", cookie)).send({ way: "email" })).status, 200);
+    for (const path of ["/request-password-reset", "/email-otp/send-verification-otp", "/email-otp/request-password-reset", "/forget-password/email-otp"]) {
       assert.equal((await post(path).send({ email: "t@example.test", type: "forget-password" })).status, 403, path);
       assert.equal((await withHumanCheck(post(path)).send({ email: "t@example.test", type: "forget-password" })).status, 403, path);
     }

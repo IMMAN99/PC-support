@@ -15,7 +15,7 @@ export type Skip = { reason: string };
 type SignedIn = Request & { session: { user: { id: string } }; ownerSkip?: Skip | null };
 
 /** Who this person is, and owner accounts, are never up for a skip. */
-const NEVER_SKIPPED = ["number-not-confirmed", "owner-by-command-only"];
+const NEVER_SKIPPED = ["number-not-confirmed", "owner-by-command-only", "no-self-recovery"];
 
 /**
  * Reads the two headers the portal's dialog sends (x-owner-skip-reason, URI-encoded, and x-owner-skip-code) and spends the code.

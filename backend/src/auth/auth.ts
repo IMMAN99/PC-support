@@ -11,11 +11,12 @@ import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
 import { checkPassword } from "./check-password.js";
 import { codeKey, customerEmail, humanCheck, ipOf, MOBILE_RE } from "./codes.js";
-import { changeNumber, endResetLinks, realEmail, tellNumberChanged, tellPasswordChanged } from "./number-change.js";
+import { changeNumber, endResets, realEmail, tellNumberChanged, tellPasswordChanged } from "./number-change.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { isFresh } from "./fresh.js";
 import { type LockKind, LOGIN, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
 import { login } from "./login.js";
+import { passwordReset } from "./reset.js";
 import { accountOf, add, isFull, parse, type Proof, setupOnly } from "./proofs.js";
 import { isValidUsername, normalizeUsername } from "./username.js";
 
@@ -37,12 +38,12 @@ const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-
   "/is-username-available"];
 
 /** Anyone can call these and each one sends an SMS or email: they need a solved human check. */
-const CHECKED_PATHS = ["/phone-number/send-otp", "/request-password-reset", "/email-otp/request-email-change"];
+const CHECKED_PATHS = ["/phone-number/send-otp", "/email-otp/request-email-change"];
 /** Codes to a new email per account and rolling 24 hours: customer accounts are free, so they must not become a way to fill mailboxes. */
 const EMAIL_CODES_PER_DAY = 10;
 
 /** What a sign-in that isn't full yet may still reach (proofs.ts): going on, going out, and what is open to a visitor too. Everything else is closed. */
-const ANY_SIGN_IN = ["/login/", "/get-session", "/sign-out", "/one-time-token/verify", "/phone-number/send-otp", "/verify-email", "/send-verification-email", "/request-password-reset", "/reset-password", "/ok", "/error"];
+const ANY_SIGN_IN = ["/login/", "/reset/", "/get-session", "/sign-out", "/one-time-token/verify", "/phone-number/send-otp", "/verify-email", "/send-verification-email", "/reset-password", "/ok", "/error"];
 /** What a worker without a second way may reach with the password alone. */
 const SETUP = ["/two-factor/enable", "/two-factor/verify-totp", "/phone-number/verify"];
 
@@ -114,7 +115,7 @@ export const auth = betterAuth({
   },
   rateLimit: {
     enabled: config.authRateLimit, window: 60, max: 30,
-    customRules: { "/login/prove": { window: 10, max: 10 } /* two steps each, and offices share one address; wrong tries lock in lockout.ts */, "/login/send": { window: 3600, max: config.customerCodesPerIpPerHour }, "/phone-number/send-otp": { window: 3600, max: config.customerCodesPerIpPerHour } },
+    customRules: { "/login/prove": { window: 10, max: 10 } /* two steps each, and offices share one address; wrong tries lock in lockout.ts */, "/login/send": { window: 3600, max: config.customerCodesPerIpPerHour }, "/reset/prove": { window: 10, max: 10 }, "/reset/send": { window: 3600, max: config.customerCodesPerIpPerHour }, "/phone-number/send-otp": { window: 3600, max: config.customerCodesPerIpPerHour } },
   },
   session: { additionalFields: { proofs: { type: "string", required: false, defaultValue: "", input: false } } }, // proofs.ts
   // session.cookieCache must stay off (default): the banned-user check in /get-session reads the database on every call and relies on it.
@@ -127,6 +128,7 @@ export const auth = betterAuth({
     admin({ defaultRole: "customer", adminRoles: ["admin"] }),
     twoFactor({ issuer: "Poshtiban PC" }),
     login(),
+    passwordReset(),
     phonePlugin,
     // Website → portal without a second code (portal-link.controller.ts): made only by our server; one use, one minute, stored hashed.
     oneTimeToken({ expiresIn: 1, storeToken: "hashed", disableClientRequest: true }),
@@ -167,6 +169,8 @@ export const auth = betterAuth({
       if (BLOCKED_PATHS.some((p) => ctx.path.startsWith(p))) {
         throw new APIError("FORBIDDEN", { message: "Not available" });
       }
+      // Forgotten password: reset.ts. A link would open an owner's account with the email alone; the office still mails one to new staff (people.controller.ts).
+      if (overHttp && ctx.path === "/request-password-reset") throw new APIError("FORBIDDEN", { message: "Not available" });
       if (overHttp && CHECKED_PATHS.includes(ctx.path)) humanCheck(ctx.headers);
       // "Trust this device" would skip the second step for 30 days; staff always enter the code.
       if (TWO_FACTOR_PATHS.includes(ctx.path) && ctx.body && typeof ctx.body === "object") (ctx.body as { trustDevice?: boolean }).trustDevice = false;
@@ -307,7 +311,7 @@ export const auth = betterAuth({
       if (ctx.path === "/phone-number/verify" && was) await prisma.session.updateMany({ where: { id: sessionOf(ctx)?.id ?? "" }, data: { proofs: add(sessionOf(ctx)?.proofs, "sms") } });
       if (ctx.path === "/change-password") {
         const id = (returned as { user?: { id?: string } } | undefined)?.user?.id;
-        if (id) { await writeAudit({ action: "account.password_changed", actorId: id, target: id }); await tellPasswordChanged(id); }
+        if (id) { await writeAudit({ action: "account.password_changed", actorId: id, target: id }); await endResets(id); await tellPasswordChanged(id); }
         return;
       }
       if (!was || !CHANGE_AUDIT[ctx.path]) return;
@@ -316,7 +320,7 @@ export const auth = betterAuth({
       if (was.value === to) return;
       await writeAudit({ action: CHANGE_AUDIT[ctx.path], actorId: was.userId, target: was.userId, details: { from: was.value, to } });
       if (ctx.path === "/phone-number/verify" && was.value && was.confirmed) await tellNumberChanged(was.userId, was.value);
-      if (ctx.path === "/email-otp/change-email") await endResetLinks(was.userId);
+      if (ctx.path === "/email-otp/change-email") await endResets(was.userId);
       if (ctx.path === "/email-otp/change-email" && was.value) {
         // The change is done and audited; a failed courtesy notice must not make the answer an error (log without address or code).
         try {

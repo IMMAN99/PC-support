@@ -8,7 +8,7 @@ import { PENDING } from "../applications/account.js";
 import { checkPassword } from "./check-password.js";
 import { customerEmail } from "./codes.js";
 import { assertFreshSignIn } from "./fresh.js";
-import { endResetLinks, realEmail, tellEmailRemoved, tellPasswordChanged } from "./number-change.js";
+import { endResets, realEmail, tellEmailRemoved, tellPasswordChanged } from "./number-change.js";
 import { hashPassword } from "./password.js";
 import { accountOf, add, parse } from "./proofs.js";
 
@@ -73,7 +73,7 @@ export class SecurityController {
     // guarded on what was read: a number change at the same moment writes another placeholder
     const { count } = await prisma.user.updateMany({ where: { id: u.id, email: from, phoneNumber: u.phoneNumber }, data: { email: customerEmail(u.phoneNumber), emailVerified: false } });
     if (!count) throw new ConflictException("CHANGED_MEANWHILE");
-    await endResetLinks(u.id);
+    await endResets(u.id);
     await writeAudit({ action: "account.email_removed", actorId: u.id, target: u.id, details: { from }, ip: req.ip ?? null });
     await tellEmailRemoved(from);
   }

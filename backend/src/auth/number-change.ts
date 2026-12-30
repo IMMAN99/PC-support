@@ -23,6 +23,7 @@ export async function changeNumber(userId: string, to: string, sessionId: string
         await tx.serviceRequest.updateMany({ where: { customerId: userId, status: { in: OPEN } }, data: { customerPhone: to } });
         await moveOnceKeys(tx, from.phoneNumber, to);
         await tx.session.deleteMany({ where: { userId, id: { not: sessionId } } }); // a lost phone may still be signed in
+        await tx.signInTry.deleteMany({ where: { userId } }); // or be on its way in
       }
       await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR UPDATE`;
       const u = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, email: true } });
@@ -36,8 +37,9 @@ export async function changeNumber(userId: string, to: string, sessionId: string
   }
 }
 
-/** A reset link that was mailed to the old address must not open the account any more. */
-export const endResetLinks = (userId: string) => prisma.verification.deleteMany({ where: { identifier: { startsWith: "reset-password:" }, value: userId } });
+/** A reset link that was mailed to the old address must not open the account any more, nor a reset its code has begun. */
+export const endResets = (userId: string) => prisma.$transaction([prisma.verification.deleteMany({ where: { identifier: { startsWith: "reset-password:" }, value: userId } }),
+  prisma.signInTry.deleteMany({ where: { userId, kind: "reset" } })]);
 
 /** The change is done: a message that can't be sent is only logged, without the address. */
 async function tell(...messages: (Promise<unknown> | null)[]): Promise<void> {

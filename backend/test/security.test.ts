@@ -2,6 +2,7 @@ import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
+import { auth as betterAuth } from "../src/auth/auth.js";
 import { config } from "../src/config.js";
 import { customerEmail } from "../src/auth/codes.js";
 import { setOwner } from "../src/cli/owner.js";
@@ -326,7 +327,7 @@ describe("«ورود و امنیت»: password, second step, email and number (l
     const c = await customerAgent(app);
     await setMail(c.agent, MAIL);
     const link = async (to: string) => {
-      assert.equal((await auth(request.agent(app.getHttpServer()), "/request-password-reset", { email: to, redirectTo: `${ORIGIN}/reset` })).status, 200);
+      await betterAuth.api.requestPasswordReset({ body: { email: to, redirectTo: `${ORIGIN}/reset` } }); // only our server asks for one (people.controller.ts)
       return (await lastOutbox(to, "email", /reset-password\//)).body.match(/reset-password\/([^?\s/]+)/)![1];
     };
     const use = async (token: string) => (await auth(request.agent(app.getHttpServer()), "/reset-password", { newPassword: NEW, token })).status;
@@ -341,7 +342,8 @@ describe("«ورود و امنیت»: password, second step, email and number (l
 
   it("nothing is ever mailed to a customer's placeholder", async () => {
     const c = await customerAgent(app);
-    await auth(request.agent(app.getHttpServer()), "/request-password-reset", { email: customerEmail(c.phone), redirectTo: `${ORIGIN}/reset` });
+    const lost = request.agent(app.getHttpServer());
+    for (const name of [customerEmail(c.phone), c.phone]) { await auth(lost, "/reset/start", { name }); assert.equal((await auth(lost, "/reset/send", { way: "email" })).status, 200); }
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(await prisma.devOutbox.count({ where: { recipient: customerEmail(c.phone) } }), 0);
   });

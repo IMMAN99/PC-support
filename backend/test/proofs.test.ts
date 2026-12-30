@@ -47,6 +47,9 @@ describe("which proofs are enough (One_Account_Login_Design.md §4 and §5)", ()
     assert.equal(ask(bySms, "sms"), "password");
     assert.equal(ask(bySms, "password", "email"), "done");
     assert.equal(ask(bySms, "password", "app"), "done");
+    assert.equal(ask(worker(), "password", "recovered"), "done"); // the rule is over, that one sign-in stays full
+    assert.equal(ask(owner, "password", "recovered"), "app,backup");
+    assert.equal(ask(worker(), "sms", "recovered"), "password");
     assert.equal(ask(worker({ app: true, resetWay: "app" }), "password", "app"), "sms,email");
     assert.equal(ask(worker({ app: true, resetWay: "email" }), "password", "email"), "app,backup,sms");
     assert.equal(ask(worker({ app: true }), "password", "email"), "app,backup,sms"); // without a reset, never

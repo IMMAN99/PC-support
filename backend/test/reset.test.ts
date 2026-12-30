@@ -1,0 +1,283 @@
+import "./env.js";
+import { after, before, beforeEach, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import type { INestApplication } from "@nestjs/common";
+import { setOwner } from "../src/cli/owner.js";
+import { recoverByName } from "../src/cli/recover-account.js";
+import { adminWithTotp, type Agent, approvedTechnician, createAdmin, customerAgent, lastOutbox, loginPost, makeApp, nextMobile, oldApplicant, ORIGIN, PASSWORD, prisma, prove, proveSms, request, resetAll, signIn, signInFull, totp, withHumanCheck } from "./helpers.js";
+
+const NEW = "another-long-password-42", MAIL = "sara@example.test";
+
+describe("forgotten password by a code (login step 2c)", () => {
+  let app: INestApplication;
+  before(async () => { app = await makeApp(); });
+  after(async () => { await app.close(); });
+  beforeEach(resetAll);
+
+  const anon = () => request.agent(app.getHttpServer());
+  const post = (a: Agent, path: string, body: object = {}) => a.post(path).set("Origin", ORIGIN).send(body);
+  const reset = (a: Agent, step: string, body: object = {}, check = true) => { const r = a.post(`/api/auth/reset/${step}`).set("Origin", ORIGIN); return (check ? withHumanCheck(r) : r).send(body); };
+  const start = async (name: string, a = anon()) => { assert.deepEqual((await reset(a, "start", { name })).body, { ways: ["sms", "email", "app"] }); return a; };
+  const user = (id: string) => prisma.user.findUniqueOrThrow({ where: { id } });
+  const code = async (a: Agent, way: "sms" | "email", to: string) => {
+    await prisma.devOutbox.deleteMany({ where: { recipient: to } });
+    assert.deepEqual((await reset(a, "send", { way })).body, { sent: true });
+    return (await lastOutbox(to, way)).body.match(/\d{6}/)![0];
+  };
+  /** Name, one proof by SMS or email, the new password. */
+  const by = async (way: "sms" | "email", name: string, to: string, password = NEW) => {
+    const a = await start(name), value = await code(a, way, to), ok = await reset(a, "prove", { way, value });
+    assert.deepEqual([ok.status, ok.body], [200, { done: true }], JSON.stringify(ok.body));
+    assert.equal((await reset(a, "finish", { password })).status, 200);
+    return a;
+  };
+  const quiet = () => new Promise((r) => setTimeout(r, 250));
+  const customer = async (mail?: string) => {
+    const c = await customerAgent(app);
+    if (mail) await prisma.user.update({ where: { id: c.userId }, data: { email: mail, emailVerified: true } });
+    return c;
+  };
+  const worker = async (mail = "res-t@example.test") => { const { agent: admin } = await adminWithTotp(app, `adm-${mail}`); const t = await approvedTechnician(app, admin, mail); return { ...t, admin, mail, phone: (await user(t.userId)).phoneNumber! }; };
+  const withApp = async (a: Agent, password = PASSWORD) => {
+    const en = await post(a, "/api/auth/two-factor/enable", { password }), secret = new URL(en.body.totpURI).searchParams.get("secret")!;
+    assert.equal((await post(a, "/api/auth/two-factor/verify-totp", { code: totp(secret) })).status, 200);
+    return secret;
+  };
+
+  it("a customer: by SMS or email, also a first password; every device is signed out and told", async () => {
+    const c = await customer(MAIL);
+    const a = await by("sms", c.phone, c.phone);
+    assert.equal((await c.agent.get("/api/me")).status, 401, "every device is signed out");
+    assert.match((await lastOutbox(MAIL, "email", /عوض شد/)).body, /۰۲۱/);
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: c.phone, subject: "Password changed" } }), 1);
+    assert.equal((await reset(a, "finish", { password: PASSWORD })).status, 401, "one proof, one new password");
+    assert.deepEqual((await signIn(app, c.phone, NEW)).body, { done: true });
+    await by("email", MAIL, MAIL, PASSWORD);
+    assert.equal((await signIn(app, MAIL, NEW)).status, 401);
+    assert.deepEqual((await signIn(app, MAIL)).body, { done: true });
+    const rows = await prisma.auditLog.findMany({ where: { action: "account.password_reset", target: c.userId }, orderBy: { createdAt: "asc" } });
+    assert.deepEqual(rows.map((r) => r.details), [{ way: "sms" }, { way: "email" }]);
+  });
+
+  it("a worker after an SMS reset: the first sign-in refuses SMS, an email code opens it, then everything is normal", async () => {
+    const t = await worker();
+    await by("sms", t.phone, t.phone);
+    // started with the SMS code: it counts zero times, not once
+    const s = anon(); await loginPost(s, "start", { name: t.phone }, false);
+    const first = await proveSms(s, t.phone);
+    assert.deepEqual(first.body.ways, ["password"]);
+    const second = await prove(s, "password", NEW);
+    assert.deepEqual([second.body.done, second.body.ways, second.body.reset], [false, ["email"], "sms"]);
+    assert.equal((await loginPost(s, "send", { way: "sms" })).status, 400);
+    assert.equal((await loginPost(s, "send", { way: "email" })).status, 200);
+    assert.deepEqual((await prove(s, "email", (await lastOutbox(t.mail, "email", /کد/)).body.match(/\d{6}/)![0])).body, { done: true });
+    assert.equal((await s.get("/api/queue")).status, 200, "this sign-in stays a full one");
+    assert.equal((await user(t.userId)).lastResetWay, null);
+    const again = await signInFull(app, t.mail, NEW);
+    assert.deepEqual(again.body, { done: true });
+    assert.equal((await again.agent.get("/api/queue")).status, 200);
+    const plain = await signIn(app, t.mail, NEW);
+    assert.deepEqual(plain.body.ways, ["sms"], "without a reset an email code is never offered");
+  });
+
+  it("a worker by email or by the app: the next sign-in needs another way", async () => {
+    const t = await worker();
+    await by("email", t.mail, t.mail);
+    const s = await signIn(app, t.mail, NEW);
+    assert.deepEqual(s.body.ways, ["sms"]);
+    assert.deepEqual((await proveSms(s.agent, t.phone)).body, { done: true });
+    const secret = await withApp(s.agent, NEW), a = await start(t.mail), value = totp(secret, 1);
+    assert.deepEqual((await reset(a, "prove", { way: "app", value })).body, { done: true });
+    assert.equal((await reset(await start(t.mail), "prove", { way: "app", value })).body.code, "WRONG_CODE", "an app code works once");
+    assert.equal((await reset(a, "finish", { password: PASSWORD })).status, 200);
+    const n = await signIn(app, t.mail);
+    assert.deepEqual([n.body.ways, n.body.reset], [["sms", "email"], "app"]);
+  });
+
+  it("a customer with the app on can't get around it with two SMS codes", async () => {
+    const c = await customer(MAIL);
+    await post(c.agent, "/api/account/password", { password: PASSWORD });
+    await withApp(c.agent);
+    await by("sms", c.phone, c.phone);
+    const s = anon(); await loginPost(s, "start", { name: c.phone }, false); await proveSms(s, c.phone);
+    const r = await prove(s, "password", NEW);
+    assert.equal(r.body.done, false);
+    assert.deepEqual(r.body.ways, ["app", "backup", "email"]);
+  });
+
+  it("a way that would leave nothing for the next sign-in is refused before anything changes", async () => {
+    const t = await worker();
+    await prisma.user.update({ where: { id: t.userId }, data: { email: `${t.phone}@customer.invalid` } });
+    const a = await start(t.phone), value = await code(a, "sms", t.phone), r = await reset(a, "prove", { way: "sms", value });
+    assert.deepEqual([r.status, r.body.code], [403, "NO_SECOND_WAY"]);
+    assert.equal((await reset(a, "finish", { password: NEW })).status, 401);
+    assert.deepEqual((await signInFull(app, t.phone)).body, { done: true });
+    assert.equal((await t.agent.get("/api/me")).status, 200);
+  });
+
+  it("an owner needs the app and the email; SMS is never sent and never counts", async () => {
+    const { secret } = await adminWithTotp(app, "own@example.test"), o = await prisma.user.findUniqueOrThrow({ where: { email: "own@example.test" } });
+    await setOwner("own@example.test", true);
+    await prisma.devOutbox.deleteMany();
+    const s = await start("own@example.test");
+    assert.deepEqual((await reset(s, "send", { way: "sms" })).body, { sent: true });
+    await quiet(); assert.equal(await prisma.devOutbox.count(), 0);
+    for (const order of [["email", "app"], ["app", "email"]] as const) {
+      const a = await start("own@example.test"), give = async (way: "email" | "app") => reset(a, "prove", { way, value: way === "app" ? totp(secret, order[0] === "email" ? 0 : 1) : await code(a, "email", "own@example.test") });
+      await prisma.user.update({ where: { id: o.id }, data: { ownerSkipCode: null } }); // the sign-in above may have used this 30 seconds' code
+      assert.deepEqual((await give(order[0])).body, { done: false, ways: [order[1]] });
+      assert.equal((await reset(a, "finish", { password: NEW })).status, 401, "one proof isn't enough");
+      assert.deepEqual((await give(order[1])).body, { done: true });
+      assert.equal((await reset(a, "finish", { password: NEW })).status, 200);
+      await prisma.verification.deleteMany();
+    }
+    assert.deepEqual((await signIn(app, "own@example.test", NEW)).body.ways, ["app", "backup"]);
+  });
+
+  it("known and unknown names get the same answers; nothing goes to an unknown one", async () => {
+    const t = await worker(), free = nextMobile();
+    await prisma.devOutbox.deleteMany();
+    const talk = async (name: string) => {
+      const a = anon(), out: unknown[] = [];
+      for (const [step, body] of [["start", { name }], ["send", { way: "sms" }], ["send", { way: "email" }], ["prove", { way: "sms", value: "000000" }], ["prove", { way: "email", value: "000000" }],
+        ["prove", { way: "app", value: "000000" }], ["prove", { way: "person", value: "00000000" }], ["finish", { password: NEW }]] as const) { const r = await reset(a, step, body); out.push([step, r.status, r.body]); }
+      return out;
+    };
+    const run = Date.now().toString(36), stranger = `nobody-${run}@example.test`; // the log of wrong tries outlives a run
+    await customer(MAIL);
+    const nobody = await talk(`nobody_${run}`);
+    assert.deepEqual(await talk((await user(t.userId)).username!), nobody);
+    assert.deepEqual(await talk(MAIL), nobody);
+    assert.deepEqual(await talk(stranger), nobody);
+    assert.deepEqual(await talk(free), nobody);
+    await quiet();
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: { in: [free, stranger] } } }), 0);
+    assert.equal(await prisma.user.count({ where: { phoneNumber: free } }), 0, "a reset makes no account");
+    assert.equal(await prisma.auditLog.count({ where: { action: "account.password_reset", target: t.userId } }), 0);
+  });
+
+  it("a stranger's step needs the solved check; wrong names, ways and passwords are refused", async () => {
+    const c = await customer(), a = await start(c.phone);
+    assert.equal((await reset(a, "send", { way: "sms" }, false)).body.code, "HUMAN_CHECK_FAILED");
+    assert.equal((await reset(anon(), "send", { way: "sms" })).body.code, "RESET_OVER");
+    assert.equal((await reset(a, "start", { name: " " })).body.code, "NAME_REQUIRED");
+    for (const [step, body] of [["send", { way: "app" }], ["send", {}], ["prove", { way: "password", value: "x" }], ["prove", { way: "backup", value: "x" }], ["prove", { way: "sms" }]] as const)
+      assert.equal((await reset(a, step, body)).body.code, "WAY_NOT_OFFERED", JSON.stringify(body));
+    const value = await code(a, "sms", c.phone);
+    assert.equal((await reset(await start(c.phone), "prove", { way: "sms", value })).body.code, "WRONG_CODE", "a code belongs to the browser that asked");
+    await reset(a, "prove", { way: "sms", value });
+    for (const password of ["short", "x".repeat(129), 5, undefined]) assert.equal((await reset(a, "finish", { password })).body.code, "PASSWORD_LENGTH");
+    assert.equal((await reset(a, "finish", { password: NEW })).status, 200, "a bad password doesn't end the reset");
+  });
+
+  it("wrong codes lock the reset, not the sign-in; a reset doesn't open a locked sign-in", async () => {
+    const t = await worker(), a = await start(t.mail);
+    let last = 0;
+    for (let i = 0; i < 12 && last !== 429; i++) last = (await reset(a, "prove", { way: "app", value: "000000" })).status;
+    assert.equal(last, 429);
+    assert.deepEqual((await signInFull(app, t.mail)).body, { done: true });
+    const c = await customer(MAIL);
+    await post(c.agent, "/api/account/password", { password: PASSWORD });
+    for (let i = 0; i < 12; i++) await signIn(app, MAIL, "wrong-password-123");
+    await by("email", MAIL, MAIL);
+    assert.equal((await signIn(app, MAIL, NEW)).body.code, "ACCOUNT_LOCKED");
+  });
+
+  it("a second reset, a sign-in on its way, a new number and a new email end what was proven before", async () => {
+    const c = await customer(MAIL);
+    const one = await start(c.phone); await reset(one, "prove", { way: "sms", value: await code(one, "sms", c.phone) });
+    await by("email", MAIL, MAIL);
+    assert.equal((await reset(one, "finish", { password: "a-third-long-password" })).body.code, "RESET_OVER");
+    assert.deepEqual((await signIn(app, MAIL, NEW)).body, { done: true });
+    for (const change of ["number", "email"]) {
+      await prisma.verification.deleteMany();
+      const { agent: me } = await signIn(app, change === "number" ? c.phone : MAIL, NEW), a = await start(MAIL);
+      await reset(a, "prove", { way: "email", value: await code(a, "email", MAIL) });
+      if (change === "number") {
+        const to = nextMobile();
+        await withHumanCheck(me.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: to });
+        assert.equal((await post(me, "/api/auth/phone-number/verify", { phoneNumber: to, code: (await lastOutbox(to, "sms")).body, updatePhoneNumber: true })).status, 200);
+      } else assert.equal((await me.delete("/api/account/email").set("Origin", ORIGIN)).status, 204);
+      assert.equal((await reset(a, "finish", { password: PASSWORD })).body.code, "RESET_OVER", change);
+    }
+  });
+
+  it("the old emailed link can't be asked for any more; the one for new staff still works, and the code after it ran out", async () => {
+    await createAdmin("known@example.test", "Known Person", PASSWORD);
+    const old = await withHumanCheck(anon().post("/api/auth/request-password-reset")).set("Origin", ORIGIN).send({ email: "known@example.test", redirectTo: `${ORIGIN}/reset` });
+    assert.equal(old.status, 403);
+    const { agent: admin } = await adminWithTotp(app, "adm-link@example.test");
+    await post(admin, "/api/admin/admins", { email: "new-staff@example.test", name: "همکار تازه" });
+    const token = (await lastOutbox("new-staff@example.test", "email", /reset-password/)).body.match(/reset-password\/([^?\s]+)/)![1];
+    await by("email", "new-staff@example.test", "new-staff@example.test");
+    assert.equal((await anon().post("/api/auth/reset-password").set("Origin", ORIGIN).send({ token, newPassword: PASSWORD })).status, 400, "the link ended with the reset");
+    const s = await signIn(app, "new-staff@example.test", NEW);
+    assert.equal(s.status, 200);
+    assert.equal((await s.agent.get("/api/me")).body.setup, true, "the password opens the setup of a second way");
+  });
+
+  it("an unconfirmed account of the former sign-up: the code confirms the email", async () => {
+    await oldApplicant(app, "old-code@example.test");
+    await prisma.user.update({ where: { email: "old-code@example.test" }, data: { emailVerified: false } });
+    await by("email", "old-code@example.test", "old-code@example.test");
+    assert.equal((await signIn(app, "old-code@example.test", NEW)).status, 200);
+  });
+
+  describe("in person, when nothing is left", () => {
+    const recover = (a: Agent, id: string, body: object = { reason: "گوشی‌اش را گم کرده" }) => post(a, `/api/admin/people/${id}/recover`, body);
+
+    it("an admin gives a worker a code: once, 15 minutes, for this person only; a newer one ends it", async () => {
+      const t = await worker(), other = await approvedTechnician(app, t.admin, "res-o@example.test");
+      const first = await recover(t.admin, t.userId);
+      assert.equal(first.status, 201, JSON.stringify(first.body)); assert.match(first.body.code, /^\d{8}$/);
+      assert.doesNotMatch(JSON.stringify(await prisma.accountRecovery.findMany()), new RegExp(first.body.code));
+      const { code: value } = (await recover(t.admin, t.userId)).body, a = await start(t.mail);
+      assert.equal((await reset(a, "prove", { way: "person", value: first.body.code })).body.code, "WRONG_CODE");
+      assert.equal((await reset(await start("res-o@example.test"), "prove", { way: "person", value })).body.code, "WRONG_CODE");
+      assert.deepEqual((await reset(a, "prove", { way: "person", value })).body, { done: true });
+      assert.equal((await reset(await start(t.mail), "prove", { way: "person", value })).body.code, "WRONG_CODE", "once");
+      assert.equal((await reset(a, "finish", { password: NEW })).status, 200);
+      assert.deepEqual((await signInFull(app, t.mail, NEW)).body, { done: true }, "then the SMS code is the second step");
+      const late = (await recover(t.admin, other.userId)).body.code;
+      await prisma.accountRecovery.updateMany({ data: { expiresAt: new Date(Date.now() - 1000) } });
+      assert.equal((await reset(await start("res-o@example.test"), "prove", { way: "person", value: late })).body.code, "WRONG_CODE");
+      const log = await prisma.auditLog.findFirstOrThrow({ where: { action: "account.recovery_code", target: t.userId } });
+      assert.deepEqual([log.details, !!log.actorId], [{ reason: "گوشی‌اش را گم کرده" }, true]);
+    });
+
+    it("who may give it: not oneself, not an owner's, an admin's only by an owner, not a customer's, not without a reason", async () => {
+      const t = await worker(), c = await customer(), idOf = async (email: string) => (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
+      await createAdmin("adm-2@example.test", "Second Admin", PASSWORD);
+      const { agent: owner } = await adminWithTotp(app, "own-2@example.test"); await setOwner("own-2@example.test", true);
+      const { agent: owner2 } = await adminWithTotp(app, "own-3@example.test"); await setOwner("own-3@example.test", true);
+      const says = async (a: Agent, id: string) => { const r = await recover(a, id); return r.status === 201 ? 201 : r.body.message; };
+      assert.equal(await says(t.admin, await idOf(`adm-${t.mail}`)), "POLICY_DENIED:no-self-recovery");
+      assert.equal(await says(t.admin, await idOf("adm-2@example.test")), "POLICY_DENIED:admin-by-owner-only");
+      assert.equal(await says(owner, await idOf("adm-2@example.test")), 201);
+      assert.equal(await says(owner2, await idOf("own-2@example.test")), "POLICY_DENIED:owner-by-command-only");
+      assert.equal(await says(owner, await idOf("own-2@example.test")), "POLICY_DENIED:no-self-recovery");
+      assert.equal(await says(t.admin, c.userId), "NOT_A_WORKER");
+      assert.equal((await recover(t.admin, "nobody")).status, 404);
+      for (const reason of [undefined, " a ", "x".repeat(501)]) assert.equal((await recover(t.admin, t.userId, { reason })).status, 400);
+      assert.equal((await recover(t.agent, t.userId)).status, 403);
+    });
+
+    it("the server command gives one to anybody, an owner too", async () => {
+      const { secret } = await adminWithTotp(app, "own-cli@example.test"); await setOwner("own-cli@example.test", true);
+      const value = await recoverByName("OWN-CLI@example.test"), a = await start("own-cli@example.test");
+      assert.deepEqual((await reset(a, "prove", { way: "person", value })).body, { done: true });
+      assert.equal((await reset(a, "finish", { password: NEW })).status, 200);
+      const s = await signIn(app, "own-cli@example.test", NEW);
+      assert.deepEqual(s.body.ways, ["app", "backup"]);
+      assert.deepEqual((await prove(s.agent, "app", totp(secret, 1))).body, { done: true });
+      await assert.rejects(recoverByName("nobody-here"));
+    });
+  });
+
+  it("deleting the account ends a half-finished reset", async () => {
+    const c = await customer(), a = await start(c.phone);
+    await reset(a, "prove", { way: "sms", value: await code(a, "sms", c.phone) });
+    assert.equal((await c.agent.delete("/api/customer/me").set("Origin", ORIGIN)).status, 204);
+    assert.equal((await reset(a, "finish", { password: NEW })).body.code, "RESET_OVER");
+  });
+});

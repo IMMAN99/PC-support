@@ -3,7 +3,8 @@ import { APIError } from "better-auth/api";
 import { config } from "../config.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
 import { verifyHumanCheck } from "../human-check/human-check.js";
-import { sendSmsCode } from "../messaging/messaging.js";
+import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
+import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
 
 /** Iranian mobile numbers, Latin digits (the portal converts Persian digits before sending). */
@@ -62,4 +63,16 @@ export async function textCode(tryId: string, to: string, ip: string | null, pro
     console.error("sign-in SMS not sent:", (e as { code?: string })?.code ?? "error"); // never the number or the code
     throw new APIError("SERVICE_UNAVAILABLE", { code: "SMS_FAILED", message: "SMS_FAILED" });
   } finally { endSend(to, proven); }
+}
+
+const MAILS_PER_DAY = 10;
+/** A code to the person's own address, sent in the background (a slow mail server must not show that there is one). False when the account had its share of the day. */
+export async function mailCode(tryId: string, userId: string, subject: string): Promise<boolean> {
+  if (await onItsWay(tryId)) return true;
+  const sent = { action: "account.email_code_sent", target: userId };
+  if (await prisma.auditLog.count({ where: { ...sent, createdAt: { gte: new Date(Date.now() - 86_400_000) } } }) >= MAILS_PER_DAY) return false;
+  const { email } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } });
+  await writeAudit(sent);
+  sendEmail(email, subject, `کد: ${await newCode(tryId, email)} (۵ دقیقه اعتبار دارد). اگر تو نخواستی، این پیام را نادیده بگیر.`).catch((e: unknown) => console.error("email send failed:", e instanceof Error ? e.name : "error"));
+  return true;
 }
