@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import axe from "axe-core";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
 import { SessionProvider } from "../session";
@@ -53,6 +54,38 @@ describe("permission-driven admin menu", () => {
     const links = await menuLinks();
     for (const t of ["نمای کلی", "درخواست‌های مشتری", "کار فنی", "درخواست‌های همکاری", "مدیرها", "گزارش فعالیت", "درخواست‌های اصلاح", "مرخصی‌ها", "اطلاعات من"])
       expect(links.some((l) => l.startsWith(t)), t).toBe(true);
+  });
+});
+
+describe("«دسترسی‌ها» on «مدیرها»", () => {
+  it("is hidden from staff who may not give access", async () => {
+    serve({ admin: false, jobs: [], actions: ["staff.manage_admins"] });
+    show("/dashboard/office/admins");
+    await screen.findByRole("heading", { name: "افزودن مدیر" });
+    expect(screen.queryByRole("heading", { name: "دسترسی‌ها" })).toBeNull();
+    expect(calls.some((c) => c.url.endsWith("/api/admin/staff"))).toBe(false);
+  });
+  it("somebody just added can be given jobs without a reload", async () => {
+    serve({ admin: true, jobs: [], actions: ALL });
+    show("/dashboard/office/admins");
+    const card = (await screen.findByRole("heading", { name: "افزودن مدیر" })).closest("form")!;
+    const asked = () => calls.filter((c) => c.url.endsWith("/api/admin/staff")).length;
+    await waitFor(() => expect(asked()).toBeGreaterThan(0));
+    const before = asked();
+    fireEvent.change(within(card).getByLabelText("نام"), { target: { value: "مدیر تازه" } });
+    fireEvent.change(within(card).getByLabelText("ایمیل"), { target: { value: "new@example.test" } });
+    fireEvent.click(within(card).getByRole("button", { name: "افزودن" }));
+    await within(card).findByRole("status");
+    await waitFor(() => expect(asked()).toBe(before + 1));
+  });
+  it.each(["light", "dark"])("axe finds nothing on the page (%s)", async (theme) => {
+    document.documentElement.setAttribute("data-theme", theme);
+    serve({ admin: true, jobs: [], actions: ALL });
+    show("/dashboard/office/admins");
+    await screen.findByRole("heading", { name: "دسترسی‌ها" });
+    const r = await axe.run(document.body, { rules: { "color-contrast": { enabled: false } } });
+    expect(r.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
+    document.documentElement.removeAttribute("data-theme");
   });
 });
 

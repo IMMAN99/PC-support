@@ -16,11 +16,12 @@ export function AdminAdmins() {
   const { confirm, dialog } = useConfirm();
   const [f, setF] = useState({ name: "", email: "" });
   const [sentTo, setSentTo] = useState("");
+  const [added, setAdded] = useState(0);   // the access card asks for the list again after somebody new
   const load = useCallback(() => api<AdminRow[]>("/api/admin/admins").then(setRows).catch(act.setError), []);
   useEffect(() => { void load(); }, [load]);
   async function add(e: FormEvent) {
     e.preventDefault();
-    await act.run(async () => { await api("/api/admin/admins", { method: "POST", json: f }); setF({ name: "", email: "" }); setSentTo(f.email); await load(); });
+    await act.run(async () => { await api("/api/admin/admins", { method: "POST", json: f }); setF({ name: "", email: "" }); setSentTo(f.email); setAdded((n) => n + 1); await load(); });
   }
   const atDesk = rows.filter((r) => !r.banned && !r.isOwner && r.id !== me?.id && (!r.isAdmin || me?.isOwner)).map((r) => ({ id: r.id, name: r.name }));
   return (
@@ -48,7 +49,7 @@ export function AdminAdmins() {
         <button className="btn-primary" disabled={act.busy}>افزودن</button>
       </form>
       {can("accounts.recover") && <><RecoverCode people={atDesk} /><DeskNumber people={atDesk} onDone={() => void load()} /></>}
-      {can("staff.grant_role") && <JobsCard meId={me?.id} owner={!!me?.isOwner} />}
+      {can("staff.grant_role") && <JobsCard key={added} meId={me?.id} owner={!!me?.isOwner} />}
     {dialog}
     </main>
   );

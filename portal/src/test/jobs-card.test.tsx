@@ -37,7 +37,7 @@ describe("the list here and the server's", () => {
   });
   it("the same pairs that check each other", () => {
     const all = DEPARTMENTS.flatMap((d) => d.jobs.map(([j]) => j));
-    for (const a of all) for (const b of all) expect(checksThemselves([a, b]), `${a} ${b}`).toBe(server.checksThemselves([a, b]));
+    for (const a of all) for (const b of all) expect(checksThemselves([a, b]), `${a} ${b}`).toBe(server.pairsHeld([a, b]).length > 0);
   });
 });
 
@@ -101,6 +101,20 @@ describe("«دسترسی‌ها»", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("دسترسی‌های این نفر همین حالا عوض شد");
     expect(box("رشد", "دیدن آمار درخواست‌ها").checked).toBe(true);
     expect(box(HR, "دیدن درخواست‌های اصلاح").checked).toBe(false);
+  });
+  it("the reason written for one person doesn't stay for the next, and nobody else can be picked while saving", async () => {
+    serve(); await open();
+    let answer!: (r: Response) => void;
+    const plain = globalThis.fetch;
+    globalThis.fetch = vi.fn((url: string, init?: RequestInit) => (init?.method === "PUT" ? new Promise<Response>((r) => { answer = r; }) : plain(url, init))) as unknown as typeof fetch;
+    save("برای سارا");
+    await waitFor(() => expect(screen.getByLabelText("نفر")).toBeDisabled());
+    expect(box(HR, "دیدن مرخصی‌ها")).toBeDisabled();
+    answer(new Response(JSON.stringify({ message: "LAST_MD" }), { status: 409 }));
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText("دلیل")).toHaveValue("برای سارا");
+    fireEvent.change(screen.getByLabelText("نفر"), { target: { value: "" } });
+    expect(screen.getByLabelText("دلیل")).toHaveValue("");
   });
   it("the server's refusal in words", async () => {
     serve({ status: 403, message: "POLICY_DENIED:strict-pairing" }); await open(); save();

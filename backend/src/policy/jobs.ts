@@ -56,5 +56,5 @@ export const tidy = (grants: readonly string[]): string[] => {
 /** Two steps of one payment: the second checks the first. */
 const CHECKS: readonly [Action, Action][] = [["adjustments.prepare", "adjustments.approve"], ["cashouts.prepare", "cashouts.approve"], ["cashouts.approve", "cashouts.mark_paid"],
   ["payouts.prepare", "payouts.approve"], ["payouts.approve", "payouts.mark_paid"]];
-/** One person would hold both sides of a check. */
-export const checksThemselves = (grants: Iterable<string>): boolean => { const a = actionsOf(grants); return CHECKS.some(([x, y]) => a.has(x) && a.has(y)); };
+/** The checks these grants hold both sides of. */
+export const pairsHeld = (grants: Iterable<string>): string[] => { const a = actionsOf(grants); return CHECKS.filter(([x, y]) => a.has(x) && a.has(y)).map((p) => p.join(" + ")); };

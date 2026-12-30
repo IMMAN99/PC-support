@@ -109,7 +109,7 @@ export class AdminPeopleController {
     return rows.map(({ phoneNumber, phoneNumberVerified, staffRoles, ...u }) => ({ ...u, isAdmin: staffRoles.length > 0, phoneConfirmed: !!phoneNumber && !!phoneNumberVerified })); // the number itself stays here
   }
 
-  /** A-15: adds a staff account without any role. The person sets their own password by email and must confirm their number or set up the app before staff pages open. */
+  /** A-15: adds a staff account without any access. The person sets their own password by email and must confirm their number or set up the app before staff pages open. */
   @Post("admins")
   @Can("staff.manage_admins")
   @HttpCode(201)
@@ -137,7 +137,7 @@ export class AdminPeopleController {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('admin_removal'))`;
       const active = await tx.user.count({ where: { role: "admin", OR: [{ banned: false }, { banned: null }] } });
       if (active <= 1) throw new ConflictException("LAST_ADMIN");
-      // Nor the last MD: nobody else could grant roles or change settings (policy engine). Same lock as role changes.
+      // Nor the last admin: nobody else could give jobs or change settings (policy engine). Same lock as access changes.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('staff_roles'))`;
       const otherMds = await tx.staffRoleGrant.count({ where: { role: "md", userId: { not: userId }, user: { role: "admin", OR: [{ banned: false }, { banned: null }] } } });
       if (otherMds === 0 && await tx.staffRoleGrant.count({ where: { role: "md", userId } })) throw new ConflictException("LAST_MD");

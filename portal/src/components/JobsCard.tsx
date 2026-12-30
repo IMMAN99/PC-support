@@ -39,19 +39,19 @@ export function JobsCard({ meId, owner }: { meId?: string; owner: boolean }) {
       <ErrorNote error={act.error} />
       {saved && <div className="note ok" role="status">دسترسی‌ها ذخیره شد.</div>}
       <label className="field"><span>نفر</span>
-        <select required value={was?.userId ?? ""} onChange={(e) => { show(staff.find((s) => s.userId === e.target.value) ?? null); setSaved(false); act.setError(null); }}>
+        <select required disabled={act.busy} value={was?.userId ?? ""} onChange={(e) => { show(staff.find((s) => s.userId === e.target.value) ?? null); setReason(""); setSaved(false); act.setError(null); }}>
           <option value="">انتخاب کن</option>
           {staff.map((s) => <option key={s.userId} value={s.userId} disabled={s.userId === meId || s.isOwner}>{s.name}{s.userId === meId ? " (خودت)" : s.isOwner ? " (مالک)" : ""}</option>)}
         </select></label>
       {was && <>
-        <label className="chip"><input type="checkbox" checked={admin} disabled={!owner} onChange={() => { setSaved(false); setAdmin(!admin); }} />مدیر کل</label>
+        <label className="chip"><input type="checkbox" checked={admin} disabled={!owner || act.busy} onChange={() => { setSaved(false); setAdmin(!admin); }} />مدیر کل</label>
         <p className="muted small">مدیر کل همهٔ بخش‌ها را دارد{owner ? "" : "؛ فقط مالک می‌تواند آن را عوض کند"}.</p>
         {DEPARTMENTS.map((d) => {
           const manager = jobs.includes(`manager:${d.id}`), held = d.jobs.filter(([j]) => jobs.includes(j));
           const comes = new Set(held.flatMap(([, , needs]) => needs ?? [])), n = d.jobs.filter(([j]) => jobs.includes(j) || comes.has(j)).length;
           return <details key={`${was.userId}${d.id}`} className="jobs-dept">
             <summary>{d.name}<span className="muted small">{manager ? "مدیر این بخش" : faDigits(`${n} از ${d.jobs.length}`)}</span></summary>
-            <fieldset className="chips" aria-label={d.name}>
+            <fieldset className="chips" disabled={act.busy} aria-label={d.name}>
               <label className="chip"><input type="checkbox" checked={manager} onChange={() => toggle(`manager:${d.id}`)} />مدیر این بخش (همهٔ کارها، کارهای بعدی هم)</label>
               {d.jobs.map(([job, text]) => <label key={job} className="chip">
                 <input type="checkbox" checked={manager || jobs.includes(job) || comes.has(job)} disabled={manager || comes.has(job)} onChange={() => toggle(job)} />{text}</label>)}

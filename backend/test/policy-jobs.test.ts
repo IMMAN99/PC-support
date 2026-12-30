@@ -8,7 +8,7 @@ import { makeApp, prisma, resetAll } from "./helpers.js";
 import { staff } from "./money-helpers.js";
 import { OLD_ROLES, setAccess } from "./old-roles.js";
 import { decide } from "../src/policy/engine.js";
-import { actionsOf, checksThemselves, DEPARTMENTS, isGrant, MANAGEMENT, tidy } from "../src/policy/jobs.js";
+import { actionsOf, DEPARTMENTS, isGrant, MANAGEMENT, pairsHeld, tidy } from "../src/policy/jobs.js";
 import { loadEnv, loadPerson } from "../src/policy/load.js";
 import { type Action, ACTIONS, RULES } from "../src/policy/rules.js";
 import { holders } from "../src/staff-messages/notify.js";
@@ -34,9 +34,10 @@ describe("jobs by department", () => {
     assert.deepEqual(tidy(["leave.view", "manager:hr", "stats.view", "stats.view"]), ["manager:hr", "stats.view"]);
   });
   it("two sides of one check", () => {
-    assert.equal(checksThemselves(["cashouts.prepare", "payouts.approve"]), false);
-    for (const pair of [["adjustments.prepare", "adjustments.approve"], ["cashouts.approve", "cashouts.mark_paid"], ["manager:finance"]]) assert.equal(checksThemselves(pair), true, pair.join());
-    assert.equal(checksThemselves(["manager:hr"]), false);
+    assert.deepEqual(pairsHeld(["cashouts.prepare", "payouts.approve"]), []);
+    for (const pair of [["adjustments.prepare", "adjustments.approve"], ["cashouts.approve", "cashouts.mark_paid"], ["manager:finance"]]) assert.ok(pairsHeld(pair).length, pair.join());
+    assert.equal(pairsHeld(["manager:finance"]).length, 5);
+    assert.deepEqual(pairsHeld(["manager:hr"]), []);
   });
 });
 

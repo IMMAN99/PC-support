@@ -68,7 +68,7 @@ describe("growth: statistics page", () => {
     await screen.findByRole("heading", { name: "نمای کلی" });
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/api/me/permissions"))).toBe(true));
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByText("بخش‌های نقش تو در حال آماده‌سازی است.")).toBeNull();
+    expect(screen.queryByText("هنوز هیچ بخشی برایت باز نیست.")).toBeNull();
   });
 });
 

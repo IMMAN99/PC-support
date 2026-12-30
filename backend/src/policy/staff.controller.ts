@@ -8,7 +8,7 @@ import { prisma } from "../prisma.js";
 import { bookedIn, setClosedDays } from "../reservations/closing.js";
 import { Can } from "./can.decorator.js";
 import { decide } from "./engine.js";
-import { checksThemselves, isGrant, isManager, tidy } from "./jobs.js";
+import { isGrant, isManager, pairsHeld, tidy } from "./jobs.js";
 import { ACCESS, loadEnv, loadPerson, readSettings, setSetting, SETTING_KEYS, type SettingKey } from "./load.js";
 import { ACTIONS, RULES } from "./rules.js";
 import { settle, skipOf } from "./skip.js";
@@ -23,6 +23,11 @@ const listOf = (v: unknown): string[] | null => {
 const accessNow = async (db: Pick<typeof prisma, "user">, userId: string): Promise<string[]> => {
   const u = await db.user.findUniqueOrThrow({ where: { id: userId }, select: ACCESS });
   return [...u.staffJobs.map((j) => j.job).filter(isGrant), ...(u.staffRoles.length ? [ADMIN] : [])];
+};
+/** Pairs of jobs that check each other which this change brings together: as single jobs (only a manager may hold both), and counting departments too. */
+const newPairs = (current: string[], wanted: string[]) => {
+  const single = (g: string[]) => g.filter((j) => !isManager(j)), added = (from: string[], to: string[]) => pairsHeld(to).filter((p) => !pairsHeld(from).includes(p));
+  return { single: added(single(current), single(wanted)), all: added(current, wanted) };
 };
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
@@ -53,9 +58,9 @@ export class StaffController {
 
     const actorId = req.session.user.id;
     const [person, env] = await Promise.all([loadPerson(actorId), loadEnv()]);
-    const added = wanted.filter((j) => !current.includes(j)), removed = current.filter((j) => !wanted.includes(j));
+    const added = wanted.filter((j) => !current.includes(j)), removed = current.filter((j) => !wanted.includes(j)), pairs = newPairs(current, wanted);
     await settle(prisma, { person, env, action: "staff.grant_role", reason, skip: skipOf(req), target: userId, records: [{
-      targetUserId: userId, targetOwner: target.isOwner, touchesAdmin: [...added, ...removed].includes(ADMIN), checksThemselves: checksThemselves(wanted.filter((j) => !isManager(j))) }] });
+      targetUserId: userId, targetOwner: target.isOwner, touchesAdmin: [...added, ...removed].includes(ADMIN), checksThemselves: pairs.single.length > 0 }] });
     if (!added.length && !removed.length) return;
 
     await prisma.$transaction(async (tx) => {
@@ -72,8 +77,8 @@ export class StaffController {
     for (const job of added) await writeAudit({ action: "staff.job_granted", actorId, target: userId, details: { job, reason } });
     for (const job of removed) await writeAudit({ action: "staff.job_removed", actorId, target: userId, details: { job, reason } });
     // An exception is the change that lets one person hold both sides of a check, not every later edit of someone who already does.
-    if (checksThemselves(wanted) && !checksThemselves(current))
-      await writeAudit({ action: "control_exception", actorId, target: userId, details: { jobs: wanted, reason } });
+    const exceptions = [...new Set([...pairs.single, ...pairs.all])];
+    if (exceptions.length) await writeAudit({ action: "control_exception", actorId, target: userId, details: { pairs: exceptions, jobs: wanted, reason } });
   }
 
   @Get("settings")

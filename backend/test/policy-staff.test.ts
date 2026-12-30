@@ -141,6 +141,22 @@ describe("staff jobs and settings endpoints", () => {
     assert.equal((await audits("control_exception", partnerId)).length, before + 1);
     assert.equal((await give(md, partnerId, false, [...pair, "stats.view"], "covers reports")).status, 204);
     assert.equal((await audits("control_exception", partnerId)).length, before + 1, "not for every later edit");
+    assert.equal((await give(md, partnerId, false, [...pair, "payouts.approve", "payouts.prepare"], "covers payouts")).status, 204);
+    assert.equal((await audits("control_exception", partnerId)).length, before + 2, "a second pair is a second exception");
+    assert.equal((await give(md, partnerId, false, ["manager:finance"], "runs finance")).status, 204);
+    assert.equal((await audits("control_exception", partnerId)).length, before + 3, "more pairs with the department");
+  });
+
+  it("strict on: who already holds a pair can lose other jobs, and one side of a pair, in any order", async () => {
+    await setAccess(partnerId, ["billing", "finance_manager", "growth"]);
+    assert.equal((await put(md, "/api/admin/settings/separation.strict", { value: true })).status, 204);
+    const { jobs } = await shown(partnerId);
+    assert.equal((await give(md, partnerId, false, jobs.filter((j) => j !== "stats.view"), "less work")).status, 204);
+    assert.equal((await give(md, partnerId, false, jobs.filter((j) => j !== "stats.view" && j !== "payouts.approve"), "less work")).status, 204);
+    const back = await give(md, partnerId, false, jobs, "and back");
+    assert.deepEqual([back.status, back.body.message], [403, "POLICY_DENIED:strict-pairing"]);
+    await setAccess(partnerId, ["manager:finance"]);
+    assert.equal((await give(md, partnerId, false, ["cashouts.prepare", "cashouts.approve"], "no longer manager")).status, 403, "only a manager may hold both");
   });
 
   it("strict on: refused; the finance manager of the department may hold both, and that is recorded", async () => {

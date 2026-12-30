@@ -73,7 +73,7 @@ async function tell(userId: string, now: Date, send: typeof sendStaffNotice): Pr
   }
 }
 
-/** Ten minutes in the queue and nobody took it: head of operations and dispatchers hear it once. Requests from before yesterday are left out, so a first start sends no flood. */
+/** Ten minutes in the queue and nobody took it: those who assign requests hear it once. Requests from before yesterday are left out, so a first start sends no flood. */
 export async function sweepStalled(now: Date): Promise<number> {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('staff-stalled'))`; // two servers at once: once

@@ -93,7 +93,7 @@ describe("finance and billing pages", () => {
     show("/dashboard/office");
     await screen.findByRole("heading", { name: "نمای کلی" });
     await new Promise((r) => setTimeout(r, 30));
-    expect(screen.queryByText("بخش‌های نقش تو در حال آماده‌سازی است.")).toBeNull();
+    expect(screen.queryByText("هنوز هیچ بخشی برایت باز نیست.")).toBeNull();
   });
 
   const FIN2 = { admin: false, jobs: [], actions: [...FINANCE.actions, "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record"] };

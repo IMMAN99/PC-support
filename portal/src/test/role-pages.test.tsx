@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
+import { mayOpen } from "../menu";
 import { landingFor } from "../roleHome";
+import { GRANTS } from "./perms";
 import { SessionProvider } from "../session";
 
 const ME = { id: "a1", email: "admin@example.test", name: "مدیر", role: "admin", isSenior: false, twoFactorEnabled: true };
@@ -30,6 +32,14 @@ describe("landingFor", () => {
     expect(landingFor(false, can("requests.work"))).toBe("/dashboard/office/work");
     expect(landingFor(false, can("requests.view_all", "requests.work"))).toBe("/dashboard/office/requests");
     expect(landingFor(false, can())).toBe("/dashboard/office");
+  });
+});
+
+describe("the first page after sign-in", () => {
+  it.each(Object.entries(GRANTS).filter(([g]) => g !== "admin" && g !== "search.stats"))("%s: a page of that job, never an empty overview", (_g, actions) => {
+    const may = (a: string) => actions.includes(a), to = landingFor(false, may);
+    expect(to).not.toBe("/dashboard/office");
+    expect(mayOpen(to, may)).toBe(true);
   });
 });
 
