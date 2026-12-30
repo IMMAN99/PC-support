@@ -9,11 +9,13 @@ import { writeAudit } from "../audit/audit.js";
 import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
+import { acting } from "./acting.js";
 import { checkPassword } from "./check-password.js";
 import { codeKey, customerEmail, humanCheck, ipOf, MOBILE_RE } from "./codes.js";
 import { changeNumber, endResets, realEmail, tellNumberChanged, tellPasswordChanged } from "./number-change.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { isFresh } from "./fresh.js";
+import { forgetOwner, inside, isBlocked, ownerOf, STAFF_SESSION_MAX_MS } from "./inside.js";
 import { type LockKind, LOGIN, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
 import { login } from "./login.js";
 import { passwordReset } from "./reset.js";
@@ -43,14 +45,12 @@ const CHECKED_PATHS = ["/phone-number/send-otp", "/email-otp/request-email-chang
 const EMAIL_CODES_PER_DAY = 10;
 
 /** What a sign-in that isn't full yet may still reach (proofs.ts): going on, going out, and what is open to a visitor too. Everything else is closed. */
-const ANY_SIGN_IN = ["/login/", "/reset/", "/get-session", "/sign-out", "/one-time-token/verify", "/phone-number/send-otp", "/verify-email", "/send-verification-email", "/reset-password", "/ok", "/error"];
+const ANY_SIGN_IN = ["/login/", "/reset/", "/inside/leave", "/get-session", "/sign-out", "/one-time-token/verify", "/phone-number/send-otp", "/verify-email", "/send-verification-email", "/reset-password", "/ok", "/error"];
 /** What a worker without a second way may reach with the password alone. */
 const SETUP = ["/two-factor/enable", "/two-factor/verify-totp", "/phone-number/verify"];
 
 /** What takes over an account or makes it less safe needs a sign-in from the last 10 minutes (audit F-02). */
 const FRESH_PATHS = ["/change-password", "/two-factor/enable", "/two-factor/disable", "/two-factor/generate-backup-codes", "/update-user", "/email-otp/request-email-change", "/email-otp/change-email", "/phone-number/verify"];
-/** Admin and technician sessions: an absolute maximum after sign-in, so a stolen staff cookie stops working within a day. */
-const STAFF_SESSION_MAX_MS = 24 * 3600_000;
 
 /** Who is changing their username, email or mobile and the value before, read in hooks.before and audited in
  *  hooks.after (keyed by the request body). */
@@ -128,6 +128,7 @@ export const auth = betterAuth({
     admin({ defaultRole: "customer", adminRoles: ["admin"] }),
     twoFactor({ issuer: "Poshtiban PC" }),
     login(),
+    inside(),
     passwordReset(),
     phonePlugin,
     // Website → portal without a second code (portal-link.controller.ts): made only by our server; one use, one minute, stored hashed.
@@ -153,6 +154,8 @@ export const auth = betterAuth({
       // Reading the session ends one that is over (24 hours for staff, a banned account), so no route below still accepts it.
       if (overHttp && ctx.path !== "/get-session" && ctx.headers?.has("cookie")) {
         const session = await getSessionFromHeaders(ctx.headers);
+        // an owner inside another account: only the way back. Signing out, passwords, numbers and emails belong to the person
+        if (session?.session.impersonatedBy && ctx.path !== "/inside/leave") throw new APIError("FORBIDDEN", { code: "INSIDE_CLOSED", message: "INSIDE_CLOSED" });
         // the default is closed: an SMS code alone must not change a worker's email, password or number
         if (session && !ANY_SIGN_IN.some((p) => ctx.path.startsWith(p))) {
           const a = await accountOf(session.user.id), proofs = (session.session as { proofs?: string }).proofs;
@@ -269,18 +272,27 @@ export const auth = betterAuth({
     }),
     after: createAuthMiddleware(async (ctx) => {
       const returned = ctx.context.returned;
+      if (ctx.path === "/sign-out" || (ctx.context.newSession && ctx.path !== "/get-session" && !ctx.path.startsWith("/inside/"))) forgetOwner(ctx);
       if (ctx.path === "/get-session") {
         // Better Auth refuses a banned user at sign-in only; a session that was already open must stop working at once.
         const u = (returned as { user?: { id?: string; banned?: boolean | null; banExpires?: Date | string | null } } | null)?.user;
-        if (u?.banned && (!u.banExpires || new Date(u.banExpires).getTime() > Date.now())) {
+        if (u && isBlocked(u)) {
           await prisma.session.deleteMany({ where: { userId: u.id } });
           return ctx.json(null);
         }
         // Staff sessions end STAFF_SESSION_MAX_MS after sign-in even when used every day (customers keep the 7-day rolling session).
-        const s = (returned as { session?: { id?: string; createdAt?: Date | string } } | null)?.session;
+        const s = (returned as { session?: { id?: string; createdAt?: Date | string; impersonatedBy?: string | null } } | null)?.session;
         if (u && s?.id && (u as { role?: string | null }).role !== "customer" && s.createdAt && Date.now() - new Date(s.createdAt).getTime() > STAFF_SESSION_MAX_MS) {
           await prisma.session.deleteMany({ where: { id: s.id } });
           return ctx.json(null);
+        }
+        if (u?.id && s?.impersonatedBy) {
+          const owner = await ownerOf({ impersonatedBy: s.impersonatedBy, createdAt: s.createdAt!, userId: u.id }), store = acting.getStore();
+          if (!owner) {
+            await prisma.session.deleteMany({ where: { id: s.id } });
+            return ctx.json(null);
+          }
+          if (store) store.inside = { ownerId: owner.id, holderId: u.id };
         }
       }
       if (PASSWORD_PATHS.includes(ctx.path)) {
@@ -341,6 +353,7 @@ export const auth = betterAuth({
           return { data: { ...session, proofs: add(same, ...(more[ctx.path ?? ""] ?? [])) } };
         },
         after: async (session) => {
+          if ((session as { impersonatedBy?: string | null }).impersonatedBy) return; // an owner went in (inside.ts): the person didn't sign in
           await writeAudit({ action: "auth.sign_in", actorId: session.userId, ip: session.ipAddress ?? null });
           // Q-S5-2: every sign-in starts as "away"; the technician switches to available in the portal.
           // Not for a worker's SMS code on the website: that one opens no work, so it must not take them out of it either.
