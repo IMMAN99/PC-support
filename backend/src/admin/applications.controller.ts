@@ -3,6 +3,7 @@ import { Can, may } from "../policy/can.decorator.js";
 import type { Request, Response } from "express";
 import type { ApplicationStatus } from "../generated/prisma/enums.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 import { writeAudit } from "../audit/audit.js";
 import { streamStoredFile } from "../documents/serve.js";
 import { config } from "../config.js";
@@ -33,6 +34,7 @@ async function withApplicants<A extends { id: string; userId: string; status: st
 }
 
 @Controller("admin")
+@OpenInside()
 @AdminOnly()
 export class AdminApplicationsController {
   @Get("applications")

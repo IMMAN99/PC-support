@@ -4,6 +4,7 @@ import { homeFor, usePermissions, useSession } from "./session";
 import { landingFor } from "./roleHome";
 import { api, faDigits, siteUrl } from "./api";
 import { HumanCheckStatus } from "./humanCheck";
+import { InsideBar } from "./components/Inside";
 import { OwnerSkipDialog } from "./components/OwnerSkip";
 import { ErrorCard, OnlinePill, ThemeToggle } from "./components/ui";
 import { Login } from "./pages/Login";
@@ -194,10 +195,10 @@ export function TopBar() {
       <div className="right">
         {me && <OnlinePill />}
         {customer && <Link to="/customer/new" className="btn btn-primary hdr-cta">درخواست جدید</Link>}
-        {admin && can("requests.work") && (!permsLoading || permsFailed) && <LoadBoundary at={location.pathname} fallback={() => null}><Suspense fallback={null}><Availability compact /></Suspense></LoadBoundary>}
-        {me && (admin || approved) && <MessageBell key={me.id} />}
+        {admin && !me!.inside && can("requests.work") && (!permsLoading || permsFailed) && <LoadBoundary at={location.pathname} fallback={() => null}><Suspense fallback={null}><Availability compact /></Suspense></LoadBoundary>}
+        {me && !me.inside && (admin || approved) && <MessageBell key={me.id} />}
         <ThemeToggle />
-        {me && <button type="button" className={`btn-ghost${menu ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
+        {me && !me.inside && <button type="button" className={`btn-ghost${menu ? " desk" : ""}`} onClick={() => void out()}>خروج</button>}
         {menu && <button type="button" ref={menuBtn} className="menu-btn" aria-label="منو" aria-expanded={open} aria-controls="adminMenu" onClick={() => setOpen((o) => !o)}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>}
@@ -206,7 +207,7 @@ export function TopBar() {
       {menu && <nav id="adminMenu" className="topbar-menu" aria-label={admin ? "منوی مدیر" : "منو"} hidden={!open}>
         {me && <div className="menu-who">{faDigits(me.name)}</div>}
         {groups ? groups.map(([name, items]) => <div key={name} role="group" aria-label={name}><div className="menu-group" aria-hidden="true">{name}</div>{items.map(link)}</div>) : links}
-        <button type="button" className="menu-out" onClick={() => void out()}>خروج</button>
+        {!me!.inside && <button type="button" className="menu-out" onClick={() => void out()}>خروج</button>}
       </nav>}
     </header>
     {hasSide(me) && menu && <aside className="pv-side">
@@ -249,7 +250,8 @@ export function App() {
   const site = siteUrl();
   const first = useRef<string | null>(key);
   useEffect(() => { document.title = titleFor(pathname); }, [pathname]);
-  return (
+  return (<>
+    <InsideBar />
     <div className={`pv-shell${hasSide(me) ? " has-side" : ""}`}>
       <SkipLink />
       <HumanCheckStatus />
@@ -317,5 +319,5 @@ export function App() {
       </div>
       <footer className="pv-foot">© ۱۴۰۵ پشتیبان پی‌سی{site && LEGAL_PAGES.map(([page, name]) => <Fragment key={page}> · <a href={`${site}${page}`}>{name}</a></Fragment>)}</footer>
     </div>
-  );
+  </>);
 }

@@ -1,6 +1,7 @@
 import { type ArgumentsHost, type ArgumentMetadata, BadRequestException, HttpException, type INestApplication } from "@nestjs/common";
 import { BaseExceptionFilter } from "@nestjs/core";
 import type { NextFunction, Request, Response } from "express";
+import { acting } from "./auth/acting.js";
 import { config } from "./config.js";
 import { assertPolicyCoverage } from "./policy/can.decorator.js";
 
@@ -35,6 +36,7 @@ export function setupApp(app: INestApplication) {
     return m.type === "body" && m.data === undefined && (v === null || typeof v !== "object" || Array.isArray(v)) ? {} : v;
   } });
   app.getHttpAdapter().getInstance().disable("x-powered-by");
+  app.use((_req: Request, _res: Response, next: NextFunction) => acting.run({}, next)); // first, so that everything below runs inside it
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     // Answers hold personal data: never cached by the browser or a proxy (routes that are safe to cache set their own header).

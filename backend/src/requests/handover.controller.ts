@@ -2,6 +2,7 @@ import { Body, ConflictException, Controller, HttpCode, NotFoundException, Param
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
 import { assigneeRequest, badRequest } from "../jobs/jobs.js";
 import { tehranPoint } from "../map/tehran.js";
@@ -28,6 +29,7 @@ export async function placeOfBody(b: Body) {
 
 /** «نیاز به خدمات حضوری»: the assigned technician of an online request. */
 @Controller("requests")
+@OpenInside()
 export class HandoverController {
   @Post(":id/handover")
   @HttpCode(200)
@@ -43,6 +45,7 @@ export class HandoverController {
 
 /** The customer's answer to a handover. */
 @Controller("customer/requests/:code")
+@OpenInside()
 @UseGuards(CustomerGuard)
 export class CustomerHandoverController {
   @Post("place")
@@ -73,6 +76,7 @@ export class CustomerHandoverController {
 
 /** Customer service returns a handover that was sent by mistake. */
 @Controller("admin/requests")
+@OpenInside()
 @AdminOnly()
 export class AdminHandoverController {
   @Post(":id/online")

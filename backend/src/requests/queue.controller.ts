@@ -4,6 +4,7 @@ import type { Request } from "express";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { RequestStatus } from "../generated/prisma/enums.js";
 import { writeAudit } from "../audit/audit.js";
+import { insideNow } from "../auth/acting.js";
 import { prisma } from "../prisma.js";
 import { assertNotOwnRequest, canDoTechWork, TechWorkGuard, techActor } from "../technicians/tech-work.js";
 import { claim, move, release, type MoveInput, type RequestActor } from "./moves.js";
@@ -12,6 +13,7 @@ import { assertCan } from "../policy/can.decorator.js";
 import { readSkip, type Skip } from "../policy/skip.js";
 import { overDebtLimit } from "../wallet/wallet.js";
 import { staffMoneyView } from "../jobs/jobs.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 
 const SUMMARY = { id: true, code: true, type: true, category: true, os: true, tool: true, description: true, createdAt: true, isSample: true,
   escalationNote: true, priority: true, urgent: true, urgentUntil: true,
@@ -27,6 +29,7 @@ function toSummary(names: Map<string, string>) {
 }
 
 @Controller()
+@OpenInside()
 @UseGuards(TechWorkGuard)
 export class QueueController {
   @Get("queue")
@@ -76,6 +79,7 @@ export async function requestActor(user: { id: string; role?: string | null }, r
 
 /** Assignee (approved technician) or admin. Contact details are returned here only, and each view is audited. */
 @Controller("requests")
+@OpenInside()
 export class RequestDetailController {
   /** The request, if this person may see it; `closed`: the job is over for its technician, so contact details are for staff only. */
   private async visible(id: string, s: UserSession) {
@@ -90,7 +94,7 @@ export class RequestDetailController {
   async detail(@Param("id", ParseUUIDPipe) id: string, @Session() s: UserSession, @Req() req: Request) {
     const { actor, r, closed } = await this.visible(id, s);
     await writeAudit({ action: "request.viewed", actorId: actor.id, target: r.id, ip: req.ip ?? null });
-    await prisma.staffMessage.updateMany({ where: { userId: actor.id, target: r.id, readAt: null }, data: { readAt: new Date() } }); // whoever has the request open has seen its messages
+    if (!insideNow()) await prisma.staffMessage.updateMany({ where: { userId: actor.id, target: r.id, readAt: null }, data: { readAt: new Date() } }); // whoever has the request open has seen its messages, but not an owner in their account
     const assignee = r.assigneeId ? await prisma.user.findUnique({ where: { id: r.assigneeId }, select: { id: true, name: true } }) : null;
     const customerDevices = r.customerId && !closed ? await prisma.customerDevice.findMany({ where: { userId: r.customerId }, orderBy: { createdAt: "asc" } }) : undefined;
     const customerUsername = actor.kind === "admin" && r.customerId

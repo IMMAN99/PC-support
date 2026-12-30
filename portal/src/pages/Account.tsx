@@ -17,9 +17,9 @@ export function Account() {
   return (
     <main className="form">
       <h1>اطلاعات من</h1>
-      {first && <div className={me.numberNeeded ? "note" : "note ok"} role="status">{me.numberNeeded ? "برای شروع کار، اول شمارهٔ موبایلت را تأیید کن. تا آن موقع بخش‌های کاری بسته است."
+      {first && <div className={me.numberNeeded ? "note" : "note ok"} role="status">{me.numberNeeded && me.inside ? "این شخص هنوز شمارهٔ موبایلش را تأیید نکرده؛ تا آن موقع بخش‌های کاری او بسته است." : me.numberNeeded ? "برای شروع کار، اول شمارهٔ موبایلت را تأیید کن. تا آن موقع بخش‌های کاری بسته است."
         : <>شماره‌ات تأیید شد. <Link to="/admin/start">رفتن به کارها</Link></>}</div>}
-      {first && <Card title="موبایل" icon="phone"><MobileSection open={mobileOpen} onOpen={() => setMobileOpen(true)} onClose={() => setMobileOpen(false)} quiet /></Card>}
+      {first && !me.inside && <Card title="موبایل" icon="phone"><MobileSection open={mobileOpen} onOpen={() => setMobileOpen(true)} onClose={() => setMobileOpen(false)} quiet /></Card>}
       <Card title="نام" icon="user">
         <p>{faDigits(me.name)}</p>
         {me.role === "technician" && <p className="muted small">برای اصلاح نام درخواست اصلاح بفرست.</p>}

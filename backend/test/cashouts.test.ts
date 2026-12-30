@@ -134,6 +134,7 @@ describe("cash-outs", () => {
     assert.ok(!JSON.stringify((await support.agent.get(`/api/admin/credits/${c.userId}`)).body).includes(phoneNumber!));
     assert.ok(!JSON.stringify((await billing.agent.get("/api/admin/cashouts")).body).includes(phoneNumber!));
     const bal = await support.agent.get(`/api/admin/credits/${c.userId}`);
+    assert.deepEqual([bal.body.isOwner, bal.body.banned], [false, false]); // the page leaves out «ورود به حساب» for these
     assert.equal(bal.status, 200);
     assert.ok(!JSON.stringify(bal.body).includes(VALID_SHEBA));
     assert.equal((await support.agent.get("/api/admin/cashouts")).status, 403);

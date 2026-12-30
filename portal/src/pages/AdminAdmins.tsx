@@ -4,6 +4,7 @@ import { usePermissions, useSession } from "../session";
 import { ErrorNote, Icon, useAction, useConfirm } from "../components/ui";
 import { STAFF_ROLE } from "../fa";
 import { DeskNumber, RecoverCode } from "../components/RecoverCode";
+import { EnterAccount } from "../components/Inside";
 
 interface StaffRow { userId: string; name: string; roles: string[]; isOwner?: boolean }
 
@@ -73,7 +74,7 @@ export function AdminAdmins() {
       <div className="card table-wrap"><table className="cards-on-phone pv-table">
         <thead><tr><th>نام</th><th>ایمیل</th><th>TOTP</th><th>موبایل</th><th>وضعیت</th><th>ساخت</th><th></th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.id}>
-          <td data-label="نام" className="user-text">{r.name}{r.isOwner ? " (مالک)" : r.isAdmin ? " (مدیر کل)" : ""}{r.id === me?.id && " (خودت)"}</td><td data-label="ایمیل" className="mono">{r.email}</td>
+          <td data-label="نام" className="user-text">{r.name}{r.isOwner ? " (مالک)" : r.isAdmin ? " (مدیر کل)" : ""}{r.id === me?.id && " (خودت)"}{!r.banned && !r.isOwner && <> <EnterAccount id={r.id} name={r.name} /></>}</td><td data-label="ایمیل" className="mono">{r.email}</td>
           <td data-label="TOTP">{r.twoFactorEnabled ? "فعال" : "فعال نشده"}</td><td data-label="موبایل">{r.phoneConfirmed ? "تأیید شده" : <span title="تا شماره‌اش را تأیید نکند بخش‌های کاری برایش بسته است">شماره تأیید نشده</span>}</td><td data-label="وضعیت">{r.banned ? "غیرفعال" : "فعال"}</td><td data-label="ساخت">{faDate(r.createdAt)}</td>
           <td data-label="">{!r.banned && !r.isOwner && (!r.isAdmin || me?.isOwner) && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={async () => {
             if (await confirm({ title: `دسترسی مدیر «${r.name}» برداشته و حسابش غیرفعال شود؟`, confirmLabel: "برداشتن دسترسی", destructive: true })) void act.run(async () => { await api(`/api/admin/admins/${r.id}`, { method: "DELETE" }); await load(); });

@@ -1,11 +1,12 @@
 import { AdminSubscriptionsController } from "./plans/admin-subscriptions.controller.js";
 import { CustomerPlanController } from "./plans/customer-plan.controller.js";
 import { Module } from "@nestjs/common";
-import { APP_GUARD } from "@nestjs/core";
+import { APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AuthGuard, AuthModule } from "@thallesp/nestjs-better-auth";
 import { auth } from "./auth/auth.js";
 import { FullSignInGuard } from "./auth/full-sign-in.guard.js";
+import { InsideInterceptor } from "./audit/inside.interceptor.js";
 import { config } from "./config.js";
 import { HealthController } from "./health/health.controller.js";
 import { MeController } from "./admin/me.controller.js";
@@ -56,7 +57,7 @@ import { AdminPayoutsController, AdminWalletsController } from "./wallet/admin-w
     ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 120 }], skipIf: () => !config.authRateLimit }),
   ],
   // In this order: the request limit; a session, unless the route is @AllowAnonymous(); a full sign-in, unless it is @AnySignIn().
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, { provide: APP_GUARD, useClass: AuthGuard }, { provide: APP_GUARD, useClass: FullSignInGuard }],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, { provide: APP_GUARD, useClass: AuthGuard }, { provide: APP_GUARD, useClass: FullSignInGuard }, { provide: APP_INTERCEPTOR, useClass: InsideInterceptor }],
   controllers: [
     HealthController, MeController, SecurityController, PoliciesController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,

@@ -49,7 +49,7 @@ export class PortalLinkController {
     try {
       const headers = fromNodeHeaders(req.headers);
       const session = s ? await auth.api.getSession({ headers }) : null;
-      if (session) page.hash = `signin=${(await auth.api.generateOneTimeToken({ headers })).token}.${s}`;
+      if (session && !(session.session as { impersonatedBy?: string | null }).impersonatedBy) page.hash = `signin=${(await auth.api.generateOneTimeToken({ headers })).token}.${s}`;
     } catch (e) { console.error("portal link failed:", e instanceof Error ? e.name : "error"); }   // no ticket: the portal asks for the normal sign-in
     return goTo(page);
   }

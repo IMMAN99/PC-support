@@ -50,6 +50,7 @@ export async function send<T>(path: string, init: RequestInit & { json?: unknown
   const text = await res.text();
   const body = text ? safeJson(text) : null;
   if (!res.ok) {
+    if (res.status === 401 && path !== "/api/me") window.dispatchEvent(new Event("signed-out"));   // heard by InsideBar, which asks /api/me itself
     const b = body as { message?: unknown; code?: string } | null;
     // Better Auth sends {code, message: English text}; our own API sends the code in `message`.
     const code = typeof b?.code === "string" ? b.code : typeof b?.message === "string" ? b.message : `HTTP_${res.status}`;

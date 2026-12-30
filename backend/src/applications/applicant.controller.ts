@@ -7,15 +7,18 @@ import { checkPassword } from "../auth/check-password.js";
 import { parse } from "../auth/proofs.js";
 import { config } from "../config.js";
 import * as svc from "./applicant.service.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 
 /** The signed-in person's own application. They stay a customer until it is approved (transitions.ts); office staff don't have one. */
 @Controller("applications/me")
+@OpenInside()
 @Roles(["customer", "technician"])
 export class ApplicantController {
   @Get()
   get(@Session() s: UserSession) { return svc.overview(s.user.id); }
 
   @Post("start")
+  @OpenInside(false) // accepts the rules too
   @HttpCode(201)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   async start(@Session() s: UserSession, @Body() body: { acceptTerms?: unknown; acceptPrivacy?: unknown }, @Req() req: Request) { return { status: (await svc.start(s.user.id, body, req.ip ?? null)).status }; }
@@ -36,10 +39,12 @@ export class ApplicantController {
   async remove(@Session() s: UserSession, @Param("id", ParseUUIDPipe) id: string) { await svc.deleteDocument(s.user.id, id); }
 
   @Post("declarations")
+  @OpenInside(false) // rules are accepted, and an application is sent, only by the person
   @HttpCode(204)
   async declarations(@Session() s: UserSession, @Body("keys") keys: unknown) { await svc.acceptDeclarations(s.user.id, keys); }
 
   @Post("submit")
+  @OpenInside(false)
   @HttpCode(200)
   async submit(@Session() s: UserSession, @Body() body: { password?: unknown }, @Req() req: Request) {
     // an SMS code alone doesn't send it: with a stolen SIM somebody else could become a technician here

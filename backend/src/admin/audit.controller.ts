@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Post, Req } from 
 import { Can } from "../policy/can.decorator.js";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 import { writeAudit } from "../audit/audit.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../prisma.js";
@@ -33,6 +34,7 @@ export class AuditController {
 
   /** S-3 (spec Part S §10): filters travel in the body; their values reach no log, metric or audit row. */
   @Post("search")
+  @OpenInside()
   @Can("audit.read")
   @HttpCode(200)
   search(@Body() body: unknown, @Req() req: AdminReq) {
@@ -41,7 +43,7 @@ export class AuditController {
       const where: Prisma.Sql[] = [];
       if (set(person)) {
         const p = likePrefix(person!); // a full id is its own prefix; the audit log has no FK, so deleted accounts match too
-        where.push(Prisma.sql`(l."actorId" LIKE ${p} ESCAPE '\\' OR l.target LIKE ${p} ESCAPE '\\')`);
+        where.push(Prisma.sql`(l."actorId" LIKE ${p} ESCAPE '\\' OR l.target LIKE ${p} ESCAPE '\\' OR l.details->>'insideOf' LIKE ${p} ESCAPE '\\')`);
       }
       if (set(action)) where.push(Prisma.sql`l.action LIKE ${likePrefix(action!)} ESCAPE '\\'`);
       if (set(from)) where.push(Prisma.sql`l."createdAt" >= ${tehranDayStart(from)}::timestamp`);
@@ -54,10 +56,11 @@ export class AuditController {
         { person: set(person) ? person : undefined, action: set(action) ? action : undefined,
           from: set(from) ? from : undefined, to: set(to) ? to : undefined });
       const rows = orderedByIds(page.ids, await prisma.auditLog.findMany({ where: { id: { in: page.ids } } }));
-      const actors = await prisma.user.findMany({ where: { id: { in: rows.flatMap((r) => r.actorId ?? []) } }, select: { id: true, name: true, role: true } });
+      const insideOf = (r: { details: unknown }) => (r.details as { insideOf?: string } | null)?.insideOf; // an owner acted from inside this person's account (src/prisma.ts)
+      const people = await prisma.user.findMany({ where: { id: { in: rows.flatMap((r) => [r.actorId ?? [], insideOf(r) ?? []].flat()) } }, select: { id: true, name: true, role: true } });
       const items = rows.map((r) => {
-        const u = actors.find((a) => a.id === r.actorId);
-        return { ...r, actorName: u?.name ?? null, actorRole: u?.role ?? null };
+        const u = people.find((p) => p.id === r.actorId);
+        return { ...r, actorName: u?.name ?? null, actorRole: u?.role ?? null, insideOfName: people.find((p) => p.id === insideOf(r))?.name ?? null };
       });
       return { mode: page.mode, results: items.length, response: { items, nextCursor: page.nextCursor, total: page.total, mode: page.mode } };
     }, { validate: ({ person, action, from, to }) => {

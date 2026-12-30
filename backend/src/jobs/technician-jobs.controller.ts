@@ -12,6 +12,7 @@ import { releaseQuote } from "../credits/ledger.js";
 import { addWalletLine, lockWallet } from "../wallet/wallet.js";
 import { acceptLines, assigneeRequest, badRequest, chargeVisit, companyShare, conflict, MAX_COUNT, MAX_SERVICES, normDevice, onceKey, QUOTE_OPEN_STATUSES, quoteView, type Tx, welcomeKeys, fitsPlace, isHome } from "./jobs.js";
 import { tellDone } from "./tell-done.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 
 const isUnique = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
 
@@ -20,6 +21,7 @@ const reasonOf = (v: unknown) => { const t = typeof v === "string" ? v.trim() : 
 
 /** The assigned technician's money steps on a request (design §6.2). */
 @Controller("requests")
+@OpenInside()
 export class TechnicianJobsController {
   private async mine(id: string, s: UserSession) {
     return assigneeRequest(id, await requestActor(s.user as never, id, "requests.view_all"));

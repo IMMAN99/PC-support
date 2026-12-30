@@ -50,7 +50,7 @@ describe("admin activity-log search (S-3)", () => {
     const asTarget = rows.find((r) => r.target === t.id)!;
     assert.equal(asTarget.actorName, "Test Admin");
     assert.equal(asTarget.actorRole, "admin");
-    assert.deepEqual(Object.keys(asActor).sort(), ["actorId", "actorName", "actorRole", "action", "createdAt", "details", "id", "ip", "target"].sort());
+    assert.deepEqual(Object.keys(asActor).sort(), ["actorId", "actorName", "actorRole", "action", "createdAt", "details", "id", "insideOfName", "ip", "target"].sort());
     for (const r of rows) assert.ok(r.actorId === t.id || r.target === t.id);
   });
 

@@ -8,6 +8,7 @@ import { acceptLines, badRequest, chargeQuote, conflict, fitsPlace, isHome, line
 import { readSettings } from "../policy/load.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { holders, notify } from "../staff-messages/notify.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 
 /** One to MAX_LINES different ids. */
 const MAX_LINES = 50;
@@ -19,6 +20,7 @@ function idsOf(v: unknown): string[] {
 
 /** The customer's answer to the services of a job, some or all of them (services design §4–5; §6.4 direct pay). */
 @Controller("customer/requests/:code/services")
+@OpenInside()
 @UseGuards(CustomerGuard)
 export class CustomerServicesController {
   /** These lines of this customer's request, or 404 if one of them is not. */
@@ -112,6 +114,7 @@ export class CustomerServicesController {
   }
 
   @Post("confirm")
+  @OpenInside(false) // it pays the technician
   @HttpCode(200)
   async confirm(@Param("code") code: string, @Body() b: { ids?: unknown }, @Session() s: UserSession, @Req() req: Request) {
     const ids = idsOf(b?.ids), r = await this.mine(code, ids, s.user.id);
@@ -127,6 +130,7 @@ export class CustomerServicesController {
 
 /** Objecting to one price line: a service, or the visit cost (design §6.3). */
 @Controller("customer/requests/:code/quotes/:id")
+@OpenInside()
 @UseGuards(CustomerGuard)
 export class CustomerJobsController {
   private async mine(code: string, id: string, userId: string) {

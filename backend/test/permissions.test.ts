@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
-import { adminWithTotp, approvedTechnician, createRequest, type Agent, createAdmin, customerAgent, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signIn, signInFull, signUpTechnician,
+import { adminWithTotp, approvedTechnician, createRequest, type Agent, createAdmin, customerAgent, makeApp, makeInside, ORIGIN, PASSWORD, prisma, request, resetAll, signIn, signInFull, signUpTechnician,
   submittedTechnician, withHumanCheck } from "./helpers.js";
 
 type Persona = "anonymous" | "applicant" | "approved" | "adminNoTotp" | "admin" | "customer" | "suspended" | "revoked" | "banned" | "smsOnly";
@@ -429,6 +429,137 @@ const EXTRA: Record<string, [number, number]> = {
   "POST /api/auth/change-password":                         [400, 400],
 };
 
+/**
+ * An owner inside another account (src/auth/inside.ts). Reading is open, apart from the messages: asking for them tells the server
+ * that the person's panel is open. For every other route somebody decides here whether it is open; a new one is closed until then.
+ */
+const INSIDE: Record<string, "open" | "closed"> = {
+  "POST /api/applications/me/start":                      "closed",
+  "PUT /api/applications/me/profile":                     "open",
+  "POST /api/applications/me/documents":                  "open",
+  "DELETE /api/applications/me/documents/:id":            "open",
+  "POST /api/applications/me/declarations":               "closed",
+  "POST /api/applications/me/submit":                     "closed",
+  "POST /api/applications/me/withdraw":                   "open",
+  "POST /api/applications/me/reapply":                    "open",
+  "PUT /api/technician/profile":                          "open",
+  "POST /api/technician/change-requests":                 "open",
+  "POST /api/technician/change-requests/:id/withdraw":    "open",
+  "POST /api/admin/credits/search":                       "open",
+  "POST /api/admin/adjustments":                          "closed",
+  "POST /api/admin/adjustments/:id/approve":              "closed",
+  "POST /api/admin/adjustments/:id/reject":               "closed",
+  "POST /api/admin/cashouts/:id/prepare":                 "closed",
+  "POST /api/admin/cashouts/:id/approve":                 "closed",
+  "POST /api/admin/cashouts/:id/paid":                    "closed",
+  "POST /api/admin/cashouts/:id/reject":                  "closed",
+  "POST /api/admin/disputes/:id/approve":                 "closed",
+  "POST /api/admin/disputes/:id/reject":                  "closed",
+  "POST /api/admin/debts/:technicianId/repayment":        "closed",
+  "POST /api/admin/payouts/:id/prepare":                  "closed",
+  "POST /api/admin/payouts/:id/approve":                  "closed",
+  "POST /api/admin/payouts/:id/paid":                     "closed",
+  "POST /api/admin/payouts/:id/reject":                   "closed",
+  "PUT /api/technician/wallet/sheba":                     "closed",
+  "POST /api/technician/wallet/withdrawals":              "closed",
+  "POST /api/technician/wallet/withdrawals/:id/cancel":   "closed",
+  "POST /api/admin/prices":                               "closed",
+  "PATCH /api/admin/prices/:id":                          "closed",
+  "POST /api/admin/onsite/:id/assign":                    "open",
+  "POST /api/admin/onsite/:id/unassign":                  "open",
+  "POST /api/admin/onsite/:id/swap":                      "open",
+  "POST /api/admin/onsite/:id/schedule":                  "open",
+  "POST /api/admin/onsite/:id/to-office":                 "open",
+  "POST /api/admin/onsite/:id/address":                   "open",
+  "POST /api/admin/onsite/:id/offer-home":                "open",
+  "POST /api/admin/reservations/:id/time":                "open",
+  "POST /api/admin/reservations/:id/no-answer":           "open",
+  "POST /api/admin/applications/search":                  "open",
+  "POST /api/admin/people/search":                        "open",
+  "POST /api/admin/people/:userId/recover":               "closed",
+  "POST /api/admin/people/:userId/number":                "closed",
+  "POST /api/admin/people/:userId/number/confirm":        "closed",
+  "POST /api/admin/audit/search":                         "open",
+  "POST /api/technician/leave":                           "open",
+  "POST /api/technician/leave/:id/cancel":                "open",
+  "POST /api/technician/leave/:id/end-request":           "open",
+  "POST /api/admin/leave/:id/approve":                    "open",
+  "POST /api/admin/leave/:id/reject":                     "open",
+  "POST /api/admin/leave/:id/end/approve":                "open",
+  "POST /api/admin/leave/:id/end/reject":                 "open",
+  "POST /api/admin/change-requests/:id/approve":          "open",
+  "POST /api/admin/change-requests/:id/reject":           "open",
+  "POST /api/admin/applications/:id/open":                "open",
+  "POST /api/admin/applications/:id/approve":             "open",
+  "POST /api/admin/applications/:id/reject":              "open",
+  "POST /api/admin/applications/:id/request-info":        "open",
+  "POST /api/admin/applications/:id/suspend":             "open",
+  "POST /api/admin/applications/:id/reinstate":           "open",
+  "POST /api/admin/applications/:id/revoke":              "open",
+  "PUT /api/admin/applications/:id/interview":            "open",
+  "POST /api/admin/applications/:id/notes":               "open",
+  "POST /api/admin/technicians/:userId/senior":           "open",
+  "POST /api/admin/admins":                               "closed",
+  "DELETE /api/admin/admins/:userId":                     "closed",
+  "POST /api/requests":                                   "open",
+  "POST /api/requests/track":                             "open",
+  "POST /api/queue/:id/claim":                            "open",
+  "POST /api/requests/:id/release":                       "open",
+  "POST /api/requests/:id/handover":                      "open",
+  "POST /api/requests/:id/to-office":                     "open",
+  "POST /api/requests/:id/address":                       "open",
+  "POST /api/requests/:id/cannot-go":                     "open",
+  "POST /api/requests/:id/offer-home":                    "open",
+  "POST /api/requests/:id/phone":                         "open",
+  "POST /api/requests/:id/free-check":                    "open",
+  "POST /api/requests/:id/quote":                         "open",
+  "POST /api/requests/:id/quotes/:qid/send":              "open",
+  "POST /api/requests/:id/quotes/:qid/remove":            "open",
+  "POST /api/requests/:id/quotes/:qid/done":              "open",
+  "POST /api/requests/:id/quotes/:qid/not-done":          "open",
+  "POST /api/requests/:id/visit/happened":                "open",
+  "POST /api/requests/:id/visit/no-show":                 "open",
+  "POST /api/requests/:id/move":                          "open",
+  "POST /api/guide-questions":                            "open",
+  "POST /api/presence/heartbeat":                         "closed",
+  "GET /api/messages":                                    "closed",
+  "POST /api/messages/read-all":                          "closed",
+  "POST /api/messages/:id/read":                          "closed",
+  "PATCH /api/customer/me":                               "open",
+  "DELETE /api/customer/me":                              "closed",
+  "POST /api/customer/devices":                           "open",
+  "PATCH /api/customer/devices/:id":                      "open",
+  "DELETE /api/customer/devices/:id":                     "open",
+  "PUT /api/customer/plan/devices":                       "open",
+  "POST /api/customer/payments":                          "closed",
+  "POST /api/customer/cashouts":                          "closed",
+  "POST /api/customer/cashouts/:id/cancel":               "closed",
+  "POST /api/customer/requests/:code/notes":              "open",
+  "POST /api/customer/requests/:code/cancel":             "open",
+  "POST /api/customer/requests/:code/place":              "open",
+  "POST /api/customer/requests/:code/online":             "open",
+  "POST /api/customer/requests/:code/close":              "open",
+  "POST /api/customer/requests/:code/home":               "open",
+  "POST /api/customer/requests/:code/stay-office":        "open",
+  "POST /api/customer/requests/:code/day":                "open",
+  "POST /api/customer/requests/:code/services/accept":    "open",
+  "POST /api/customer/requests/:code/services":           "open",
+  "POST /api/customer/requests/:code/services/remove":    "open",
+  "POST /api/customer/requests/:code/services/refuse":    "open",
+  "POST /api/customer/requests/:code/services/confirm":   "closed",
+  "POST /api/customer/requests/:code/quotes/:id/dispute": "open",
+  "POST /api/admin/requests/search":                      "open",
+  "POST /api/admin/requests/:id/assign":                  "open",
+  "POST /api/admin/requests/:id/unassign":                "open",
+  "POST /api/admin/requests/:id/cancel":                  "open",
+  "POST /api/admin/requests/:id/online":                  "open",
+  "PUT /api/admin/staff/:userId/roles":                   "closed",
+  "PUT /api/admin/settings/:key":                         "closed",
+  "POST /api/account/password":                           "closed",
+  "POST /api/account/sms-step":                           "closed",
+  "DELETE /api/account/email":                            "closed",
+};
+
 /** Better Auth's own endpoints (outside Nest guards) follow the same rules. */
 const AUTH_ADMIN: Record<string, Cells> = {
   // The plugin's admin routes are refused over HTTP for everyone, even an admin with TOTP (audit C-01).
@@ -459,6 +590,17 @@ const expectedStatus = (route: string, persona: Persona, cells: Cells): number =
   if (persona === "suspended" || persona === "revoked") return EXTRA[route][1];
   return cells[persona];
 };
+
+/** One call with a body that fits no route, so an allowed one ends in the validation. */
+function call(agent: Agent, route: string) {
+  const [method, template] = route.split(" ");
+  const path = template.replace(":key", "terms").replace(/:(id|qid|userId)/g, () => randomUUID());
+  const req = method === "GET" ? agent.get(path) : method === "PUT" ? agent.put(path).send({ userId: "x" })
+    : method === "PATCH" ? agent.patch(path).send({ userId: "x" })
+    : method === "DELETE" ? agent.delete(path) : agent.post(path).send({ userId: "x" });
+  if (HUMAN_CHECKED.has(route)) withHumanCheck(req); // without the header these answer 400 before any other check
+  return req.set("Origin", ORIGIN);
+}
 
 describe("permission matrix", () => {
   let app: INestApplication;
@@ -505,15 +647,9 @@ describe("permission matrix", () => {
     for (const persona of PERSONAS) {
       const want = expectedStatus(route, persona, expected);
       it(`${route} as ${persona} → ${want}`, async () => {
-        const [method, template] = route.split(" ");
-        const path = template.replace(":key", "terms").replace(/:(id|qid|userId)/g, () => randomUUID());
         const agent = persona === "customer" ? (await customerAgent(app)).agent // fresh each time: DELETE /customer/me ends it
           : persona === "applicant" && route === "DELETE /api/customer/me" ? await signUpTechnician(app, "applicant-leaves@example.test") : agents[persona];
-        const req = method === "GET" ? agent.get(path) : method === "PUT" ? agent.put(path).send({ userId: "x" })
-          : method === "PATCH" ? agent.patch(path).send({ userId: "x" })
-          : method === "DELETE" ? agent.delete(path) : agent.post(path).send({ userId: "x" });
-        if (HUMAN_CHECKED.has(route)) withHumanCheck(req); // without the header these answer 400 before any other check
-        const res = await req.set("Origin", ORIGIN);
+        const res = await call(agent, route);
         assert.equal(res.status, want, JSON.stringify(res.body));
       });
     }
@@ -604,6 +740,60 @@ describe("permission matrix", () => {
       assert.equal((await c.agent.get(`/api/customer/requests/${r.code}`)).status, 200);
       assert.equal((await c.agent.post(`/api/customer/requests/${r.code}/cancel`).set("Origin", ORIGIN).send({})).status, 200);
       assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).status, "cancelled");
+    });
+  });
+
+  describe("an owner inside another account", () => {
+    type Holder = "applicant" | "approved" | "admin";
+    const inside = {} as Record<Holder, Agent>;
+    let ownerId: string;
+    /** Whose account reaches the route, so that an open one gets as far as it does for that person. */
+    const holderOf = (route: string): Holder => /\/api\/(admin|dev)\//.test(route) ? "admin" : /\/api\/(customer|applications)\//.test(route) ? "applicant" : "approved";
+
+    before(async () => {
+      await adminWithTotp(app, "inside-owner@example.test");
+      ownerId = (await prisma.user.update({ where: { email: "inside-owner@example.test" }, data: { isOwner: true } })).id;
+      inside.admin = (await adminWithTotp(app, "inside-admin@example.test")).agent;
+      inside.approved = (await approvedTechnician(app, agents.admin, "inside-tech@example.test")).agent;
+      inside.applicant = await signUpTechnician(app, "inside-applicant@example.test");
+      for (const agent of Object.values(inside)) await makeInside((await agent.get("/api/me")).body.id, ownerId);
+    });
+
+    it("a new route needs a row here", () => {
+      assert.deepEqual(Object.keys(INSIDE).sort(), Object.keys(MATRIX).filter((r) => !r.startsWith("GET ") || r === "GET /api/messages").sort());
+    });
+
+    for (const [route, access] of Object.entries(INSIDE)) {
+      it(`${route} → ${access}`, async () => {
+        const holder = holderOf(route), res = await call(inside[holder], route);
+        if (access === "closed") assert.deepEqual([res.status, res.body.message], [403, "INSIDE_CLOSED"]);
+        else assert.equal(res.status, MATRIX[route][holder], JSON.stringify(res.body)); // the same answer as for the person
+      });
+    }
+
+    it("/api/me says until when, and asks for nothing that the person still has to do", async () => {
+      const c = await customerAgent(app); // no name yet
+      const own = (await c.agent.get("/api/me")).body;
+      assert.deepEqual([own.inside, own.nameNeeded], [null, true]);
+      await makeInside(c.userId, ownerId);
+      const { createdAt } = await prisma.session.findFirstOrThrow({ where: { userId: c.userId } });
+      const me = (await c.agent.get("/api/me")).body;
+      assert.deepEqual([me.id, me.inside, me.more, me.setup, me.nameNeeded],
+        [c.userId, { until: new Date(createdAt.getTime() + 30 * 60_000).toISOString() }, false, false, false]);
+      const { phoneNumber } = await prisma.user.findUniqueOrThrow({ where: { email: "inside-tech@example.test" } });
+      const sms = await customerAgent(app, phoneNumber!); // a worker's sign-in with one proof
+      assert.equal((await sms.agent.get("/api/me")).body.more, true);
+      await makeInside(sms.userId, ownerId);
+      assert.equal((await sms.agent.get("/api/me")).body.more, false);
+    });
+
+    it("the website's one-time link gives nothing from inside", async () => {
+      const c = await customerAgent(app), link = () => c.agent.get("/api/portal-link").query({ to: "/customer", state: "s".repeat(32) });
+      assert.match((await link()).text, /#signin=/);
+      await makeInside(c.userId, ownerId);
+      const res = await link();
+      assert.equal(res.status, 200);
+      assert.doesNotMatch(res.text, /signin/);
     });
   });
 });
