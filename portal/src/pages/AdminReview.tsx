@@ -1,3 +1,4 @@
+import { RecoverCode } from "../components/RecoverCode";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { usePermissions } from "../session";
@@ -147,6 +148,8 @@ export function AdminReview() {
           })}>{d.user.isSenior ? "برداشتن سطح ارشد" : "ارشد کردن"}</button>
         </div>}
       </Card>}
+
+      {can("accounts.recover") && ["approved", "suspended", "revoked"].includes(a.status) && <RecoverCode people={[{ id: a.userId, name: d.user.name }]} />}
 
       <Card title="یادداشت‌های داخلی" icon="inbox">
         <p className="muted small">فقط مدیرها می‌بینند.</p>

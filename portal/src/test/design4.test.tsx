@@ -193,7 +193,7 @@ describe("entry page (DES-24, DES-25, DES-26)", () => {
   });
   it("the entry pages explain the portal beside the form", async () => {
     me = null;
-    show("/forgot");
+    show("/recover");
     expect(await screen.findByRole("heading", { level: 1, name: /پشتیبان پی‌سی/ })).toBeInTheDocument();
     expect(screen.getByText(/هدف ما پاسخ تا ۱۵ دقیقه است/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "فراموشی رمز عبور" })).toBeInTheDocument();

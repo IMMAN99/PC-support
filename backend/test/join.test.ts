@@ -173,9 +173,11 @@ describe("joining as a technician from a customer account", () => {
     assert.equal((await agent.get("/api/me")).body.email, "old-link@example.test");
     assert.equal((await signIn(app, "old-link@example.test")).status, 200);
 
-    await withHumanCheck(http().post("/api/auth/request-password-reset")).set("Origin", ORIGIN).send({ email: "old-reset@example.test", redirectTo: "http://127.0.0.1:5173/reset" });
-    const token = (await lastOutbox("old-reset@example.test", "email", /reset-password/)).body.match(/reset-password\/([^?\s]+)/)![1];
-    assert.equal((await http().post("/api/auth/reset-password").set("Origin", ORIGIN).send({ token, newPassword: "a-new-long-password-9" })).status, 200);
+    const lost = request.agent(app.getHttpServer());
+    await lost.post("/api/auth/reset/start").set("Origin", ORIGIN).send({ name: "old-reset@example.test" });
+    await withHumanCheck(lost.post("/api/auth/reset/send")).set("Origin", ORIGIN).send({ way: "email" });
+    await lost.post("/api/auth/reset/prove").set("Origin", ORIGIN).send({ way: "email", value: (await lastOutbox("old-reset@example.test", "email", /کد/)).body.match(/\d{6}/)![0] });
+    assert.equal((await lost.post("/api/auth/reset/finish").set("Origin", ORIGIN).send({ password: "a-new-long-password-9" })).status, 200);
     assert.equal((await signIn(app, "old-reset@example.test", "a-new-long-password-9")).status, 200);
   });
 

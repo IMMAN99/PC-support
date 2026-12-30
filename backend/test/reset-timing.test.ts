@@ -33,9 +33,11 @@ describe("password reset timing with a slow mail server", () => {
   after(async () => { await app.close(); smtp.close(); });
 
   it("a known email answers without waiting for the mail to be sent", async () => {
-    const ask = async (email: string) => {
+    const ask = async (name: string) => {
+      const a = request.agent(app.getHttpServer());
+      await a.post("/api/auth/reset/start").set("Origin", ORIGIN).send({ name });
       const t = performance.now();
-      const r = await withHumanCheck(request(app.getHttpServer()).post("/api/auth/request-password-reset")).set("Origin", ORIGIN).send({ email, redirectTo: `${ORIGIN}/reset` });
+      const r = await withHumanCheck(a.post("/api/auth/reset/send")).set("Origin", ORIGIN).send({ way: "email" });
       assert.equal(r.status, 200);
       return performance.now() - t;
     };

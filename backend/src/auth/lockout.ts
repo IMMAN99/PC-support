@@ -68,9 +68,9 @@ export async function recordFailure(kind: LockKind, key: string, ip: string | nu
   for (const scope of locks) console.error(`ALERT: account locked (${kind.name}, ${scope})`);
 }
 
-/** Operator unlock (CLI): failures before this row are ignored for the account's sign-in and second step. */
+/** Operator unlock (CLI): failures before this row are ignored for the account's sign-in, second step and forgotten password. */
 export async function unlockAccount(userId: string): Promise<void> {
-  for (const kind of ["login", "second"]) {
+  for (const kind of ["login", "second", "reset", "person"]) {
     await prisma.auditLog.create({ data: { action: UNLOCKED, target: lockKey(kind, userId), details: { by: "cli" } } });
   }
 }

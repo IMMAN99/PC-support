@@ -108,7 +108,9 @@ Make a backup (§5) **before** `npm run db:migrate`. If `npm test` shows `# fail
 | «چند درخواست پشت‌سرهم فرستادی…» | Rate limit (5 requests a minute). Wait a minute |
 | API window shows `DATABASE_URL` or connection errors | Check `backend\.env` and that PostgreSQL runs |
 | A page asks to prove who you are again | Sign in with the password and the second step: the app's code, an SMS code (not for owners) or a backup code |
-| A technician forgot their password | Portal sign-in page → «رمزم را فراموش کرده‌ام». In development the link appears in «پیام‌های آزمایشی» |
+| Somebody forgot their password | Portal sign-in page → «رمزم را فراموش کرده‌ام»: a code by SMS, email or the authenticator app, then a new password. An owner needs the app **and** the email. In development the codes appear in «پیام‌های آزمایشی» |
+| A technician or a staff member has no way to a new password (no email and no app, so the SMS code alone is refused) | They come in person. An admin checks who they are and makes a one-time code: for a technician on the page of the application, for staff on «مدیرها» → «کد بازیابی حضوری». Only an owner can do it for an admin. The code changes only the password: signing in still needs the SMS code or the app, so somebody who has lost the phone number too can't get in this way |
+| An owner can't reset the password | On the server: `npm run recover-account -- <email, username or mobile>`. It prints a code that works once, for 15 minutes, on the «فراموشی رمز عبور» page under «کد حضوری دارم». The owner still needs the app to sign in |
 | Badge shows a technician online who left | It drops out by itself 2 minutes after their portal page closed |
 | `npm test` fails | Don't change anything; copy the last 30 lines and send them to me |
 

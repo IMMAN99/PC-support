@@ -154,31 +154,20 @@ describe("account: email, mobile, password", () => {
     const t = await technician();
     const thief = (await signInFull(app, t.email)).agent;
     assert.equal((await thief.get("/api/me")).status, 200);
-    const req = await post(request.agent(app.getHttpServer()), "/request-password-reset", { email: t.email, redirectTo: `${ORIGIN}/reset` });
-    assert.equal(req.status, 200, JSON.stringify(req.body));
-    const token = (await lastOutbox(t.email, "email", /reset-password\//)).body.match(/reset-password\/([^?\s/]+)/)![1];
-    const done = await post(request.agent(app.getHttpServer()), "/reset-password", { newPassword: NEW_PASSWORD, token });
+    const lost = request.agent(app.getHttpServer());
+    await post(lost, "/reset/start", { name: t.email });
+    await post(lost, "/reset/send", { way: "email" });
+    await post(lost, "/reset/prove", { way: "email", value: (await lastOutbox(t.email, "email", /کد/)).body.match(/\d{6}/)![0] });
+    const done = await post(lost, "/reset/finish", { password: NEW_PASSWORD });
     assert.equal(done.status, 200, JSON.stringify(done.body));
     assert.equal((await thief.get("/api/me")).status, 401);
     assert.equal((await t.agent.get("/api/me")).status, 401);
     assert.equal((await signInFull(app, t.email, NEW_PASSWORD)).status, 200);
   });
 
-  it("password reset request: an unknown email gets the same status and body as a known one, and no message (audit F-26)", async () => {
-    const t = await technician();
-    const ask = (email: string) => post(request.agent(app.getHttpServer()), "/request-password-reset", { email, redirectTo: `${ORIGIN}/reset` });
-    const known = await ask(t.email);
-    const unknown = await ask("nobody-here@example.test");
-    assert.equal(known.status, 200, JSON.stringify(known.body));
-    assert.deepEqual({ status: unknown.status, body: unknown.body }, { status: known.status, body: known.body });
-    await lastOutbox(t.email, "email", /reset-password\//); // sent in the background, after the answer
-    assert.equal(await prisma.devOutbox.count({ where: { recipient: "nobody-here@example.test" } }), 0);
-    assert.equal(await prisma.devOutbox.count({ where: { recipient: t.email, subject: "بازیابی رمز عبور پشتیبان پی‌سی" } }), 1);
-  });
-
   it("email-otp sign-in, verification and password endpoints are blocked", async () => {
     const anon = request.agent(app.getHttpServer());
-    for (const path of ["/email-otp/send-verification-otp", "/email-otp/verify-email", "/email-otp/check-verification-otp",
+    for (const path of ["/request-password-reset", "/email-otp/send-verification-otp", "/email-otp/verify-email", "/email-otp/check-verification-otp",
       "/email-otp/request-password-reset", "/email-otp/reset-password", "/sign-in/email-otp", "/forget-password/email-otp"]) {
       const res = await post(anon, path, { email: "t1@example.test", type: "sign-in", otp: "123456", password: PASSWORD });
       assert.equal(res.status, 403, path);

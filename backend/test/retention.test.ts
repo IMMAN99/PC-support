@@ -420,7 +420,12 @@ describe("retention: abandoned applications, deleted customers' open requests, e
       { id: "v-old", identifier: "a", value: "1", expiresAt: ago(1) },
       { id: "v-new", identifier: "b", value: "2", expiresAt: new Date(Date.now() + DAY) }] });
     const liveBefore = await prisma.session.count({ where: { userId: live.userId } });
+    for (const [k, ms] of [["old", -1000], ["new", 60_000]] as const) {
+      await prisma.signInTry.create({ data: { id: `try-${k}`, kind: "reset", name: "x", expiresAt: new Date(Date.now() + ms) } });
+      await prisma.accountRecovery.create({ data: { id: `rec-${k}`, userId: live.userId, codeHash: "x", byId: "x", reason: "x", expiresAt: new Date(Date.now() + ms) } });
+    }
     const res = await pruneExpiredAuth();
+    assert.deepEqual([(await prisma.signInTry.findMany({ where: { id: { startsWith: "try-" } } })).map((r) => r.id), (await prisma.accountRecovery.findMany()).map((r) => r.id)], [["try-new"], ["rec-new"]]);
     assert.ok(res.sessions >= 1);
     assert.equal(res.verifications, 1);
     assert.equal(await prisma.session.count({ where: { userId: c.userId } }), 0);

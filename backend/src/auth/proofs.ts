@@ -1,7 +1,8 @@
 import { prisma } from "../prisma.js";
 
-/** What a sign-in can prove (claude/Poshtiban_PC_One_Account_Login_Design.md §4). "link": the mail that confirms a new technician's address. */
-export const PROOFS = ["password", "app", "backup", "sms", "email", "link"] as const;
+/** What a sign-in can prove (claude/Poshtiban_PC_One_Account_Login_Design.md §4). "link": the mail that confirms a new technician's address.
+ *  "recovered": the email code was the second step of the first sign-in after a reset; only login.ts writes it. */
+export const PROOFS = ["password", "app", "backup", "sms", "email", "link", "recovered"] as const;
 export type Proof = (typeof PROOFS)[number];
 export type Account = {
   /** Has, or had, access to work pages: staff, and technicians from approval on. An applicant isn't one yet. */
@@ -21,7 +22,7 @@ export function next(a: Account, given: readonly Proof[]): Next {
     password: given.includes("password"),
     app: a.app && reset !== "app" && (given.includes("app") || given.includes("backup")),
     sms: a.phone && reset !== "sms" && given.includes("sms"),
-    email: !!reset && reset !== "email" && given.includes("email"),
+    email: !a.owner && (given.includes("recovered") || (!!reset && reset !== "email" && given.includes("email"))),
   };
   const app: Proof[] = a.app && reset !== "app" ? ["app", "backup"] : [], sms: Proof[] = a.phone && reset !== "sms" ? ["sms"] : [];
   const email: Proof[] = a.email && reset && reset !== "email" ? ["email"] : [];

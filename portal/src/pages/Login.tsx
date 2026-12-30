@@ -5,8 +5,8 @@ import { homeFor, useSession, type Me } from "../session";
 import { CodeInput, ErrorNote, useAction } from "../components/ui";
 import { EntryLayout } from "../components/Entry";
 
-type Way = "sms" | "password" | "app" | "backup";
-type Answer = { done: boolean; ways?: Way[]; phone?: string };
+type Way = "sms" | "password" | "app" | "backup" | "email";
+type Answer = { done: boolean; ways?: Way[]; phone?: string; reset?: "sms" | "app" };
 
 /** The page asked for before signing in, only when it is a page of this portal. */
 export function nextPage(next: string | null): string | null {
@@ -25,6 +25,11 @@ const TEXT: Record<string, string> = {
   WRONG_CODE: "کد درست نیست یا وقتش تمام شده؛ دوباره امتحان کن.",
   TOO_MANY_CODES: "تعداد درخواست کد زیاد شد؛ کمی بعد دوباره امتحان کن.",
 };
+/** After a reset the same way is no second proof; the server then offers an email code. */
+const AFTER_RESET = {
+  sms: "رمزت را با پیامک عوض کردی؛ برای این ورود، کد برنامه یا ایمیل لازم است.",
+  app: "رمزت را با کد برنامه عوض کردی؛ برای این ورود، کد پیامکی یا ایمیل لازم است.",
+};
 /** The way the page opens with: the app, else an SMS code (not everybody has a password). */
 const firstOf = (ways: Way[]): Way => (["app", "sms"] as const).find((w) => ways.includes(w)) ?? ways[0];
 
@@ -40,7 +45,8 @@ export function Login() {
   const [way, setWay] = useState<Way>("password");
   const [phone, setPhone] = useState("");
   const [value, setValue] = useState("");
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<Way | null>(null);   // where the last code went
+  const [reset, setReset] = useState<Answer["reset"]>();
   const [second, setSecond] = useState(false);
   const [wait, setWait] = useState(0);
   const [again, setAgain] = useState(false);   // back at the name: focus goes there, but never on the first load
@@ -77,13 +83,13 @@ export function Login() {
       return;
     }
     const list = a.ways ?? [], w = firstOf(list);
-    setWays(list); setSecond(isSecond); setSent(false); setWait(0); setValue(""); setWay(w);
+    setWays(list); setSecond(isSecond); setReset(a.reset); setSent(null); setWait(0); setValue(""); setWay(w);
     if (a.phone) setPhone(a.phone);
-    if (w === "sms") await send();
+    if (w === "sms" || w === "email") await send(w);
   }
-  async function send() {
-    setSent(true);   // also when it fails: the person then decides, no second try by itself
-    await api("/api/auth/login/send", { humanCheck: true, method: "POST", json: { way: "sms" } });
+  async function send(w: Way) {
+    setSent(w);   // also when it fails: the person then decides, no second try by itself
+    await api("/api/auth/login/send", { humanCheck: true, method: "POST", json: { way: w } });
     setWait(RESEND_SECONDS); setValue("");
   }
   async function onName(e: FormEvent) {
@@ -99,7 +105,7 @@ export function Login() {
   }
   function choose(w: Way) {
     setWay(w); setValue(""); setError(null);
-    if (w === "sms" && !sent) void step(send);
+    if ((w === "sms" || w === "email") && sent !== w) { setWait(0); void step(() => send(w)); }
   }
   async function other() {
     setWays([]); setName(""); setAgain(true); setValue(""); setError(null); setWait(0);
@@ -128,6 +134,7 @@ export function Login() {
         </form>
       )) : (
         <form key={way} onSubmit={onProof} className="card">
+          {reset && <p className="note">{AFTER_RESET[reset]}</p>}
           {way === "password" && <>
             {/* for the browser's password manager: which account this password belongs to */}
             <input type="text" name="username" autoComplete="username" value={name} readOnly hidden />
@@ -139,21 +146,23 @@ export function Login() {
             {wait > 0 && <p className="small">کد به <span className="mono">{phone.includes("*") ? phone.replace("***", "•••") : `${phone.slice(0, 4)}•••${phone.slice(7)}`}</span> فرستاده شد.</p>}
           </>}
           {way === "app" && <p className="lead">کد ۶ رقمی برنامهٔ کدساز (Authenticator) را بنویس.</p>}
-          {(way === "sms" || way === "app") && <CodeInput value={value} onChange={setValue} autoFocus />}
+          {way === "email" && <p className="lead">کد ۶ رقمی را که به ایمیلت فرستاده شد بنویس.</p>}
+          {(way === "sms" || way === "app" || way === "email") && <CodeInput value={value} onChange={setValue} autoFocus />}
           {way === "backup" && <label className="field"><span>کد پشتیبان</span>
             <input type="text" dir="ltr" autoComplete="off" spellCheck={false} required maxLength={64} autoFocus value={value} onChange={(e) => setValue(e.target.value)} /></label>}
           {note}
-          <button className="btn-primary block" disabled={busy || ((way === "sms" || way === "app") && value.length < 6)}>{way === "password" ? "ورود" : "تأیید"}</button>
+          <button className="btn-primary block" disabled={busy || ((way === "sms" || way === "app" || way === "email") && value.length < 6)}>{way === "password" ? "ورود" : "تأیید"}</button>
           <div className="row">
-            {way === "sms" && <button type="button" className="btn-ghost" disabled={busy || wait > 0} onClick={() => void step(send)}>
+            {(way === "sms" || way === "email") && <button type="button" className="btn-ghost" disabled={busy || wait > 0} onClick={() => void step(() => send(way))}>
               {wait > 0 ? `ارسال دوباره (${faDigits(wait)} ثانیه)` : "ارسال دوباره"}</button>}
             {link("password", "با رمز وارد می‌شوم")}
             {link("app", "کد برنامه را می‌نویسم")}
             {link("sms", second ? "کد را پیامک کن" : "با کد پیامکی وارد می‌شوم")}
+            {link("email", "کد را ایمیل کن")}
             {link("backup", "کد پشتیبان دارم")}
             <button type="button" className="btn-ghost" onClick={() => void other()}>نام دیگری</button>
           </div>
-          {way === "password" && <p className="small"><Link to="/forgot">رمزم را فراموش کرده‌ام</Link></p>}
+          {way === "password" && <p className="small"><Link to="/recover" state={{ name }}>رمزم را فراموش کرده‌ام</Link></p>}
         </form>
       )}
     </EntryLayout>

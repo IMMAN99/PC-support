@@ -11,10 +11,11 @@ describe("dev outbox in development", () => {
 
   it("captures a password-reset email instead of sending it", async () => {
     const { agent } = await adminWithTotp(app, "dev-admin@example.test");
-    const res = await withHumanCheck(request(app.getHttpServer()).post("/api/auth/request-password-reset")).set("Origin", ORIGIN)
-      .send({ email: "dev-admin@example.test", redirectTo: "http://127.0.0.1:5173/reset" });
+    const lost = request.agent(app.getHttpServer());
+    await lost.post("/api/auth/reset/start").set("Origin", ORIGIN).send({ name: "dev-admin@example.test" });
+    const res = await withHumanCheck(lost.post("/api/auth/reset/send")).set("Origin", ORIGIN).send({ way: "email" });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    await lastOutbox("dev-admin@example.test", "email", /reset/); // sent in the background, after the answer
+    await lastOutbox("dev-admin@example.test", "email", /کد/); // sent in the background, after the answer
     const box = await agent.get("/api/dev/outbox");
     assert.equal(box.status, 200);
     assert.ok(box.body.some((m: { recipient: string; channel: string }) => m.recipient === "dev-admin@example.test" && m.channel === "email"));

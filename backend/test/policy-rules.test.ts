@@ -156,9 +156,9 @@ describe("policy rules", () => {
     for (const a of ACTIONS) assert.equal(decide(RULES, ctx([], a)).allowed, false, a);
   });
 
-  it("only md may grant roles, edit settings or manage admins", () => {
+  it("only md may grant roles, edit settings, manage admins or give a way back in", () => {
     const others: StaffRole[] = ["head_of_ops", "dispatcher", "support", "quality_trust", "recruiter_training", "finance_manager", "billing", "product_tech", "growth", "city_lead"];
-    for (const a of ["staff.grant_role", "settings.edit", "staff.manage_admins"] as Action[])
+    for (const a of ["staff.grant_role", "settings.edit", "staff.manage_admins", "accounts.recover"] as Action[])
       assert.equal(decide(RULES, ctx(others, a, grant([], "support"))).allowed, false, a);
   });
 });
