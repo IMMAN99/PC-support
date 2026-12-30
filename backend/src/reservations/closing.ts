@@ -27,7 +27,7 @@ export async function bookedIn(closing: string, now = new Date()): Promise<numbe
 async function markClosed(tx: Tx, closed: string[], now: Date, freed: Date[], actorId: string | null): Promise<void> {
   const all = (await booked(tx, now)).filter((r) => isClosedAt(r.appointmentAt!, closed)), mark = all.filter((r) => !r.closureAt);
   await tx.serviceRequest.updateMany({ where: { id: { in: mark.map((r) => r.id) } }, data: { closureAt: now } });
-  const support = mark.length ? await holders(tx, "reservations.handle", undefined, "support") : [];
+  const support = mark.length ? await holders(tx, "reservations.handle") : [];
   const waits = (day: string) => all.filter((r) => tehranIso(r.appointmentAt!) === day).length, o = { by: actorId, rush: "office" } as const;
   for (const day of new Set(mark.map((r) => tehranIso(r.appointmentAt!)))) {
     await tx.staffMessage.deleteMany({ where: { kind: "office_opened", target: day } }); // no longer true

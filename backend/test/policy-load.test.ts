@@ -16,26 +16,29 @@ describe("policy loaders", () => {
     const p = await loadPerson(id);
     assert.equal(p.id, id);
     assert.equal(p.accountType, "staff");
-    assert.deepEqual(p.roles, ["md"]);
+    assert.deepEqual([p.admin, p.jobs], [true, []]);
     assert.equal(p.totp, false);
     assert.equal(p.banned, false);
   });
 
-  it("loadPerson returns no roles for a technician", async () => {
+  it("loadPerson gives a technician no access", async () => {
     const id = randomUUID();
     await prisma.user.create({ data: { id, name: "Tech", email: `t-${id}@example.test`, role: "technician", isSenior: true } });
     await prisma.technicianApplication.create({ data: { userId: id, status: "approved" } });
     const p = await loadPerson(id);
     assert.equal(p.accountType, "technician");
-    assert.deepEqual(p.roles, []);
+    assert.deepEqual([p.admin, p.jobs, p.actions.size], [false, [], 0]);
     assert.equal(p.senior, true);
     assert.equal(p.technicianStatus, "approved");
   });
 
-  it("loadPerson ignores an unknown stored role name", async () => {
+  it("an old role row or a job name that no longer exists opens nothing and breaks nothing", async () => {
     const id = await createAdmin(`u-${randomUUID()}@example.test`, "Admin", PASSWORD);
     await prisma.staffRoleGrant.create({ data: { userId: id, role: "wizard", grantedBy: "x", reason: "x" } });
-    assert.deepEqual((await loadPerson(id)).roles, ["md"]);
+    await prisma.staffRoleGrant.updateMany({ where: { userId: id, role: "md" }, data: { role: "finance_manager" } });
+    await prisma.staffJob.createMany({ data: ["wizard", "manager:wizards", "manager:constructor", "settings.edit"].map((job) => ({ userId: id, job, grantedBy: "x", reason: "x" })) });
+    const p = await loadPerson(id);
+    assert.deepEqual([p.admin, [...p.actions]], [false, []]);
   });
 
   it("loadEnv returns defaults when no rows exist", async () => {

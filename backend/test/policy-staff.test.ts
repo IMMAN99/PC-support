@@ -6,13 +6,16 @@ import { adminWithTotp, type Agent, makeApp, ORIGIN, prisma, request, resetAll, 
 import { setOwner } from "../src/cli/owner.js";
 import { ACTIONS } from "../src/policy/rules.js";
 import { staff } from "./money-helpers.js";
+import { jobsOf, setAccess } from "./old-roles.js";
 
-describe("staff roles and settings endpoints", () => {
+describe("staff jobs and settings endpoints", () => {
   let app: INestApplication;
   let md: Agent, partner: Agent;
   let mdId: string, partnerId: string;
   const put = (a: Agent, url: string, body: object) => a.put(url).set("Origin", ORIGIN).send(body);
-  const roles = async (userId: string) => (await prisma.staffRoleGrant.findMany({ where: { userId } })).map((g) => g.role).sort();
+  /** The list as the screen would show it, then the change. */
+  const shown = async (userId: string) => ({ admin: !!await prisma.staffRoleGrant.count({ where: { userId, role: "md" } }), jobs: (await prisma.staffJob.findMany({ where: { userId } })).map((j) => j.job).sort() });
+  const give = async (a: Agent, userId: string, admin: boolean, jobs: string[], reason = "test reason", was?: object) => put(a, `/api/admin/staff/${userId}/jobs`, { admin, jobs, reason, was: was ?? await shown(userId) });
   const audits = (action: string, target: string) => prisma.auditLog.findMany({ where: { action, target } });
 
   before(async () => {
@@ -25,35 +28,55 @@ describe("staff roles and settings endpoints", () => {
   });
   beforeEach(async () => {
     await prisma.setting.deleteMany();
-    await prisma.staffRoleGrant.deleteMany({ where: { userId: partnerId } });
-    await prisma.staffRoleGrant.create({ data: { userId: partnerId, role: "md", grantedBy: "test", reason: "partner" } });
+    await setAccess(partnerId, ["md"]);
   });
   after(async () => { await app.close(); });
 
-  it("GET /api/admin/staff lists staff users with their roles", async () => {
-    const res = await md.get("/api/admin/staff");
-    assert.equal(res.status, 200);
-    const me = res.body.find((s: { userId: string }) => s.userId === mdId);
-    assert.deepEqual(me.roles, ["md"]);
-    assert.equal(typeof me.name, "string");
+  it("GET /api/admin/staff lists staff with their level and jobs", async () => {
+    await setAccess(partnerId, ["dispatcher"]);
+    const { status, body } = await md.get("/api/admin/staff");
+    assert.equal(status, 200);
+    const of = (id: string) => body.find((s: { userId: string }) => s.userId === id);
+    assert.deepEqual([of(mdId).isAdmin, of(mdId).jobs, typeof of(mdId).name], [true, [], "string"]);
+    assert.deepEqual([of(partnerId).isAdmin, of(partnerId).jobs], [false, ["requests.assign", "requests.view_all"]]);
   });
 
-  it("md replaces a partner's roles and two audit rows appear", async () => {
-    const res = await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["md", "dispatcher", "support"], reason: "covers dispatch" });
-    assert.equal(res.status, 204, JSON.stringify(res.body));
-    assert.deepEqual(await roles(partnerId), ["dispatcher", "md", "support"]);
-    assert.equal((await audits("staff.role_granted", partnerId)).length, 2);
-    await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["md", "support"], reason: "dispatch hired" });
-    const removed = await audits("staff.role_removed", partnerId);
-    assert.equal(removed.length, 1);
-    assert.deepEqual(removed[0].details, { role: "dispatcher", reason: "dispatch hired" });
+  it("jobs are given and taken one by one, each with its own audit row", async () => {
+    await setAccess(partnerId, []);
+    assert.equal((await give(md, partnerId, false, ["leave.decide", "stats.view"], "covers leave")).status, 204);
+    assert.deepEqual(await shown(partnerId), { admin: false, jobs: ["leave.decide", "stats.view"] });
+    assert.deepEqual((await partner.get("/api/me/permissions")).body, { admin: false, jobs: ["leave.decide", "stats.view"], actions: ["leave.view", "leave.decide", "stats.view"] });
+    assert.equal((await partner.get("/api/admin/applications")).status, 403, "another job of the same department");
+    assert.equal((await give(md, partnerId, false, ["stats.view"], "hired somebody")).status, 204);
+    assert.equal((await partner.get("/api/admin/leave")).status, 403, "closed at the next click");
+    const rows = async (action: string) => (await audits(action, partnerId)).map((r) => r.details as { job: string; reason: string });
+    assert.deepEqual((await rows("staff.job_granted")).map((d) => d.job).sort(), ["leave.decide", "stats.view"]);
+    assert.deepEqual(await rows("staff.job_removed"), [{ job: "leave.decide", reason: "hired somebody" }]);
   });
 
-  it("two admins can't take each other's admin role, so the company never ends up without one", async () => {
-    const both = await Promise.all([
-      put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["support"], reason: "swap" }),
-      put(partner, `/api/admin/staff/${mdId}/roles`, { roles: ["support"], reason: "swap" }),
-    ]);
+  it("a department manager has every job of it and none of the others; single jobs of that department are not kept beside it", async () => {
+    await setAccess(partnerId, []);
+    assert.equal((await give(md, partnerId, false, ["manager:hr", "leave.view", "stats.view"])).status, 204);
+    assert.deepEqual((await shown(partnerId)).jobs, ["manager:hr", "stats.view"]);
+    const { actions } = (await partner.get("/api/me/permissions")).body;
+    assert.deepEqual(actions.toSorted(), ["applications.decide", "applications.view", "change_requests.decide", "change_requests.view", "documents.view", "leave.decide", "leave.view", "stats.view", "technicians.senior_set"]);
+    const url = `/api/admin/staff/${mdId}/jobs`;
+    assert.equal((await put(partner, url, { admin: true, jobs: ["stats.view"], was: { admin: true, jobs: [] }, reason: "not mine to give" })).status, 403, "a manager gives access to nobody");
+  });
+
+  it("somebody else's change in the meantime is not undone: 409, nothing changes", async () => {
+    await setAccess(partnerId, ["growth"]);
+    const res = await give(md, partnerId, false, ["leave.view"], "old screen", { admin: false, jobs: [] });
+    assert.deepEqual([res.status, res.body.message], [409, "CHANGED_MEANWHILE"]);
+    assert.deepEqual((await shown(partnerId)).jobs, ["stats.view"]);
+    const was = await shown(partnerId);
+    const both = await Promise.all([give(md, partnerId, false, ["stats.view", "leave.view"], "first", was), give(md, partnerId, false, ["stats.view", "audit.read"], "second", was)]);
+    assert.deepEqual(both.map((r) => r.status).sort(), [204, 409]);
+    assert.equal((await shown(partnerId)).jobs.length, 2);
+  });
+
+  it("two admins can't take each other's admin level, so the company never ends up without one", async () => {
+    const both = await Promise.all([give(md, partnerId, false, ["stats.view"]), give(partner, mdId, false, ["stats.view"])]);
     for (const r of both) assert.deepEqual([r.status, r.body.message], [403, "POLICY_DENIED:admin-by-owner-only"]);
     assert.equal(await prisma.staffRoleGrant.count({ where: { role: "md" } }), 2);
   });
@@ -66,73 +89,93 @@ describe("staff roles and settings endpoints", () => {
     }
   });
 
-  it("only an owner gives or takes the admin role; nobody changes an owner here", async () => {
+  it("only an owner gives or takes the admin level; nobody changes an owner here", async () => {
     const owner = await staff(app, "real-owner@example.test", ["md"]), second = await staff(app, "second-owner@example.test", ["md"]);
     const plain = await staff(app, "plain-staff@example.test", ["support"]);
     await setOwner("real-owner@example.test", true);
     await setOwner("second-owner@example.test", true);
-    const url = `/api/admin/staff/${plain.id}/roles`;
-    const no = await put(md, url, { roles: ["md", "support"], reason: "promote" });
+    const support = jobsOf(["support"]).sort();
+    const no = await give(md, plain.id, true, support, "promote");
     assert.deepEqual([no.status, no.body.message], [403, "POLICY_DENIED:admin-by-owner-only"]);
-    assert.deepEqual(await roles(plain.id), ["support"]);
-    assert.equal((await put(owner.agent, url, { roles: ["md", "support"], reason: "promote" })).status, 204);
-    assert.deepEqual(await roles(plain.id), ["md", "support"]);
-    assert.equal((await put(owner.agent, url, { roles: ["support"], reason: "back" })).status, 204);
+    assert.deepEqual(await shown(plain.id), { admin: false, jobs: support });
+    assert.equal((await give(owner.agent, plain.id, true, support, "promote")).status, 204);
+    assert.deepEqual(await shown(plain.id), { admin: true, jobs: support });
+    assert.equal((await give(owner.agent, plain.id, false, support, "back")).status, 204);
     for (const a of [md, owner.agent]) {
-      const r = await put(a, `/api/admin/staff/${second.id}/roles`, { roles: ["md", "support"], reason: "try" });
+      const r = await give(a, second.id, true, support, "try");
       assert.deepEqual([r.status, r.body.message], [403, "POLICY_DENIED:owner-by-command-only"]);
       const d = await a.delete(`/api/admin/admins/${second.id}`).set("Origin", ORIGIN);
       assert.deepEqual([d.status, d.body.message], [403, "POLICY_DENIED:owner-by-command-only"]);
     }
-    assert.deepEqual(await roles(second.id), ["md"]);
+    assert.deepEqual(await shown(second.id), { admin: true, jobs: [] });
     assert.equal((await md.delete(`/api/admin/admins/${plain.id}`).set("Origin", ORIGIN)).status, 204, "staff without the admin role");
     assert.equal((await owner.agent.delete(`/api/admin/admins/${partnerId}`).set("Origin", ORIGIN)).status, 204, "an owner removes an admin");
     await prisma.user.update({ where: { id: partnerId }, data: { banned: false, banReason: null } });
   });
 
   it("an empty or under-3-letter reason → 400 REASON_REQUIRED", async () => {
-    const res = await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["md", "support"], reason: "  " });
-    assert.deepEqual([res.status, res.body.message], [400, "REASON_REQUIRED"]);
-    const short = await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["md", "support"], reason: " ab " });
-    assert.deepEqual([short.status, short.body.message], [400, "REASON_REQUIRED"], "fewer than 3 letters, as the portal message says");
+    for (const reason of ["  ", " ab "]) {
+      const res = await give(md, partnerId, true, ["stats.view"], reason);
+      assert.deepEqual([res.status, res.body.message], [400, "REASON_REQUIRED"]);
+    }
   });
 
-  it("an unknown role → 400 INVALID_ROLE", async () => {
-    const res = await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["wizard"], reason: "x" });
-    assert.deepEqual([res.status, res.body.message], [400, "INVALID_ROLE"]);
+  it("an unknown job, a management action or a broken body → 400 INVALID_JOB", async () => {
+    for (const job of ["wizard", "manager:wizards", "md", "settings.edit", "staff.grant_role", "onsite.schedule"]) {
+      const res = await give(md, partnerId, true, [job]);
+      assert.deepEqual([res.status, res.body.message], [400, "INVALID_JOB"], job);
+    }
+    for (const body of [{}, { admin: true, jobs: "x", was: { admin: true, jobs: [] } }, { admin: true, jobs: [] }, { admin: "yes", jobs: [], was: { admin: true, jobs: [] } }])
+      assert.equal((await put(md, `/api/admin/staff/${partnerId}/jobs`, { ...body, reason: "test reason" })).status, 400);
   });
 
-  it("granting yourself → 403 POLICY_DENIED:no-self-grant", async () => {
-    const res = await put(md, `/api/admin/staff/${mdId}/roles`, { roles: ["md", "support"], reason: "me too" });
+  it("access for yourself → 403 POLICY_DENIED:no-self-grant", async () => {
+    const res = await give(md, mdId, true, ["stats.view"], "me too");
     assert.deepEqual([res.status, res.body.message], [403, "POLICY_DENIED:no-self-grant"]);
   });
 
-  it("strict off + forbidden pairing + reason → 204 and one control_exception audit row", async () => {
-    const res = await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["md", "quality_trust", "head_of_ops"], reason: "one person for now" });
-    assert.equal(res.status, 204, JSON.stringify(res.body));
-    assert.equal((await audits("control_exception", partnerId)).length, 1);
+  it("two jobs that check each other: with a reason while strict is off, recorded once", async () => {
+    await setAccess(partnerId, []);
+    const before = (await audits("control_exception", partnerId)).length, pair = ["cashouts.approve", "cashouts.prepare"];
+    assert.equal((await give(md, partnerId, false, pair, "one person for now")).status, 204);
+    assert.equal((await audits("control_exception", partnerId)).length, before + 1);
+    assert.equal((await give(md, partnerId, false, [...pair, "stats.view"], "covers reports")).status, 204);
+    assert.equal((await audits("control_exception", partnerId)).length, before + 1, "not for every later edit");
+    assert.equal((await give(md, partnerId, false, [...pair, "payouts.approve", "payouts.prepare"], "covers payouts")).status, 204);
+    assert.equal((await audits("control_exception", partnerId)).length, before + 2, "a second pair is a second exception");
+    assert.equal((await give(md, partnerId, false, ["manager:finance"], "runs finance")).status, 204);
+    assert.equal((await audits("control_exception", partnerId)).length, before + 3, "more pairs with the department");
   });
 
-  it("adding an unrelated role to someone who already holds a forbidden pair logs no new control_exception", async () => {
-    await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["md", "quality_trust", "head_of_ops"], reason: "one person for now" });
-    const before = (await audits("control_exception", partnerId)).length;
-    assert.equal((await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["md", "quality_trust", "head_of_ops", "support"], reason: "covers support" })).status, 204);
-    assert.equal((await audits("control_exception", partnerId)).length, before);
-  });
-
-  it("strict on + same → 403 POLICY_DENIED:strict-pairing", async () => {
+  it("strict on: who already holds a pair can lose other jobs, and one side of a pair, in any order", async () => {
+    await setAccess(partnerId, ["billing", "finance_manager", "growth"]);
     assert.equal((await put(md, "/api/admin/settings/separation.strict", { value: true })).status, 204);
-    const res = await put(md, `/api/admin/staff/${partnerId}/roles`, { roles: ["md", "quality_trust", "head_of_ops"], reason: "one person" });
+    const { jobs } = await shown(partnerId);
+    assert.equal((await give(md, partnerId, false, jobs.filter((j) => j !== "stats.view"), "less work")).status, 204);
+    assert.equal((await give(md, partnerId, false, jobs.filter((j) => j !== "stats.view" && j !== "payouts.approve"), "less work")).status, 204);
+    const back = await give(md, partnerId, false, jobs, "and back");
+    assert.deepEqual([back.status, back.body.message], [403, "POLICY_DENIED:strict-pairing"]);
+    await setAccess(partnerId, ["manager:finance"]);
+    assert.equal((await give(md, partnerId, false, ["cashouts.prepare", "cashouts.approve"], "no longer manager")).status, 403, "only a manager may hold both");
+  });
+
+  it("strict on: refused; the finance manager of the department may hold both, and that is recorded", async () => {
+    await setAccess(partnerId, []);
+    assert.equal((await put(md, "/api/admin/settings/separation.strict", { value: true })).status, 204);
+    const res = await give(md, partnerId, false, ["payouts.approve", "payouts.mark_paid"], "one person");
     assert.deepEqual([res.status, res.body.message], [403, "POLICY_DENIED:strict-pairing"]);
-    assert.deepEqual(await roles(partnerId), ["md"], "nothing changed");
+    assert.deepEqual((await shown(partnerId)).jobs, [], "nothing changed");
+    const before = (await audits("control_exception", partnerId)).length;
+    assert.equal((await give(md, partnerId, false, ["manager:finance"], "runs finance")).status, 204);
+    assert.equal((await audits("control_exception", partnerId)).length, before + 1);
   });
 
   it("GET /api/me/permissions lists all actions for md and none for a technician", async () => {
     const mine = (await md.get("/api/me/permissions")).body;
-    assert.deepEqual(mine.roles, ["md"]);
+    assert.deepEqual([mine.admin, mine.jobs], [true, []]);
     assert.deepEqual([...mine.actions].sort(), [...ACTIONS].sort());
     const tech = await signUpTechnician(app, "perm-tech@example.test");
-    assert.deepEqual((await tech.get("/api/me/permissions")).body, { roles: [], actions: [] });
+    assert.deepEqual((await tech.get("/api/me/permissions")).body, { admin: false, jobs: [], actions: [] });
   });
 
   it("the MD closes the office for a day: the public answer shows it, without past days; nothing but real dates is taken", async () => {

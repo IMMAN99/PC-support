@@ -5,6 +5,7 @@ import { nextMobile, prisma, resetAll, resetRequests } from "./helpers.js";
 import { SmsError } from "../src/messaging/messaging.js";
 import { tehranAt } from "../src/reservations/office-days.js";
 import { sweepStaffSms } from "../src/staff-messages/sms.js";
+import { setAccess } from "./old-roles.js";
 
 const DAY = "2026-12-23", NOON = tehranAt(DAY, 12), MIN = 60_000;
 const at = (min: number, from = NOON) => new Date(from.getTime() + min * MIN);
@@ -22,7 +23,7 @@ describe("an SMS to a worker who isn't in the panel", () => {
     tech = (await user("ss-tech", "technician", phone.tech)).id;
     support = (await user("ss-support", "admin", phone.support)).id;
     await prisma.technicianApplication.create({ data: { userId: tech, status: "approved" } });
-    await prisma.staffRoleGrant.create({ data: { userId: support, role: "support", grantedBy: "test", reason: "test" } });
+    await setAccess(support, ["support"]);
   });
   beforeEach(async () => { await resetRequests(); for (const t of [prisma.staffMessage, prisma.staffPanel, prisma.devOutbox, prisma.leaveRequest]) await (t as typeof prisma.devOutbox).deleteMany(); });
   after(async () => { await resetAll(); await prisma.$disconnect(); });
@@ -113,9 +114,9 @@ describe("an SMS to a worker who isn't in the panel", () => {
     await none(user({ phoneNumberVerified: false }), user({ phoneNumberVerified: true }));
     await none(user({ banned: true }), user({ banned: false }));
     await none(stage("suspended"), stage("approved"));
-    await prisma.staffRoleGrant.updateMany({ where: { userId: support }, data: { role: "growth" } });
+    await setAccess(support, ["growth"]);
     assert.equal(await sweepStaffSms(NOON, { only: support }), 0);
-    await prisma.staffRoleGrant.updateMany({ where: { userId: support }, data: { role: "support" } });
+    await setAccess(support, ["support"]);
     assert.equal(await sweepStaffSms(NOON), 2);
   });
   it("a panel-only message causes none, but counts in one that goes for another reason", async () => {

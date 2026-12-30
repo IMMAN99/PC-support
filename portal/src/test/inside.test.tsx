@@ -23,7 +23,7 @@ beforeEach(() => {
   const row = (id: string, name: string, x: object = {}) => ({ id, name, email: `${id}@example.test`, twoFactorEnabled: true, banned: false, createdAt: "2026-12-01T00:00:00Z", phoneConfirmed: true, isOwner: false, isAdmin: false, ...x });
   routes = {
     "GET /api/me": () => [200, OWNER],
-    "GET /api/me/permissions": () => [200, { roles: ["md"], actions: ["staff.manage_admins", "requests.work", "audit.read", "balances.view", "applications.view"] }],
+    "GET /api/me/permissions": () => [200, { admin: true, jobs: [], actions: ["staff.manage_admins", "requests.work", "audit.read", "balances.view", "applications.view"] }],
     "GET /api/messages": () => [200, { unread: 0, items: [] }],
     "GET /api/presence/me": () => [200, { available: true, onLeaveUntil: null }],
     "GET /api/queue": () => [200, { isSenior: false, waiting: [], escalated: [], mine: null, appointments: [] }],

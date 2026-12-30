@@ -4,7 +4,7 @@ import { auth } from "../auth/auth.js";
 import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
 
-/** Creates a staff account without any role. A confirmed number or the app must be set up at first sign-in before any staff route works. */
+/** Creates a staff account without any access. A confirmed number or the app must be set up at first sign-in before any staff route works. */
 export async function createStaff(email: string, name: string, password: string, createdBy: string | null = null): Promise<string> {
   if (password.length < 12) throw new Error("Password must be at least 12 characters");
   const { user } = await auth.api.createUser({ body: { email, name, password, role: "admin" } });
@@ -13,7 +13,7 @@ export async function createStaff(email: string, name: string, password: string,
   return user.id;
 }
 
-/** Server command only: a staff account that holds the admin role (md). */
+/** Server command only: a staff account that holds the admin level (md). */
 export async function createAdmin(email: string, name: string, password: string): Promise<string> {
   const id = await createStaff(email, name, password);
   await prisma.staffRoleGrant.create({ data: { userId: id, role: "md", grantedBy: "cli", reason: "new admin" } });

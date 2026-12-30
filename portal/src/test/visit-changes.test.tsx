@@ -91,7 +91,7 @@ describe("the technician of a home visit", () => {
 
 it("the city lead has the same on the visits page, without «نمی‌توانم بروم»", async () => {
   me = LEAD;
-  routes["GET /api/me/permissions"] = () => [200, { roles: ["city_lead"], actions: ["onsite.view", "onsite.assign", "onsite.schedule"] }];
+  routes["GET /api/me/permissions"] = () => [200, { admin: false, jobs: [], actions: ["onsite.view", "onsite.assign", "onsite.schedule"] }];
   routes["GET /api/admin/onsite"] = () => [200, [detail(), detail({ id: "r2", code: "PC-2", status: "new", assignee: null, appointmentAt: null, appointmentKind: null })]];
   routes["GET /api/admin/onsite/technicians"] = () => [200, []];
   show("/dashboard/office/onsite");
@@ -106,7 +106,7 @@ it("the city lead has the same on the visits page, without «نمی‌توانم
 
 it("the city lead takes the technician off a visit without a time, and swaps one that has a time", async () => {
   me = LEAD;
-  routes["GET /api/me/permissions"] = () => [200, { roles: ["city_lead"], actions: ["onsite.view", "onsite.assign", "onsite.schedule"] }];
+  routes["GET /api/me/permissions"] = () => [200, { admin: false, jobs: [], actions: ["onsite.view", "onsite.assign", "onsite.schedule"] }];
   routes["GET /api/admin/onsite"] = () => [200, [detail(), detail({ id: "r2", code: "PC-2", appointmentAt: null })]];
   routes["GET /api/admin/onsite/technicians"] = () => [200, []];
   show("/dashboard/office/onsite");

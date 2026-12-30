@@ -1,16 +1,21 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { decide, type Ctx, type StaffRole } from "../src/policy/engine.js";
+import { decide, type Ctx } from "../src/policy/engine.js";
 import { ACTIONS, RULES, type Action } from "../src/policy/rules.js";
+import { actionsOf } from "../src/policy/jobs.js";
+import { jobsOf } from "./old-roles.js";
+
+type StaffRole = string;
+const access = (roles: StaffRole[]) => ({ admin: roles.includes("md"), jobs: jobsOf(roles), actions: actionsOf(jobsOf(roles)) });
 
 const ctx = (roles: StaffRole[], action: Action, extra: Partial<Ctx> = {}, strict = false): Ctx => ({
-  person: { id: "me", accountType: "staff", roles, owner: false, totp: true, phone: true, banned: false, senior: false, technicianStatus: null, cityId: null },
+  person: { id: "me", accountType: "staff", ...access(roles), owner: false, totp: true, phone: true, banned: false, senior: false, technicianStatus: null, cityId: null },
   action,
   env: { stage: 0, strict, refundLimitCredits: 45, goodwillLimitCredits: 45, cashoutLimitToman: 2_000_000, payoutLimitToman: 20_000_000, mdConfirmed: true },
   ...extra,
 });
-const person = (roles: StaffRole[]) => ({ id: "me", accountType: "staff" as const, roles, owner: false, totp: true, phone: true, banned: false, senior: false, technicianStatus: null, cityId: null });
-const grant = (targetRoles: StaffRole[], role: StaffRole, targetUserId = "other") => ({ record: { targetUserId, role, targetRoles } });
+const person = (roles: StaffRole[]) => ({ id: "me", accountType: "staff" as const, ...access(roles), owner: false, totp: true, phone: true, banned: false, senior: false, technicianStatus: null, cityId: null });
+const grant = (checksThemselves: boolean, targetUserId = "other") => ({ record: { targetUserId, checksThemselves } });
 
 describe("policy rules", () => {
   it("md may do every Action", () => {
@@ -128,37 +133,35 @@ describe("policy rules", () => {
     assert.equal(decide(RULES, ctx(["md"], "adjustments.approve", { record: { preparedBy: "x", kind: "goodwill", credits: 500, recentCredits: 0 } })).allowed, true);
   });
 
-  it("no one may grant a role to themselves, md included", () => {
-    const d = decide(RULES, ctx(["md"], "staff.grant_role", grant([], "support", "me")));
+  it("no one may give themselves access, md included", () => {
+    const d = decide(RULES, ctx(["md"], "staff.grant_role", grant(false, "me")));
     assert.deepEqual([d.allowed, d.rule], [false, "no-self-grant"]);
   });
 
-  it("strict on: granting head_of_ops to a quality_trust holder is refused by strict-pairing", () => {
-    const d = decide(RULES, ctx(["md"], "staff.grant_role", { ...grant(["quality_trust"], "head_of_ops"), reason: "cover" }, true));
+  it("strict on: two jobs that check each other are refused by strict-pairing", () => {
+    const d = decide(RULES, ctx(["md"], "staff.grant_role", { ...grant(true), reason: "cover" }, true));
     assert.deepEqual([d.allowed, d.rule], [false, "strict-pairing"]);
-    const b = decide(RULES, ctx(["md"], "staff.grant_role", { ...grant(["finance_manager"], "billing"), reason: "cover" }, true));
-    assert.equal(b.rule, "strict-pairing");
   });
 
   it("strict off: the same grant without a reason is refused by needs-reason-when-loose; with a reason it is allowed", () => {
-    const no = decide(RULES, ctx(["md"], "staff.grant_role", grant(["quality_trust"], "head_of_ops")));
+    const no = decide(RULES, ctx(["md"], "staff.grant_role", grant(true)));
     assert.deepEqual([no.allowed, no.rule], [false, "needs-reason-when-loose"]);
-    const blank = decide(RULES, ctx(["md"], "staff.grant_role", { ...grant(["quality_trust"], "head_of_ops"), reason: "  " }));
+    const blank = decide(RULES, ctx(["md"], "staff.grant_role", { ...grant(true), reason: "  " }));
     assert.equal(blank.rule, "needs-reason-when-loose");
-    assert.equal(decide(RULES, ctx(["md"], "staff.grant_role", { ...grant(["quality_trust"], "head_of_ops"), reason: "one person for now" })).allowed, true);
+    assert.equal(decide(RULES, ctx(["md"], "staff.grant_role", { ...grant(true), reason: "one person for now" })).allowed, true);
   });
 
-  it("a harmless pairing needs no reason", () => {
-    assert.equal(decide(RULES, ctx(["md"], "staff.grant_role", grant(["support"], "dispatcher"))).allowed, true);
+  it("jobs that don't check each other need no reason", () => {
+    assert.equal(decide(RULES, ctx(["md"], "staff.grant_role", grant(false))).allowed, true);
   });
 
-  it("a person with no roles is refused every Action", () => {
+  it("a person with no jobs is refused every Action", () => {
     for (const a of ACTIONS) assert.equal(decide(RULES, ctx([], a)).allowed, false, a);
   });
 
-  it("only md may grant roles, edit settings, manage admins or give a way back in", () => {
+  it("only md may give jobs, edit settings, manage admins or give a way back in", () => {
     const others: StaffRole[] = ["head_of_ops", "dispatcher", "support", "quality_trust", "recruiter_training", "finance_manager", "billing", "product_tech", "growth", "city_lead"];
     for (const a of ["staff.grant_role", "settings.edit", "staff.manage_admins", "accounts.recover"] as Action[])
-      assert.equal(decide(RULES, ctx(others, a, grant([], "support"))).allowed, false, a);
+      assert.equal(decide(RULES, ctx(others, a, grant(false))).allowed, false, a);
   });
 });

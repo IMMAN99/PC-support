@@ -31,7 +31,7 @@ describe("staff work only with a confirmed mobile number", () => {
   });
   it("such a person is given no work and no message; the managing director stands in", async () => {
     assert.deepEqual(await workingAdmins(), [md.id]);
-    assert.deepEqual(await holders(prisma, "reservations.handle", undefined, "support"), [md.id]);
+    assert.deepEqual(await holders(prisma, "reservations.handle"), [md.id]);
   });
   it("the managing director keeps working, so a broken SMS service can't lock the company out", async () => {
     await md.agent.get("/api/admin/requests").expect(200);
@@ -45,7 +45,7 @@ describe("staff work only with a confirmed mobile number", () => {
     const v = await send("verify", { phoneNumber, code: /\d{6}/.exec(code)![0], updatePhoneNumber: true }); assert.equal(v.status, 200, JSON.stringify(v.body));
     assert.equal((await support.agent.get("/api/me").expect(200)).body.numberNeeded, false);
     await support.agent.get("/api/admin/requests").expect(200);
-    assert.deepEqual(await holders(prisma, "reservations.handle", undefined, "support"), [support.id]);
+    assert.deepEqual(await holders(prisma, "reservations.handle"), [support.id]);
   });
   it("the exception ends with the first managing director who confirms: a new admin, who starts with that role, has to confirm too", async () => {
     const second = await staff(app, "sn-md2@example.test", ["md"]);   // the helper confirms a number for this one

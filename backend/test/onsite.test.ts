@@ -3,6 +3,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, approvedTechnician, type Agent, makeApp, ORIGIN, prisma, resetAll, resetRequests } from "./helpers.js";
+import { setAccess } from "./old-roles.js";
 
 const DAY = 86_400_000;
 let seq = 0;
@@ -24,8 +25,7 @@ describe("in-person visits endpoints", () => {
     dispatcher = (await adminWithTotp(app, "on-disp@example.test")).agent;
     for (const [email, role] of [["on-lead@example.test", "city_lead"], ["on-disp@example.test", "dispatcher"]] as const) {
       const id = (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
-      await prisma.staffRoleGrant.deleteMany({ where: { userId: id } });
-      await prisma.staffRoleGrant.create({ data: { userId: id, role, grantedBy: "test", reason: "test" } });
+      await setAccess(id, [role]);
     }
     tech = (await approvedTechnician(app, md, "on-tech@example.test")).userId;
     await prisma.technicianProfile.upsert({ where: { userId: tech }, update: { onSite: true, serviceArea: "شمال تهران" }, create: { userId: tech, onSite: true, serviceArea: "شمال تهران" } });
@@ -95,14 +95,14 @@ describe("in-person visits endpoints", () => {
 
   it("a city lead who is also a dispatcher still gets 404 for remote ids, and keeps the dispatcher pages", async () => {
     const id = (await prisma.user.findUniqueOrThrow({ where: { email: "on-lead@example.test" } })).id;
-    await prisma.staffRoleGrant.create({ data: { userId: id, role: "dispatcher", grantedBy: "test", reason: "test" } });
+    await setAccess(id, ["city_lead", "dispatcher"]);
     try {
       const remote = await req({ type: "remote" });
       const res = await lead.post(`/api/admin/onsite/${remote.id}/assign`).set("Origin", ORIGIN).send({ technicianId: tech });
       assert.deepEqual([res.status, res.body.message], [404, "REQUEST_NOT_FOUND"]);
       assert.equal((await lead.get("/api/admin/requests")).status, 200);
     } finally {
-      await prisma.staffRoleGrant.deleteMany({ where: { userId: id, role: "dispatcher" } });
+      await setAccess(id, ["city_lead"]);
     }
   });
 

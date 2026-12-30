@@ -6,7 +6,7 @@ import { SessionProvider } from "../session";
 const ME = { id: "me1", email: "f@example.test", name: "مالی", role: "admin", isSenior: false, twoFactorEnabled: true };
 type H = (method: string, body: unknown) => [number, unknown];
 let calls: { url: string; method: string; body?: unknown }[] = [];
-function serve(perms: { roles: string[]; actions: string[] }, routes: Record<string, H> = {}) {
+function serve(perms: { admin: boolean; jobs: string[]; actions: string[] }, routes: Record<string, H> = {}) {
   calls = [];
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url), method = init?.method ?? "GET", body = init?.body ? JSON.parse(String(init.body)) : undefined;
@@ -20,8 +20,8 @@ function serve(perms: { roles: string[]; actions: string[] }, routes: Record<str
   }) as unknown as typeof fetch;
 }
 const show = (p: string) => render(<SessionProvider><MemoryRouter initialEntries={[p]}><App /></MemoryRouter></SessionProvider>);
-const BILLING = { roles: ["billing"], actions: ["payments.view", "balances.view", "adjustments.prepare", "cashouts.view", "cashouts.prepare", "cashouts.mark_paid"] };
-const FINANCE = { roles: ["finance_manager"], actions: ["payments.view", "balances.view", "adjustments.approve", "cashouts.view", "cashouts.approve"] };
+const BILLING = { admin: false, jobs: [], actions: ["payments.view", "balances.view", "adjustments.prepare", "cashouts.view", "cashouts.prepare", "cashouts.mark_paid"] };
+const FINANCE = { admin: false, jobs: [], actions: ["payments.view", "balances.view", "adjustments.approve", "cashouts.view", "cashouts.approve"] };
 const SHEBA = "IR820540102680020817909002";
 const CASHOUTS = [{ id: "co1", credits: 100, amountToman: 630000, sheba: SHEBA, holderName: "علی رضایی", status: "approved", preparedBy: "b1", approvedBy: "f1",
   customerName: "علی", customerPhone: "0912***4567", createdAt: "2026-12-16T08:00:00Z" }];
@@ -93,11 +93,11 @@ describe("finance and billing pages", () => {
     show("/dashboard/office");
     await screen.findByRole("heading", { name: "نمای کلی" });
     await new Promise((r) => setTimeout(r, 30));
-    expect(screen.queryByText("بخش‌های نقش تو در حال آماده‌سازی است.")).toBeNull();
+    expect(screen.queryByText("هنوز هیچ بخشی برایت باز نیست.")).toBeNull();
   });
 
-  const FIN2 = { roles: ["finance_manager"], actions: [...FINANCE.actions, "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record"] };
-  const BILL2 = { roles: ["billing"], actions: [...BILLING.actions, "disputes.view", "jobs.view", "debts.view"] };
+  const FIN2 = { admin: false, jobs: [], actions: [...FINANCE.actions, "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record"] };
+  const BILL2 = { admin: false, jobs: [], actions: [...BILLING.actions, "disputes.view", "jobs.view", "debts.view"] };
   const PRICES = [{ id: "p1", name: "نصب یا راه‌اندازی یک نرم‌افزار", nameEn: null, about: null, aboutEn: null, group: "software", place: "any", credits: 30, sort: 10, active: true }];
   const DISPUTES = [{ id: "d1", status: "open", reason: "مشکل هنوز هست", note: null, createdAt: "2026-12-17T08:00:00Z", decidedAt: null, quoteId: "q1", kind: "job",
     credits: 30, payMethod: "credits", tomanValue: 210000, quoteStatus: "done", requestCode: "PC-1", technicianName: "سارا" }];
@@ -140,7 +140,7 @@ describe("finance and billing pages", () => {
   const OUT = (i: number) => ({ id: `o${i}`, technicianId: "t1", technicianName: "سارا", amountToman: 600000, sheba: SHEBA, shebaHolder: "سارا", status: "paid", preparedBy: null, approvedBy: null, createdAt: "2026-12-19T08:00:00Z" });
   it.each([["/dashboard/office/payments", "/api/admin/payments", PAY], ["/dashboard/office/cashouts", "/api/admin/cashouts", CO], ["/dashboard/office/disputes", "/api/admin/disputes?status=open", DIS], ["/dashboard/office/payouts", "/api/admin/payouts", OUT]] as [string, string, (i: number) => object][])(
     "%s: «بیشتر» loads the rows past the first 200, then goes away", async (page, url, row) => {
-      serve({ roles: ["md"], actions: [...FIN2.actions, "payouts.view"] });
+      serve({ admin: true, jobs: [], actions: [...FIN2.actions, "payouts.view"] });
       const all = Array.from({ length: 230 }, (_, i) => row(i)), rest = globalThis.fetch;
       globalThis.fetch = vi.fn(async (u: string, init?: RequestInit) => {
         if (!String(u).startsWith(url)) return rest(u, init);

@@ -9,7 +9,7 @@ const ADMIN = { ...BASE, role: "admin", twoFactorEnabled: true, applicationStatu
 function serve(me: object, more: Record<string, unknown> = {}) {
   globalThis.fetch = vi.fn(async (url: string) => {
     const u = String(url).split("?")[0];
-    const hit = more[u] ?? (u === "/api/me" ? me : u === "/api/me/permissions" ? { roles: ["md"], actions: ["staff.manage_admins", "staff.grant_role"] }
+    const hit = more[u] ?? (u === "/api/me" ? me : u === "/api/me/permissions" ? { admin: true, jobs: [], actions: ["staff.manage_admins", "staff.grant_role"] }
       : u === "/api/customer/credits" ? { creditToman: 7000, confirmHours: 48, inProcess: [], available: 40, held: 0, heldForJobs: 0, cashable: 0, lots: [], history: [], payments: [], cashouts: [] }
       : u === "/api/technician/account" ? { profile: { skills: [], tools: [], onSite: false, serviceArea: null, preferredHours: null }, changeRequests: [] } : []);
     return new Response(JSON.stringify(hit), { status: 200 });
@@ -47,7 +47,7 @@ describe("only an owner changes admins", () => {
   const row = (id: string, name: string, x: object) => ({ id, name, email: `${id}@example.test`, twoFactorEnabled: true, banned: false, createdAt: "2026-12-01T00:00:00Z", phoneConfirmed: true, isOwner: false, isAdmin: false, ...x });
   const lists = {
     "/api/admin/admins": [row("o1", "مالک یک", { isOwner: true, isAdmin: true }), row("m1", "مدیر دو", { isAdmin: true }), row("s1", "پشتیبان سه", {})],
-    "/api/admin/staff": [{ userId: "o1", name: "مالک یک", roles: ["md"], isOwner: true }, { userId: "m1", name: "مدیر دو", roles: ["md"], isOwner: false }, { userId: "s1", name: "پشتیبان سه", roles: ["support"], isOwner: false }],
+    "/api/admin/staff": [{ userId: "o1", name: "مالک یک", isAdmin: true, jobs: [], isOwner: true }, { userId: "m1", name: "مدیر دو", isAdmin: true, jobs: [], isOwner: false }, { userId: "s1", name: "پشتیبان سه", isAdmin: false, jobs: ["requests.view_all"], isOwner: false }],
   };
   const canRemove = async (name: string) => !!within((await screen.findByRole("cell", { name: new RegExp(name) })).closest("tr")!).queryByRole("button", { name: "برداشتن دسترسی" });
   for (const [owner, expected] of [[false, [false, false, true]], [true, [false, true, true]]] as const) {
@@ -55,7 +55,7 @@ describe("only an owner changes admins", () => {
       serve({ ...ADMIN, isOwner: owner }, lists);
       show("/dashboard/office/admins");
       expect([await canRemove("مالک یک"), await canRemove("مدیر دو"), await canRemove("پشتیبان سه")]).toEqual(expected);
-      const card = (await screen.findByRole("heading", { name: "نقش‌ها" })).closest("form")!;
+      const card = (await screen.findByRole("heading", { name: "دسترسی‌ها" })).closest("form")!;
       const pick = within(card).getByLabelText("نفر");
       await waitFor(() => expect(within(pick).getAllByRole("option")).toHaveLength(4));
       expect(within(pick).getByRole("option", { name: /مالک یک/ })).toBeDisabled();
@@ -75,7 +75,7 @@ describe("a step the same person prepared or approved", () => {
   ];
   for (const [page, url, rows, buttons] of pages) it(`${page}: only an owner gets the button (and then the skip dialog)`, async () => {
     for (const owner of [false, true]) {
-      serve({ ...ADMIN, isOwner: owner }, { [url]: rows, "/api/me/permissions": { roles: ["md"], actions: ["balances.view", "adjustments.approve", "cashouts.view", "cashouts.approve", "cashouts.mark_paid", "payouts.view", "payouts.approve", "payouts.mark_paid"] } });
+      serve({ ...ADMIN, isOwner: owner }, { [url]: rows, "/api/me/permissions": { admin: true, jobs: [], actions: ["balances.view", "adjustments.approve", "cashouts.view", "cashouts.approve", "cashouts.mark_paid", "payouts.view", "payouts.approve", "payouts.mark_paid"] } });
       const { unmount } = show(page);
       await screen.findAllByRole("button", { name: "رد" });
       await waitFor(() => expect(screen.queryAllByRole("button", { name: /^(تأیید|ثبت واریز)$/ })).toHaveLength(owner ? buttons : 0));

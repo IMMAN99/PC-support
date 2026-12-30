@@ -48,7 +48,7 @@ describe("owner accounts (server command)", () => {
     const id = await setOwner("ow-3@example.test", false);
     const p = await loadPerson(id);
     assert.equal(p.owner, false);
-    assert.deepEqual(p.roles, ["md"]);
+    assert.equal(p.admin, true);
     const rows = await prisma.auditLog.findMany({ where: { target: id, action: { in: ["owner.added", "owner.removed"] } }, orderBy: { createdAt: "asc" } });
     assert.deepEqual(rows.map((r) => [r.action, r.actorId, r.details]), [["owner.added", null, { via: "cli" }], ["owner.removed", null, { via: "cli" }]]);
   });

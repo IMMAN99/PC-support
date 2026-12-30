@@ -1,6 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 import { prisma } from "../prisma.js";
-import { STAFF_ROLES, type Env, type Person, type StaffRole } from "./engine.js";
+import type { Env, Person } from "./engine.js";
+import { actionsOf } from "./jobs.js";
 
 const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 2_000_000_000; // fits the database's integer
 const hours = (v: unknown): v is number => nonNegInt(v) && v <= 8760;
@@ -60,19 +61,24 @@ export const SETTING_KEYS = {
 } as const;
 export type SettingKey = keyof typeof SETTING_KEYS;
 
-const isRole = (r: string): r is StaffRole => (STAFF_ROLES as readonly string[]).includes(r);
+/** The rows a person's access is read from; for `select`. In staff_role_grant only `md`, the admin level, still counts. */
+export const ACCESS = { staffRoles: { where: { role: "md" }, select: { role: true } }, staffJobs: { select: { job: true } } } as const;
+export function accessOf(u: { staffRoles: unknown[]; staffJobs: { job: string }[] }): Pick<Person, "admin" | "jobs" | "actions"> {
+  const jobs = u.staffJobs.map((j) => j.job);
+  return { admin: u.staffRoles.length > 0, jobs, actions: actionsOf(jobs) };
+}
 
-/** Read fresh from the database on every call, never from the session, so a removed role takes effect at once. */
+/** Read fresh from the database on every call, never from the session, so a job taken away takes effect at once. */
 export async function loadPerson(userId: string): Promise<Person> {
   const u = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { role: true, twoFactorEnabled: true, phoneNumber: true, phoneNumberVerified: true, banned: true, isSenior: true, isOwner: true, staffRoles: { select: { role: true } } },
+    select: { role: true, twoFactorEnabled: true, phoneNumber: true, phoneNumberVerified: true, banned: true, isSenior: true, isOwner: true, ...ACCESS },
   });
   const app = await prisma.technicianApplication.findUnique({ where: { userId }, select: { status: true } });
   return {
     id: userId,
     accountType: u.role === "admin" ? "staff" : u.role === "technician" ? "technician" : "customer",
-    roles: [...new Set(u.staffRoles.map((g) => g.role).filter(isRole))],
+    ...accessOf(u),
     owner: u.isOwner && u.role === "admin" && u.banned !== true,
     totp: u.twoFactorEnabled === true,
     phone: !!u.phoneNumber && u.phoneNumberVerified === true,

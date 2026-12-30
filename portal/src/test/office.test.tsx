@@ -12,7 +12,7 @@ beforeEach(() => {
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const u = String(url), json = (v: unknown) => new Response(JSON.stringify(v), { status: 200 });
     if (u.endsWith("/api/me")) return json(ME);
-    if (u.endsWith("/api/me/permissions")) return json({ roles: ["md"], actions });
+    if (u.endsWith("/api/me/permissions")) return json({ admin: true, jobs: [], actions });
     if (u.includes("/api/admin/office-days/booked")) { asked.push(decodeURIComponent(u.split("closing=")[1])); return json({ count: booked }); }
     if (u.endsWith("/api/admin/settings")) return json({ "office.closed_days": days });
     if (u.endsWith("/api/admin/settings/office.closed_days")) { days = JSON.parse(String(init?.body)).value; puts.push(days); return new Response(null, { status: 204 }); }

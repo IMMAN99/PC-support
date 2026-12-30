@@ -32,7 +32,7 @@ async function main() {
     for (const o of await listOwners()) console.log(`${o.name} <${o.email}>`);
   } else if ((what === "add" || what === "remove") && who) {
     await setOwner(who, what === "add");
-    console.log(what === "add" ? "Owner added." : "Owner removed; the account keeps its other roles.");
+    console.log(what === "add" ? "Owner added." : "Owner removed; the account stays a «مدیر کل» and keeps its jobs.");
   } else throw new Error("Usage: npm run owner -- add|remove <email|username>, or: npm run owner -- list");
 }
 

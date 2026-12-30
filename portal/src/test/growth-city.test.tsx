@@ -9,7 +9,7 @@ const STATS = { period: "30d", from: "", to: "", total: 124, outcome: { resolved
 const EMPTY = { ...STATS, total: 0, outcome: { resolved: 0, cancelled: 0, open: 0 }, byType: { remote: 0, onsite: 0 }, series: [], topCategories: [] };
 let calls: { url: string; method: string; body?: unknown }[] = [];
 let routes: Record<string, (method: string, body: unknown) => [number, unknown]> = {};
-function serve(perms: { roles: string[]; actions: string[] }, extra: typeof routes = {}) {
+function serve(perms: { admin: boolean; jobs: string[]; actions: string[] }, extra: typeof routes = {}) {
   calls = [];
   routes = extra;
   globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
@@ -26,7 +26,7 @@ function serve(perms: { roles: string[]; actions: string[] }, extra: typeof rout
   }) as unknown as typeof fetch;
 }
 const show = (path: string) => render(<SessionProvider><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></SessionProvider>);
-const GROWTH = { roles: ["growth"], actions: ["stats.view"] };
+const GROWTH = { admin: false, jobs: [], actions: ["stats.view"] };
 const menuLinks = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "منو" }));
   return within(document.getElementById("adminMenu")!).getAllByRole("link").map((a) => a.textContent ?? "");
@@ -68,11 +68,11 @@ describe("growth: statistics page", () => {
     await screen.findByRole("heading", { name: "نمای کلی" });
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("/api/me/permissions"))).toBe(true));
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByText("بخش‌های نقش تو در حال آماده‌سازی است.")).toBeNull();
+    expect(screen.queryByText("هنوز هیچ بخشی برایت باز نیست.")).toBeNull();
   });
 });
 
-const LEAD = { roles: ["city_lead"], actions: ["onsite.view", "onsite.assign", "onsite.schedule"] };
+const LEAD = { admin: false, jobs: [], actions: ["onsite.view", "onsite.assign", "onsite.schedule"] };
 const ROWS = [
   { id: "r1", code: "PC-1", status: "new", category: "ارتقای رم", description: "لپ‌تاپ کند است", customerName: "علی", address: "تهران، ونک",
     preferredDate: "1405/10/01", preferredSlot: "صبح", visitChoice: "visit", appointmentAt: null, appointmentKind: null, appointmentNote: null,

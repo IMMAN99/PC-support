@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { api, ApiError, faDigits } from "../api";
-import { CR_STATUS, CR_SUBJECT, SKILLS, STAFF_ROLE, STAFF_ROLE_JOB, TOOLS } from "../fa";
+import { CR_STATUS, CR_SUBJECT, SKILLS, TOOLS } from "../fa";
+import { myJobs } from "../jobs";
 import { usePermissions, useSession } from "../session";
 import { FreshError as AccountError } from "../components/FreshError";
 import { MobileSection, Security } from "../components/Security";
@@ -10,7 +11,7 @@ import { Card, ErrorNote, useAction, StatusBadge } from "../components/ui";
 /** «اطلاعات من» for technicians and admins (spec §4): name read-only; username, email, mobile and password by the owner. */
 export function Account() {
   const { me } = useSession();
-  const { roles } = usePermissions();
+  const { admin, jobs } = usePermissions();
   const [mobileOpen, setMobileOpen] = useState(!!me?.numberNeeded);
   const [first] = useState(!!me?.numberNeeded);   // the number form stays on top until the person leaves the page
   if (!me) return null; // Require only renders this page for a signed-in technician or admin
@@ -24,9 +25,10 @@ export function Account() {
         <p>{faDigits(me.name)}</p>
         {me.role === "technician" && <p className="muted small">برای اصلاح نام درخواست اصلاح بفرست.</p>}
       </Card>
-      {me.role === "admin" && roles.length > 0 && <Card title="نقش‌های من" icon="user">
-        <ul className="plain">{roles.map((r) => <li key={r}><strong>{STAFF_ROLE[r] ?? r}</strong><span className="muted small"> · {STAFF_ROLE_JOB[r] ?? ""}</span></li>)}</ul>
-        <p className="muted small">اگر بخشی در منو نیست، نقش‌هایت به آن دسترسی ندارند؛ از مدیر کل بخواه نقشت را عوض کند.</p>
+      {me.role === "admin" && (admin || jobs.length > 0) && <Card title="کارهای من" icon="user">
+        {admin ? <p><strong>مدیر کل</strong><span className="muted small"> · همهٔ بخش‌ها، دسترسی‌ها و تنظیمات.</span></p>
+          : <ul className="plain">{myJobs(jobs).map((d) => <li key={d.name}><strong>{d.name}</strong><span className="muted small"> · {d.text}</span></li>)}</ul>}
+        <p className="muted small">اگر بخشی در منو نیست، کارهایت به آن دسترسی ندارند؛ از مدیر کل بخواه دسترسی‌ات را عوض کند.</p>
       </Card>}
       <Security withoutMobile={first} />
       {me.role === "technician" && (me.applicationStatus === "approved" ? <><WorkProfileSection /><ChangeRequestsSection approved /></> : <ChangeRequestsSection approved={false} />)}

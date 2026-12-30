@@ -8,6 +8,8 @@ import type { Person } from "../src/policy/engine.js";
 import { loadEnv } from "../src/policy/load.js";
 import { settle } from "../src/policy/skip.js";
 import { giveLot, staff, VALID_SHEBA } from "./money-helpers.js";
+import { jobsOf } from "./old-roles.js";
+import { actionsOf } from "../src/policy/jobs.js";
 
 type Owner = { agent: Agent; secret: string; id: string };
 
@@ -83,7 +85,7 @@ describe("an owner skips a safety rule with a reason and an app code", () => {
   });
 
   it("a skip never gives an action the owner's roles don't allow", async () => {
-    const person: Person = { id: "x", accountType: "staff", roles: ["support"], owner: true, totp: true, phone: true, banned: false, senior: false, technicianStatus: null, cityId: null };
+    const person: Person = { id: "x", accountType: "staff", admin: false, jobs: jobsOf(["support"]), actions: actionsOf(jobsOf(["support"])), owner: true, totp: true, phone: true, banned: false, senior: false, technicianStatus: null, cityId: null };
     const n = (await skips("x")).length;
     await assert.rejects(settle(prisma, { person, env: await loadEnv(), action: "cashouts.approve", skip: { reason: "تست" }, records: [{ customerId: "x" }] }), /POLICY_DENIED/);
     assert.equal((await skips("x")).length, n);
@@ -118,7 +120,7 @@ describe("an owner skips a safety rule with a reason and an app code", () => {
   });
 
   it("some rules are never skipped", async () => {
-    const r = await o1.agent.put(`/api/admin/staff/${o2.id}/roles`).set("Origin", ORIGIN).set("x-owner-skip-code", totp(o1.secret)).set("x-owner-skip-reason", "test").send({ roles: ["md", "support"], reason: "تست" });
+    const r = await o1.agent.put(`/api/admin/staff/${o2.id}/jobs`).set("Origin", ORIGIN).set("x-owner-skip-code", totp(o1.secret)).set("x-owner-skip-reason", "test").send({ admin: true, jobs: jobsOf(["support"]), was: { admin: true, jobs: [] }, reason: "تست" });
     assert.deepEqual(said(r), [403, "POLICY_DENIED:owner-by-command-only"]);
     await prisma.user.update({ where: { id: o3.id }, data: { phoneNumberVerified: false } });
     const c = await prepared(o3.id);
