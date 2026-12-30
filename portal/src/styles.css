@@ -89,7 +89,8 @@ details[open] > summary > .menu-dot { display: none; }
 .topbar .hdr-cta { min-height: 44px; padding: 0 18px; font-size: 14px; }
 @media (max-width: 1099px) { .pill-online { display: none; } }
 @media (max-width: 1599px) { .topbar .btn-ghost { white-space: nowrap; flex: none; } }
-@media (max-width: 560px) { .topbar .hdr-cta { display: none; } }
+@media (max-width: 700px) { .topbar .hdr-cta { display: none; } }   /* the page has its own button then (.cta-phone) */
+@media (max-width: 359px) { .topbar .brand svg { display: none; } .topbar .right { gap: 0; } }
 .topbar-menu[hidden] { display: none; }
 .topbar-menu a, .topbar-menu button { display: flex; align-items: center; min-height: 48px; width: 100%; padding: 0 4px; color: #fff; text-decoration: none;
   font: inherit; font-weight: 700; background: transparent; border: 0; border-bottom: 1px solid var(--frame-line); border-radius: 0; justify-content: flex-start; }
@@ -407,7 +408,7 @@ details.step > summary:focus-visible { outline: 2px solid var(--accent); outline
 .req-next { margin-top: 8px !important; font-size: 14px; }
 .req-card.needs-reply { border: 2px solid var(--amber-ink); background: var(--amber-bg); }
 .req-card.needs-reply .req-next { font-weight: 800; color: var(--amber-ink); }
-@media (min-width: 561px) { .cta-phone { display: none; } }
+@media (min-width: 701px) { .cta-phone { display: none; } }
 
 /* ---------- customer request page (DES-21, DES-23) ---------- */
 .title-row { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
@@ -469,7 +470,8 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
   border-bottom: 1px solid var(--line); box-shadow: none; }
 .brand, .brand .muted { color: var(--ink); }
 .brand svg { color: var(--accent); }
-.topbar .who { white-space: nowrap; }
+.topbar .who { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* the name gives way, not the buttons */
+.topbar .right { flex: none; }
 .topbar .btn-ghost { color: var(--ink); box-shadow: inset 0 0 0 1px var(--field); }
 .topbar .btn-ghost:hover, .icon-btn:hover { color: var(--ink); background: var(--blue2); }
 .icon-btn { color: var(--ink); }
@@ -479,7 +481,7 @@ main.read { max-width: 760px; }   /* long policy text: a readable line length */
 .pv-side { display: none; }
 .menu-who { display: none; }
 .topbar .switch { color: var(--ink); }   /* F-28: the bar is a light/dark glass, not the navy frame */
-@media (max-width: 559px) {
+@media (max-width: 899px) {
   .topbar .switch { padding: 0 2px; gap: 0; min-width: 40px; }
   .topbar .switch::after { width: 40px; }
   .topbar .sw-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* phone bar: toggle only, the name stays for screen readers */
