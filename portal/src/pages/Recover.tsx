@@ -31,6 +31,7 @@ export function Recover() {
   const [step, setStep] = useState<"name" | "way" | "code" | "password" | "done">("name");
   const [name, setName] = useState(typed), [ways, setWays] = useState<Way[]>([]), [way, setWay] = useState<Way>("sms");
   const [value, setValue] = useState(""), [second, setSecond] = useState(false), [wait, setWait] = useState(0);
+  const [last, setLast] = useState<Way | null>(null), [again, setAgain] = useState(false);   // where the last code went; back at the name after a try ran out
   const [f, setF] = useState({ next: "", repeat: "" });
 
   useEffect(() => {
@@ -44,7 +45,7 @@ export function Recover() {
   const go = (fn: () => Promise<void>) => run(async () => {
     try { await fn(); }
     catch (e) {
-      if (e instanceof ApiError && e.code === "RESET_OVER") { setStep("name"); setSecond(false); }
+      if (e instanceof ApiError && e.code === "RESET_OVER") { setStep("name"); setSecond(false); setLast(null); setAgain(true); }
       if (e instanceof ApiError && e.code === "NO_SECOND_WAY") setStep("way");
       if (e instanceof ApiError && e.code === "WRONG_CODE") setValue("");
       throw e;
@@ -54,12 +55,12 @@ export function Recover() {
     e.preventDefault();
     const n = latinDigits(name.trim());
     if (/^[+\d][\d\s-]*$/.test(n) && !/^09\d{9}$/.test(n)) { setError(new Error("bad")); return; }
-    void go(async () => { setWays((await post<Answer>("start", { name: n })).ways ?? []); setSecond(false); setStep("way"); });
+    void go(async () => { setWays((await post<Answer>("start", { name: n })).ways ?? []); setSecond(false); setLast(null); setStep("way"); });
   }
-  const send = async (w: Way) => { await post("send", { way: w }, true); setWait(RESEND_SECONDS); };
+  const send = async (w: Way) => { await post("send", { way: w }, true); setLast(w); setWait(RESEND_SECONDS); };
   const choose = (w: Way) => void go(async () => {
-    setValue(""); setWait(0);
-    if (w === "sms" || w === "email") await send(w);
+    setValue("");
+    if ((w === "sms" || w === "email") && !(w === last && wait > 0)) await send(w);   // the code that is on its way still works
     setWay(w); setStep("code");
   });
   function onCode(e: FormEvent) {
@@ -84,7 +85,7 @@ export function Recover() {
       <h2>فراموشی رمز عبور</h2>
       {step === "name" && <form onSubmit={onName} className="card">
         <label className="field"><span>شمارهٔ موبایل، نام کاربری یا ایمیل</span>
-          <input type="text" dir="ltr" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={254} value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <input type="text" dir="ltr" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={254} autoFocus={again} value={name} onChange={(e) => setName(e.target.value)} /></label>
         {note}
         <button className="btn-primary block" disabled={busy}>ادامه</button>
       </form>}
@@ -93,7 +94,7 @@ export function Recover() {
         {note}
         {ways.map((w, i) => <button key={w} type="button" className="btn-ghost block mt-10" autoFocus={i === 0} disabled={busy} onClick={() => choose(w)}>{ASK[w]}</button>)}
         {!second && <>
-          <p className="muted small mt-16">هیچ‌کدام را نداری؟ حضوری پیش مدیر برو تا یک کد یک‌بارمصرف بگیری. این راه برای کارشناس‌ها و کارمندهاست.</p>
+          <p className="muted small mt-16">هیچ‌کدام را نداری؟ حضوری پیش مدیر برو تا یک کد یک‌بارمصرف بگیری. این راه برای کارشناس‌ها و کارمندهاست و فقط رمز را تازه می‌کند؛ برای ورود، کد پیامکی یا کد برنامه هم لازم است.</p>
           <button type="button" className="btn-ghost block" disabled={busy} onClick={() => choose("person")}>{ASK.person}</button>
         </>}
       </div>}
@@ -121,7 +122,7 @@ export function Recover() {
         {note}
         <button className="btn-primary block" disabled={busy}>ذخیرهٔ رمز</button>
       </form>}
-      {step === "done" ? <div className="note ok" role="status">رمزت عوض شد. <Link to="/login">وارد شو</Link></div>
+      {step === "done" ? <div className="note ok" role="status" tabIndex={-1} ref={(el) => el?.focus()}>رمزت عوض شد. <Link to="/login">وارد شو</Link></div>
         : <p className="small"><Link to="/login">بازگشت به ورود</Link></p>}
     </EntryLayout>
   );

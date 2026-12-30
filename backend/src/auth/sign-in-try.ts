@@ -15,7 +15,8 @@ const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 
 /** Mobile number, username or email, as they are kept. */
 export const clean = (v: unknown) => { const s = typeof v === "string" ? v.trim().slice(0, 254) : ""; return s.includes("@") ? s.toLowerCase() : normalizeUsername(s); };
-export const byName = (name: string) => (MOBILE_RE.test(name) ? { phoneNumber: name } : name.includes("@") ? { email: name } : { username: name });
+/** A customer's placeholder address is made of the number: as a name it would tell who has an account, so it is nobody's. */
+export const byName = (name: string) => (name.endsWith("@customer.invalid") ? { id: "" } : MOBILE_RE.test(name) ? { phoneNumber: name } : name.includes("@") ? { email: name } : { username: name });
 
 const cookieOf = (ctx: Ctx, kind: Kind) => ctx.context.createAuthCookie(`${kind}_try`, { maxAge: TRY_MS / 1000 });
 export async function begin(ctx: Ctx, kind: Kind, data: { name: string; userId?: string; proofs?: string }): Promise<void> {

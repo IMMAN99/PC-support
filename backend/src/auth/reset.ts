@@ -49,12 +49,14 @@ export const passwordReset = () => ({
       if (way !== "sms" && way !== "email") throw err("BAD_REQUEST", "WAY_NOT_OFFERED");
       humanCheck(ctx.headers);
       const byNumber = way === "sms" && MOBILE_RE.test(row.name);
-      if (byNumber) await checkCodeLimit(row.name, ip); // the limits of a written number are the same whether somebody has it or not
+      if (byNumber) { // the limits of a written number are the same, and counted at the same moment, whether somebody has it or not
+        await checkCodeLimit(row.name, ip);
+        await recordCodeSent(row.name, ip);
+      }
       void (async () => {
         const u = await person(row);
-        if (way === "email") { if (u?.email) await mailCode(row.id, u.id, "کد رمز تازهٔ پشتیبان پی‌سی"); return; }
-        if (u?.phone) await textCode(row.id, u.phone, ip, false);
-        else if (byNumber) await recordCodeSent(row.name, ip); // counted like a sent one, or the limits would tell
+        if (way === "email") { if (u?.email) await mailCode(row.id, u.id, "کد رمز تازهٔ پشتیبان پی‌سی", ip, false); }
+        else if (u?.phone) await textCode(row.id, u.phone, ip, false, byNumber);
       })().catch((e: unknown) => console.error("reset code not sent:", (e as { body?: { message?: string } })?.body?.message ?? "error")); // never the name, number or code
       return ctx.json({ sent: true });
     }),
@@ -64,20 +66,23 @@ export const passwordReset = () => ({
       const { way, value: typed } = (ctx.body ?? {}) as { way?: Way; value?: unknown };
       if (!way || !WAYS.includes(way) || typeof typed !== "string" || !typed || typed.length > 64) throw err("BAD_REQUEST", "WAY_NOT_OFFERED");
       const u = await person(row), value = typed.trim();
-      const key = lockKey("reset", u?.id ?? row.name); // its own count: a stranger's wrong tries here must not lock the person's sign-in
-      if (await lockedNow(SECOND_STEP, key, ip)) throw err("TOO_MANY_REQUESTS", "ACCOUNT_LOCKED");
+      // Its own count: a stranger's wrong tries here must lock neither the person's sign-in nor the code given in person. An SMS or email code has its own 5 tries and belongs to this browser.
+      const key = lockKey(way === "person" ? "person" : "reset", u?.id ?? row.name), counted = way === "app" || way === "person";
+      if (counted && await lockedNow(SECOND_STEP, key, ip)) throw err("TOO_MANY_REQUESTS", "ACCOUNT_LOCKED");
       const right = !!u && (way === "sms" ? !!u.phone && await useCode(row.id, u.phone, value) : way === "email" ? !!u.email && await useCode(row.id, u.email, value)
         : way === "app" ? await useAppCode(u.id, value, ctx.context.secretConfig) : await useRecoveryCode(u.id, value));
       if (!right) {
-        await recordFailure(SECOND_STEP, key, ip);
+        if (counted) await recordFailure(SECOND_STEP, key, ip);
         throw err("UNAUTHORIZED", "WRONG_CODE");
       }
-      await recordSuccess(SECOND_STEP, key, ip);
+      if (counted) await recordSuccess(SECOND_STEP, key, ip);
       const a = await accountOf(u.id);
       if (!a) throw over("reset");
       if (!waysAfter(a, way)) throw err("FORBIDDEN", "NO_SECOND_WAY");
       const given = [...new Set([...split(row.proofs), way])], left = missing(a, given);
       if ((await prisma.signInTry.updateMany({ where: { id: row.id, proofs: row.proofs }, data: { userId: u.id, proofs: given.join() } })).count !== 1) throw over("reset");
+      const now = await person({ ...row, userId: u.id }); // the number or email left the account while its code was checked
+      if (now?.phone !== u.phone || now?.email !== u.email) { await prisma.signInTry.deleteMany({ where: { id: row.id } }); throw over("reset"); }
       return ctx.json(left.length ? { done: false, ways: left } : { done: true });
     }),
 
@@ -98,7 +103,8 @@ export const passwordReset = () => ({
         if (kept) await tx.account.update({ where: { id: kept.id }, data: { password: hash } });
         else await tx.account.create({ data: { id: randomUUID(), accountId: userId, providerId: "credential", userId, password: hash } });
         await tx.session.deleteMany({ where: { userId } });
-        const u = await tx.user.update({ where: { id: userId }, data: { lastResetWay: a.owner || way === "person" ? null : way, ...(given.includes("email") ? { emailVerified: true } : {}) }, select: { emailVerified: true, phoneNumberVerified: true } });
+        const u = await tx.user.update({ where: { id: userId }, data: { lastResetWay: a.owner || way === "person" || !(a.worker || a.app) ? null : way, // only where proofs.ts asks for it
+          ...(given.includes("email") ? { emailVerified: true } : {}) }, select: { emailVerified: true, phoneNumberVerified: true } });
         await tx.auditLog.create({ data: { action: "account.password_reset", actorId: userId, target: userId, details: { way }, ip: ipOf(ctx.headers) } });
         return u.emailVerified && !!u.phoneNumberVerified;
       });

@@ -43,6 +43,13 @@ async function right(ctx: Ctx, row: SignInTry, way: Proof, value: string, user: 
   return way === "app" ? useAppCode(user.id, value, ctx.context.secretConfig) : way === "backup" ? useBackupCode(user.id, value, ctx.context.secretConfig) : false;
 }
 
+const hashOf = async (userId: string) => (await prisma.account.findFirst({ where: { userId, providerId: "credential" }, select: { password: true } }))?.password ?? null;
+/** The password's hash once no reset is in the middle of its work: reset.ts holds the person's row until it is done. */
+const settledHash = (userId: string) => prisma.$transaction(async (tx) => {
+  await tx.$queryRaw`SELECT id FROM "user" WHERE id = ${userId} FOR SHARE`;
+  return (await tx.account.findFirst({ where: { userId, providerId: "credential" }, select: { password: true } }))?.password ?? null;
+});
+
 export const login = () => ({
   id: "login",
   endpoints: {
@@ -67,8 +74,8 @@ export const login = () => ({
     loginSend: createAuthEndpoint("/login/send", { method: "POST" }, async (ctx) => {
       const row = await current(ctx, "login"), way = (ctx.body as { way?: unknown } | undefined)?.way === "email" ? "email" as const : "sms" as const;
       if (!(await waysOf(row)).includes(way)) throw err("BAD_REQUEST", "WAY_NOT_OFFERED");
-      if (way === "email") { // offered only to somebody who has given the new password
-        if (!await mailCode(row.id, row.userId!, "کد ورود پشتیبان پی‌سی")) throw err("TOO_MANY_REQUESTS", "TOO_MANY_CODES");
+      if (way === "email") { // offered only after a reset, to somebody who has proven something already
+        if (!await mailCode(row.id, row.userId!, "کد ورود پشتیبان پی‌سی", ipOf(ctx.headers), true)) throw err("TOO_MANY_REQUESTS", "TOO_MANY_CODES");
         return ctx.json({ sent: true });
       }
       if (!row.userId) humanCheck(ctx.headers); // anybody can write a number here
@@ -83,6 +90,7 @@ export const login = () => ({
       const { way, value } = (ctx.body ?? {}) as { way?: Proof; value?: unknown };
       if (!way || typeof value !== "string" || !value || value.length > 256 || !(await waysOf(row)).includes(way)) throw err("BAD_REQUEST", "WAY_NOT_OFFERED");
       const user = row.userId ? await prisma.user.findUnique({ where: { id: row.userId }, select: WHO }) : await named(row.name);
+      const hash = user ? await hashOf(user.id) : null; // a reset while this runs must not leave a sign-in made with the old password
       const kind = way === "password" ? LOGIN : SECOND_STEP, key = lockKey(way === "password" ? "login" : "second", user?.id ?? row.name);
       // a first SMS code has its own 5 tries and belongs to this browser: counting it here would let a stranger lock somebody's number
       const counted = way !== "sms" || !!row.userId;
@@ -97,9 +105,10 @@ export const login = () => ({
       const userId = user?.id ?? await newCustomer(ctx, row.name);
       if (way === "sms") await prisma.user.updateMany({ where: { id: userId, NOT: { phoneNumberVerified: true } }, data: { phoneNumberVerified: true } });
       const proofs = add(row.proofs, way);
-      const a = (await accountOf(userId))!, n = next(a, parse(proofs));
+      const a = (await accountOf(userId))!, n = next(a, parse(proofs)), stale = async () => parse(proofs).includes("password") && await settledHash(userId) !== hash;
       if (!n.done && !setupOnly(a, proofs)) {
         if ((await prisma.signInTry.updateMany({ where: { id: row.id, proofs: row.proofs }, data: { userId, proofs } })).count !== 1) throw over("login");
+        if (await stale()) { await prisma.signInTry.deleteMany({ where: { id: row.id } }); throw over("login"); }
         return ctx.json(await asked(n.ways, userId, a));
       }
       if ((await prisma.signInTry.deleteMany({ where: { id: row.id, proofs: row.proofs } })).count !== 1) throw over("login"); // one try, one session
@@ -107,6 +116,7 @@ export const login = () => ({
       const kept = n.done && a.resetWay && parse(proofs).includes("email") ? add(proofs, "recovered") : proofs;
       if (n.done && a.resetWay) await prisma.user.updateMany({ where: { id: userId, lastResetWay: a.resetWay }, data: { lastResetWay: null } });
       const session = await ctx.context.internalAdapter.createSession(userId, false, { proofs: kept }, true);
+      if (await stale()) { await prisma.session.deleteMany({ where: { id: session.id } }); throw over("login"); }
       const full = await ctx.context.internalAdapter.findUserById(userId);
       await setSessionCookie(ctx, { session, user: full! });
       // the smaller sign-in it went on from stays: on the website it is the same session (portal-link), and the person is still signed in there

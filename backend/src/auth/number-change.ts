@@ -37,9 +37,9 @@ export async function changeNumber(userId: string, to: string, sessionId: string
   }
 }
 
-/** A reset link that was mailed to the old address must not open the account any more, nor a reset its code has begun. */
+/** A reset link that was mailed to the old address must not open the account any more, nor a reset its code has begun, nor a code given in person. */
 export const endResets = (userId: string) => prisma.$transaction([prisma.verification.deleteMany({ where: { identifier: { startsWith: "reset-password:" }, value: userId } }),
-  prisma.signInTry.deleteMany({ where: { userId, kind: "reset" } })]);
+  prisma.signInTry.deleteMany({ where: { userId, kind: "reset" } }), prisma.accountRecovery.deleteMany({ where: { userId } })]);
 
 /** The change is done: a message that can't be sent is only logged, without the address. */
 async function tell(...messages: (Promise<unknown> | null)[]): Promise<void> {

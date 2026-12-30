@@ -86,6 +86,14 @@ describe("forgotten password", () => {
     expect(screen.getByLabelText(NAME)).toHaveValue("sara");
   });
 
+  it("back to the same way within a minute: the code that is on its way is typed, not asked for again", async () => {
+    await start(); click("پیامک به شمارهٔ حسابم"); await screen.findByRole("group", { name: "کد" });
+    click("راه دیگر"); click("پیامک به شمارهٔ حسابم"); await screen.findByRole("group", { name: "کد" });
+    expect(sent("send")).toEqual([{ way: "sms" }]);
+    click("راه دیگر"); click("ایمیل حسابم"); await screen.findByText(/^اگر این حساب ایمیل داشته باشد/);
+    expect(sent("send")).toEqual([{ way: "sms" }, { way: "email" }]);
+  });
+
   it("the old address leads here, the name comes along from the login page, and each step passes the accessibility scan", async () => {
     show("/forgot"); await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/recover"));
     cleanup();
