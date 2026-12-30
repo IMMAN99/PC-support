@@ -8,8 +8,10 @@ import { Card, DevMessages, NoCodeHint, useAction, useConfirm } from "./ui";
 
 /** «ورود و امنیت»: how a person signs in, for customers and workers alike (login step 2b). */
 export function Security({ withoutMobile }: { withoutMobile?: boolean }) {
+  const { me } = useSession();
   const [editing, setEditing] = useState<Section | null>(null);   // DES-15: one section is editable at a time
   const edit = (k: Section): Edit => ({ open: editing === k, onOpen: () => setEditing(k), onClose: () => setEditing((c) => (c === k ? null : c)) });
+  if (me?.inside) return null;   // closed inside another account
   return (
     <Card title="ورود و امنیت" icon="shield">
       <UsernameSection {...edit("username")} />

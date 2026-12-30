@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, faDate, faDigits, latinDigits } from "../api";
 import { STATUS } from "../fa";
 import { ErrorNote, useAction } from "../components/ui";
+import { EnterAccount } from "../components/Inside";
 import { usePermissions, useSession } from "../session";
 import { PAYOUT_STATUS, type Wallet, WalletLines } from "./TechnicianWallet";
 
@@ -39,7 +40,7 @@ export function AdminPayments() {
   </main>;
 }
 
-interface Detail { id: string; name: string; phone: string | null; available: number; cashable: number; held: number;
+interface Detail { id: string; name: string; phone: string | null; isOwner?: boolean; banned?: boolean | null; available: number; cashable: number; held: number;
   lots: { id: string; source: string; credits: number; remaining: number; tomanPerCredit: number; expiresAt: string; createdAt: string }[] }
 
 export function AdminCredits() {
@@ -70,7 +71,7 @@ export function AdminCredits() {
     {found.length > 0 && <ul className="plain row-actions">{found.map((f) => <li key={f.id}><button type="button" className="btn-ghost" onClick={() => open(f.id)}>
       {faDigits(f.name)} · {f.phone ? faDigits(f.phone) : "—"} · {n(f.available)} اعتبار</button></li>)}</ul>}
     {d && <section className="card">
-      <h2><span className="user-text">{faDigits(d.name)}</span></h2>
+      <div className="spread"><h2><span className="user-text">{faDigits(d.name)}</span></h2>{!d.isOwner && !d.banned && <EnterAccount key={d.id} id={d.id} name={d.name} />}</div>
       <p>قابل استفاده {n(d.available)} · قابل برداشت {n(d.cashable)} · در انتظار برداشت {n(d.held)}</p>
       <ul className="plain ov-feed">{d.lots.map((l) => <li key={l.id}><span>{SOURCE[l.source] ?? l.source} · {n(l.credits)} اعتبار · {n(l.tomanPerCredit)} تومان/اعتبار</span>
         <span className="muted small nw">مانده {n(l.remaining)} · تا {faDate(l.expiresAt)}</span></li>)}</ul>

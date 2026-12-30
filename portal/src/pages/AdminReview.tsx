@@ -1,4 +1,5 @@
 import { DeskNumber, RecoverCode } from "../components/RecoverCode";
+import { EnterAccount } from "../components/Inside";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { usePermissions } from "../session";
@@ -10,7 +11,7 @@ interface Detail {
   application: { id: string; userId: string; status: string; submittedAt: string | null; decidedAt: string | null; decisionReason: string | null;
     requestedItems: string[]; requestMessage: string | null; interviewAt: string | null; interviewOutcome: string | null; interviewNotes: string | null;
     notes: { id: string; body: string; createdAt: string }[] };
-  user: { id: string; name: string; email: string; emailVerified: boolean; phoneNumber: string | null; phoneNumberVerified: boolean; isSenior: boolean };
+  user: { id: string; name: string; email: string; emailVerified: boolean; phoneNumber: string | null; phoneNumberVerified: boolean; isSenior: boolean; banned?: boolean | null };
   profile: { skills: string[]; tools: string[]; yearsExperience: number | null; workHistory: string | null; onSite: boolean; serviceArea: string | null;
     preferredHours: string | null; languages: string[]; bio: string | null } | null;
   documents: { id: string; type: string; originalName: string; mimeType: string; size: number; createdAt: string; deletedAt: string | null }[];
@@ -48,7 +49,7 @@ export function AdminReview() {
   return (
     <main>
       <p className="small"><Link to="/admin/applications">→ بازگشت به فهرست</Link></p>
-      <div className="spread"><h1 className="user-text">{d.user.name}</h1><StatusBadge domain="application" status={a.status} /></div>
+      <div className="spread"><h1 className="user-text">{d.user.name}</h1><div className="row">{!d.user.banned && <EnterAccount id={a.userId} name={d.user.name} />}<StatusBadge domain="application" status={a.status} /></div></div>
       <p className="muted small">این بررسی فقط سازگاری مدارک با پروفایل را نشان می‌دهد و استعلام رسمی هویت نیست.</p>
       <ErrorNote error={act.error} />
 
