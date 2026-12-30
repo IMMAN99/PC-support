@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query } from "@nestjs/common";
 import { openFirst } from "../admin/open-first.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 import { Can } from "../policy/can.decorator.js";
 import type { PaymentStatus } from "../generated/prisma/client.js";
 import { prisma } from "../prisma.js";
@@ -24,6 +25,7 @@ export class MoneyAdminController {
 
   /** By name, or by the whole mobile number: the answer masks the number, so parts of it must not find anyone. In the body, never in the address. */
   @Post("credits/search")
+  @OpenInside()
   @Can("balances.view")
   @HttpCode(200)
   async search(@Body() b: { q?: unknown }) {

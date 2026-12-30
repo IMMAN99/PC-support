@@ -4,6 +4,7 @@ import { assertCan, Can } from "../policy/can.decorator.js";
 import { skipOf } from "../policy/skip.js";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 import { writeAudit } from "../audit/audit.js";
 import { auth } from "../auth/auth.js";
 import { accountOf } from "../auth/proofs.js";
@@ -26,6 +27,7 @@ type AdminReq = Request & { session: { user: { id: string }; session: { createdA
 export class AdminPeopleController {
   /** Senior level (A-26): only for approved technicians; every change is audited. */
   @Post("technicians/:userId/senior")
+  @OpenInside()
   @Can("technicians.senior_set")
   @HttpCode(204)
   async senior(@Param("userId") userId: string, @Body() body: { isSenior?: unknown; reason?: unknown }, @Req() req: AdminReq) {
@@ -43,6 +45,7 @@ export class AdminPeopleController {
    * username leave; never email or mobile. One page of 20, no cursor. No `q` is an empty list, not everybody.
    */
   @Post("people/search")
+  @OpenInside()
   @Can("people.search")
   @HttpCode(200)
   search(@Body() body: unknown) {

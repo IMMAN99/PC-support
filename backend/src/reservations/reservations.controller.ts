@@ -3,6 +3,7 @@ import { Throttle } from "@nestjs/throttler";
 import { AllowAnonymous } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 import { Can } from "../policy/can.decorator.js";
 import { prisma } from "../prisma.js";
 import { isOfficeVisit, setOfficeTime } from "../requests/moves.js";
@@ -27,6 +28,7 @@ export class OfficeDaysController {
 
 /** Customer service's reservations page (claude/Poshtiban_PC_Reservations_Design.md): who to call when the office closes, and whose day isn't confirmed yet. */
 @Controller("admin/reservations")
+@OpenInside()
 @AdminOnly()
 export class ReservationsController {
   @Get()

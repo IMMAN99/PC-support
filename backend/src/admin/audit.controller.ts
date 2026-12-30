@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Post, Req } from 
 import { Can } from "../policy/can.decorator.js";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 import { writeAudit } from "../audit/audit.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../prisma.js";
@@ -33,6 +34,7 @@ export class AuditController {
 
   /** S-3 (spec Part S §10): filters travel in the body; their values reach no log, metric or audit row. */
   @Post("search")
+  @OpenInside()
   @Can("audit.read")
   @HttpCode(200)
   search(@Body() body: unknown, @Req() req: AdminReq) {

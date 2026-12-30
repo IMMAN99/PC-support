@@ -5,6 +5,7 @@ import type { Request } from "express";
 import type { RequestStatus, RequestType } from "../generated/prisma/enums.js";
 import { normalizeUsername } from "../auth/username.js";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 import { config } from "../config.js";
 import { workingAdmins } from "../technicians/tech-work.js";
 import { prisma } from "../prisma.js";
@@ -29,6 +30,7 @@ async function withAssignees<R extends { assigneeId: string | null; status: stri
 }
 
 @Controller("admin")
+@OpenInside()
 @AdminOnly()
 export class AdminRequestsController {
   @Get("requests")

@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Req } from "@nestjs/common";
 import type { Request } from "express";
 import { AdminOnly } from "../auth/admin-only.decorator.js";
+import { OpenInside } from "../auth/full-sign-in.guard.js";
 import { Can } from "../policy/can.decorator.js";
 import { assertNotOwnRequest, workingAdmins } from "../technicians/tech-work.js";
 import { prisma } from "../prisma.js";
@@ -19,6 +20,7 @@ const technicianId = (b: { technicianId?: unknown }) => {
 
 /** The city lead's in-person visits (design: claude/Poshtiban_PC_Growth_CityLead_Pages_Design.md). Every write refuses remote requests as not found. */
 @Controller("admin/onsite")
+@OpenInside()
 @AdminOnly()
 export class OnsiteController {
   @Get()

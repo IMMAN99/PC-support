@@ -18,7 +18,7 @@ import { prisma } from "../prisma.js";
 import { RequireHumanCheckGuard } from "../human-check/require-human-check.guard.js";
 import { CONTACT_METHODS, COUNTED, latinDigits, newCode, TOOLS } from "./rules.js";
 import { UNKNOWN_SERVICE } from "./topics.js";
-import { AnySignIn } from "../auth/full-sign-in.guard.js";
+import { AnySignIn, OpenInside } from "../auth/full-sign-in.guard.js";
 import { tehranPoint } from "../map/tehran.js";
 
 type Body = Record<string, unknown>;
@@ -48,6 +48,7 @@ export async function chosenServices(v: unknown, type: string, home: boolean) {
 }
 
 @Controller("requests")
+@OpenInside()
 export class PublicRequestsController {
   /** Customer request from the public site (wired in S5). Queued even when nobody is online (A-10). Needs a signed-in account with a confirmed number. */
   @Post()

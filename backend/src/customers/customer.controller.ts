@@ -10,7 +10,7 @@ import { blankCashoutDetails, cancelOpenRequestsOf, erasePersonalData } from "..
 import { balanceOf, writeOffAll } from "../credits/ledger.js";
 import { CONTACT_METHODS, latinDigits, OPEN, TOOLS } from "../requests/rules.js";
 import { officeOnly, WAITING_CHOICE } from "../requests/handover.js";
-import { AnySignIn } from "../auth/full-sign-in.guard.js";
+import { AnySignIn, OpenInside } from "../auth/full-sign-in.guard.js";
 import { homeOffered, STAFF_ONLY } from "../requests/visit-changes.js";
 import { isOfficeVisit } from "../requests/moves.js";
 import { chosenDay } from "../reservations/closing.js";
@@ -81,6 +81,7 @@ async function profile(userId: string) {
 
 /** The signed-in customer's own panel. Everything is scoped by the session's user id; someone else's row is a 404. */
 @Controller("customer")
+@OpenInside()
 @UseGuards(CustomerGuard)
 export class CustomerController {
   @Get("me")
@@ -104,6 +105,7 @@ export class CustomerController {
   }
 
   @Delete("me")
+  @OpenInside(false)
   @HttpCode(204)
   async remove(@Session() s: UserSession, @Req() req: Request, @Body() b?: { forfeit?: unknown }) {
     if (isWorker(s)) throw new ConflictException("WORK_ACCESS");
