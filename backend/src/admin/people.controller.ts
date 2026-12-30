@@ -15,6 +15,9 @@ import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { shownName } from "../credits/sheba.js";
 import { releaseHeldWork } from "../applications/transitions.js";
+import { byName, clean } from "../auth/sign-in-try.js";
+import { MOBILE_RE } from "../auth/codes.js";
+import { becomeStaff, leaveStaff } from "./staff-account.js";
 import { createStaff } from "../cli/create-admin.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { searchPage } from "../search/engine.js";
@@ -109,22 +112,26 @@ export class AdminPeopleController {
     return rows.map(({ phoneNumber, phoneNumberVerified, staffRoles, ...u }) => ({ ...u, isAdmin: staffRoles.length > 0, phoneConfirmed: !!phoneNumber && !!phoneNumberVerified })); // the number itself stays here
   }
 
-  /** A-15: adds a staff account without any access. The person sets their own password by email and must confirm their number or set up the app before staff pages open. */
+  /** A-15: adds a staff account without any access. Somebody who is already a customer keeps their account (staff-account.ts); a new person sets
+   *  their own password by email and must confirm their number or set up the app before staff pages open. */
   @Post("admins")
   @Can("staff.manage_admins")
   @HttpCode(201)
-  async addAdmin(@Body() body: { email?: unknown; name?: unknown }, @Req() req: AdminReq) {
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  async addAdmin(@Body() body: { email?: unknown; phone?: unknown; name?: unknown }, @Req() req: AdminReq) {
+    const who = clean(body.phone ?? body.email), byPhone = body.phone !== undefined;
+    if (byPhone ? !MOBILE_RE.test(who) : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(who) || who.endsWith("@customer.invalid")) throw new BadRequestException("INVALID_INPUT");
+    const known = await prisma.user.findFirst({ where: byName(who), select: { id: true } });
+    if (known) return becomeStaff(known.id, req.session.user.id);
+    if (byPhone) throw new NotFoundException("NO_SUCH_NUMBER");
     const name = typeof body.name === "string" ? body.name.trim() : "";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 3) throw new BadRequestException("INVALID_INPUT");
-    if (await prisma.user.findUnique({ where: { email } })) throw new ConflictException("EMAIL_IN_USE");
+    if (name.length < 3) throw new BadRequestException("NAME_NEEDED");
     // Nobody knows this password: the new person sets their own through the emailed link (or later through «forgot password»).
-    const id = await createStaff(email, name, randomBytes(32).toString("base64url"), req.session.user.id);
-    await auth.api.requestPasswordReset({ body: { email, redirectTo: `${config.portalUrl}/reset` } });
-    return { id };
+    const id = await createStaff(who, name, randomBytes(32).toString("base64url"), req.session.user.id);
+    await auth.api.requestPasswordReset({ body: { email: who, redirectTo: `${config.portalUrl}/reset` } });
+    return { id, name, existing: false };
   }
 
-  /** Removing staff rights deactivates that account and ends its sessions. Only an owner removes an admin, and the last active account can't be removed. */
+  /** Removing staff rights ends every sign-in; the person stays as a customer (leaveStaff). Only an owner removes an admin, and the last active account can't be removed. */
   @Delete("admins/:userId")
   @Can("staff.manage_admins")
   @HttpCode(204)
@@ -141,7 +148,7 @@ export class AdminPeopleController {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('staff_roles'))`;
       const otherMds = await tx.staffRoleGrant.count({ where: { role: "md", userId: { not: userId }, user: { role: "admin", OR: [{ banned: false }, { banned: null }] } } });
       if (otherMds === 0 && await tx.staffRoleGrant.count({ where: { role: "md", userId } })) throw new ConflictException("LAST_MD");
-      await tx.user.update({ where: { id: userId }, data: { banned: true, banReason: "Admin rights removed" } });
+      if (!await leaveStaff(tx, userId)) throw new NotFoundException();
       await releaseHeldWork(tx, userId, req.session.user.id, "removed", "admin"); // returns held requests to the queue, ends sessions
     });
     await writeAudit({ action: "admin.removed", actorId: req.session.user.id, target: userId });

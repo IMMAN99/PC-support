@@ -110,7 +110,7 @@ describe("staff jobs and settings endpoints", () => {
     assert.deepEqual(await shown(second.id), { admin: true, jobs: [] });
     assert.equal((await md.delete(`/api/admin/admins/${plain.id}`).set("Origin", ORIGIN)).status, 204, "staff without the admin role");
     assert.equal((await owner.agent.delete(`/api/admin/admins/${partnerId}`).set("Origin", ORIGIN)).status, 204, "an owner removes an admin");
-    await prisma.user.update({ where: { id: partnerId }, data: { banned: false, banReason: null } });
+    await prisma.user.update({ where: { id: partnerId }, data: { role: "admin" } }); // back to staff for the tests below
   });
 
   it("an empty or under-3-letter reason → 400 REASON_REQUIRED", async () => {

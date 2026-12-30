@@ -70,8 +70,8 @@ export class SecurityController {
     if (u.role !== "customer" || await prisma.technicianApplication.count({ where: { userId: u.id, status: { in: PENDING } } })) throw new ForbiddenException("WORK_EMAIL_STAYS");
     const from = realEmail(u.email);
     if (!from || !u.phoneNumber) throw new ConflictException("NO_EMAIL");
-    // guarded on what was read: a number change at the same moment writes another placeholder
-    const { count } = await prisma.user.updateMany({ where: { id: u.id, email: from, phoneNumber: u.phoneNumber }, data: { email: customerEmail(u.phoneNumber), emailVerified: false } });
+    // guarded on what was read: a number change at the same moment writes another placeholder, and office staff keep theirs
+    const { count } = await prisma.user.updateMany({ where: { id: u.id, role: "customer", email: from, phoneNumber: u.phoneNumber }, data: { email: customerEmail(u.phoneNumber), emailVerified: false } });
     if (!count) throw new ConflictException("CHANGED_MEANWHILE");
     await endResets(u.id);
     await writeAudit({ action: "account.email_removed", actorId: u.id, target: u.id, details: { from }, ip: req.ip ?? null });
