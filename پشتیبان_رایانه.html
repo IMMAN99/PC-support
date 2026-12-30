@@ -739,7 +739,7 @@
           <a id="loginCustomer" data-portal data-i18n="header.login.customer">ورود مشتری</a>
           <a id="loginTech" data-portal data-i18n="header.login.tech">ورود کارشناس</a>
           <a id="loginJoin" class="pp-login-sub" data-portal data-i18n="header.login.join">همکاری با ما</a>
-          <a id="menuPanel" data-portal hidden data-i18n="header.menu.panel">پنل من</a>
+          <a id="menuPanel" data-portal hidden data-i18n="header.menu.panel">داشبورد</a>
           <button type="button" id="menuSignOut" data-portal hidden data-onclick="signOutCustomer()" data-i18n="header.menu.sign.out">خروج</button>
         </div>
       </div>
@@ -766,7 +766,7 @@
       <div id="drawerName" data-i18n-skip class="pp-menu-name" data-portal hidden></div>
       <a id="drawerLoginCustomer" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.login.customer">ورود مشتری</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <a id="drawerLoginTech" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.login.tech">ورود کارشناس</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
-      <a id="drawerPanel" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.panel">پنل من</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
+      <a id="drawerPanel" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.panel">داشبورد</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <button type="button" id="drawerSignOut" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu(); signOutCustomer()"><span data-i18n="menu.sign.out">خروج</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
       <a id="drawerJoin" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.join">همکاری با ما</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <div class="pp-menu-foot">
@@ -1308,7 +1308,7 @@
           <output id="creditCalcOut" for="creditCalcInput" aria-live="polite"></output>
         </div>
         <p class="pp-fine text-brand-gray" data-i18n="plans.buy.note">اعتبار خریداری‌شده تا ۱۲ ماه قابل استفاده است. برای کار از راه دور هیچ‌وقت مستقیم به کارشناس پول نده.</p>
-        <a id="buyCredits" class="pp-btn" data-portal hidden data-i18n="plans.buy.link">خرید اعتبار در پنل من</a>
+        <a id="buyCredits" class="pp-btn" data-portal hidden data-i18n="plans.buy.link">خرید اعتبار در داشبورد</a>
       </div>
     </div>
 
@@ -1798,7 +1798,7 @@
             <span class="text-brand-gray" data-i18n="booking.done.code.label">کد پیگیری:</span>
             <b id="bookSuccessCode" data-i18n-skip class="font-mono text-brand-blue text-sm font-black" dir="ltr"></b>
           </div>
-          <p id="bookSuccessPanel" class="hidden text-[11px] text-brand-gray leading-relaxed" data-i18n="booking.done.panel">پنل تو آماده است؛ از این به بعد بدون کد درخواست می‌فرستی و درخواست‌هایت را در پنل می‌بینی.</p>
+          <p id="bookSuccessPanel" class="hidden text-[11px] text-brand-gray leading-relaxed" data-i18n="booking.done.panel">داشبوردت آماده است؛ از این به بعد بدون کد درخواست می‌فرستی و درخواست‌هایت را در داشبورد می‌بینی.</p>
           <div class="flex justify-between items-center">
             <span class="text-brand-gray" data-i18n="booking.done.name.label">نام:</span>
             <span id="bookSuccessName" data-i18n-skip class="font-bold text-brand-dark dark:text-white"></span>
@@ -2041,7 +2041,7 @@
         <h3 class="text-lg font-bold mt-4 text-brand-dark dark:text-white" data-i18n="rform.done.title">درخواستت ثبت شد</h3>
         <p class="text-xs text-brand-gray mt-2" data-i18n="rform.done.code.label">کد پیگیری</p>
         <b id="remoteSuccessCode" data-i18n-skip class="block mt-1 font-mono text-2xl font-black text-brand-blue" dir="ltr"></b>
-        <p id="remoteSuccessPanel" class="hidden text-[11px] text-brand-gray mt-2 leading-relaxed" data-i18n="rform.done.panel">پنل تو آماده است؛ از این به بعد بدون کد درخواست می‌فرستی و درخواست‌هایت را در پنل می‌بینی.</p>
+        <p id="remoteSuccessPanel" class="hidden text-[11px] text-brand-gray mt-2 leading-relaxed" data-i18n="rform.done.panel">داشبوردت آماده است؛ از این به بعد بدون کد درخواست می‌فرستی و درخواست‌هایت را در داشبورد می‌بینی.</p>
         <p id="remoteSuccessNext" class="text-[11px] text-brand-gray mt-4 leading-relaxed"></p>
         <p id="remoteSuccessTool" class="text-[11px] text-brand-gray mt-3 leading-relaxed"></p>
         <div id="remoteSuccessDownloads" class="pp-dl-row justify-center"></div>

@@ -48,7 +48,7 @@ describe("a worker's own messages", () => {
   it("everyone sees only their own; reading somebody else's answers 404 and changes nothing", async () => {
     await notify(prisma, "taken_away", "t1", [tech.userId]);
     const { items: [mine], unread } = await list(tech.agent);
-    assert.deepEqual([unread, mine.kind, mine.link, mine.unread], [1, "taken_away", "/technician", true]);
+    assert.deepEqual([unread, mine.kind, mine.link, mine.unread], [1, "taken_away", "/dashboard/tech", true]);
     assert.deepEqual(await list(support.agent), { unread: 0, items: [] });
     await post(support.agent, `/api/messages/${mine.id}/read`).expect(404);
     assert.equal((await list(tech.agent)).unread, 1);
@@ -60,7 +60,7 @@ describe("a worker's own messages", () => {
     const r = await make();
     await notify(prisma, "request_new", r.id, [tech.userId, md.id], { code: r.code });
     assert.deepEqual((await list(tech.agent)).unread, 1);
-    assert.deepEqual((await list(md.agent)).items.filter((m) => m.kind === "request_new").map((m) => m.link), ["/admin/work"]);
+    assert.deepEqual((await list(md.agent)).items.filter((m) => m.kind === "request_new").map((m) => m.link), ["/dashboard/office/work"]);
     await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "assigned", assigneeId: md.id } });
     const { unread, items } = await list(tech.agent);
     assert.deepEqual([unread, items[0].unread], [0, false]);
@@ -73,7 +73,7 @@ describe("a worker's own messages", () => {
     await prisma.serviceRequest.update({ where: { id: r.id }, data: { status: "in_progress", assigneeId: tech.userId } });
     await notify(prisma, "customer_note", r.id, [tech.userId], { code: r.code });
     const a = await list(tech.agent);
-    assert.deepEqual([a.unread, a.items[0].link], [1, `/technician/requests/${r.id}`]);
+    assert.deepEqual([a.unread, a.items[0].link], [1, `/dashboard/tech/requests/${r.id}`]);
     await prisma.serviceRequest.update({ where: { id: r.id }, data: { assigneeId: md.id } });
     assert.equal((await list(tech.agent)).unread, 0);
   });

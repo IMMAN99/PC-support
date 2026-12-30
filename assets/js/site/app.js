@@ -1809,7 +1809,7 @@
         if (PORTAL_BASE !== null) {
           add(box, 'p', T('credit.short.hint'));
           const a = add(acts, 'a', T('credit.buy'));
-          Object.assign(a, { href: `${PORTAL_BASE}/customer/credits?lang=${curLang()}&need=${fee - st.have}`, target: '_blank', rel: 'noopener noreferrer' });
+          Object.assign(a, { href: `${PORTAL_BASE}/dashboard/my/credits?lang=${curLang()}&need=${fee - st.have}`, target: '_blank', rel: 'noopener noreferrer' });
           add(a, 'span', ' ' + T('link.newtab'), 'sr-only');
         }
         const other = add(acts, 'button', T(k.free));
@@ -2063,11 +2063,11 @@
       if (fullName && fullName !== customerSession.phone)
         ['remoteNameInput', 'bookNameInput'].forEach(id => { const e = document.getElementById(id); if (e && !e.value.trim()) e.value = fullName; });
     }
-    /* L: login items. A signed-in customer's header button shows their name (or «پنل من») and its menu holds «پنل من» and «خروج»
+    /* L: login items. A signed-in customer's header button shows their name (or «داشبورد») and its menu holds «داشبورد» and «خروج»
        instead of the login entries; in the phone menu «همکاری با ما» stays. The menu is a light disclosure (not a dialog):
        Esc, an outside click or choosing an item closes it; with a mouse it also opens on hover and closes shortly after the pointer leaves. */
-    const PORTAL_LINKS = { loginCustomer: '/customer/signin', drawerLoginCustomer: '/customer/signin', loginTech: '/signin',
-      drawerLoginTech: '/signin', loginJoin: '/apply', drawerJoin: '/apply', footJoin: '/apply', menuPanel: '/customer', drawerPanel: '/customer', buyCredits: '/customer/credits', bookVisitBuy: '/customer/credits', bookSummaryBuy: '/customer/credits' };
+    const PORTAL_LINKS = { loginCustomer: '/login', drawerLoginCustomer: '/login', loginTech: '/signin',
+      drawerLoginTech: '/signin', loginJoin: '/dashboard/apply', drawerJoin: '/dashboard/apply', footJoin: '/dashboard/apply', menuPanel: '/dashboard/my', drawerPanel: '/dashboard/my', buyCredits: '/dashboard/my/credits', bookVisitBuy: '/dashboard/my/credits', bookSummaryBuy: '/dashboard/my/credits' };
     let loginHoverOpen = false, loginHoverTimer = 0;   // opened by hover (so a click keeps it open) / pending hover close
     function renderPortalLinks() {
       const on = PORTAL_BASE !== null, user = on && !!customerSession;
@@ -2093,7 +2093,7 @@
        and asks for no second SMS code. The link itself keeps the plain address (to copy or to open in another way). */
     function openSignedIn(e) {
       const a = e.button !== 2 && e.target.closest && e.target.closest('a[href]');
-      if (!a || !customerSession || !PORTAL_BASE || !a.href.startsWith(PORTAL_BASE + '/customer') || a.hash) return;
+      if (!a || !customerSession || !PORTAL_BASE || !a.href.startsWith(PORTAL_BASE + '/dashboard/my') || a.hash) return;
       const plain = a.href;
       a.href = plain + '#from-site';
       setTimeout(() => { a.href = plain; }, 0);
@@ -2824,7 +2824,7 @@
     /** money project 3: a monthly plan's button opens «اعتبار من» with that plan picked, in the shown language. */
     function planBuyHref(key) {
       const I = window.PoshtibanI18n, lang = I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa';
-      return PORTAL_BASE + '/customer/credits?plan=' + key + '&lang=' + lang;
+      return PORTAL_BASE + '/dashboard/my/credits?plan=' + key + '&lang=' + lang;
     }
 
     function renderPricing() {
@@ -3868,7 +3868,7 @@
         apptText.textContent = T('track.appointment.lost');
         if (PORTAL_BASE !== null) {
           const a = document.createElement('a');
-          a.href = `${PORTAL_BASE}/customer/requests/${encodeURIComponent(val)}`;
+          a.href = `${PORTAL_BASE}/dashboard/my/requests/${encodeURIComponent(val)}`;
           a.className = 'text-brand-blue font-semibold underline';
           a.textContent = T('track.appointment.lost.link');
           apptText.append(' ', a);

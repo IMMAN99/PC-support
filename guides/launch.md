@@ -267,7 +267,7 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
 - [ ] Send that request, open it in the portal on an Android phone **and** an iPhone, and try every row of «مسیریابی» once. Tell the developer which one opens the wrong place or nothing.
 - [ ] One small real credit purchase with your own card: the amount on the Zarinpal page is right, you come back to «اعتبار من», the credits arrive and «پرداخت‌ها» shows the reference number. Then refund it as a credit adjustment.
 - [ ] Money settings checked: cash-out limit (`limits.cashout_toman`), visit fee, 48-hour windows, welcome discount, company share (15%); the price list on «فهرست قیمت». The portal has no settings page yet: the defaults are in `SETTING_KEYS` (`backend/src/policy/load.ts`), and `sudo -u postgres psql -d poshtiban -c 'SELECT key, value FROM setting'` lists the ones that were changed (no rows = all defaults).
-- [ ] Signed in on the website, `https://portal.your-domain/customer` asks you to sign in once more, then shows your requests.
+- [ ] Signed in on the website, `https://portal.your-domain/dashboard` asks you to sign in once more, then shows your requests.
 - [ ] A copy of `BETTER_AUTH_SECRET` is kept off the server (§4).
 - [ ] The managing director has confirmed their mobile number («اطلاعات من»). Until one has, every managing director, also a newly added admin, can work without one. Best is two: if the only one is away while SMS is down, nobody else can get in.
 - [ ] Every owner has the app on and every worker a confirmed number; no sample data (`npm run seed:demo` refuses to run online anyway).

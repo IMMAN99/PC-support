@@ -5,12 +5,14 @@ import type { Request } from "express";
 import { auth } from "../auth/auth.js";
 import { config } from "../config.js";
 
+/** `/customer` is the address from before the one dashboard; the portal leads it on (portal/src/paths.ts). */
+const CUSTOMER_PAGE = /^\/(?:dashboard\/my|customer)(?:[/?]|$)/;
 /** Only ever a customer page of our own portal: checked after ".." is worked out. */
 function customerPage(to: unknown): URL {
-  const url = new URL("/customer", config.portalUrl);
-  if (typeof to === "string" && to.length <= 300 && /^\/customer(?:[/?]|$)/.test(to)) {
+  const url = new URL("/dashboard/my", config.portalUrl);
+  if (typeof to === "string" && to.length <= 300 && CUSTOMER_PAGE.test(to)) {
     const asked = new URL(to, config.portalUrl);
-    if (/^\/customer(?:\/|$)/.test(asked.pathname)) { url.pathname = asked.pathname; url.search = asked.search; }
+    if (CUSTOMER_PAGE.test(asked.pathname)) { url.pathname = asked.pathname; url.search = asked.search; }
   }
   return url;
 }

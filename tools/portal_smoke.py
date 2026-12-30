@@ -210,8 +210,8 @@ def main():
         admin.get_by_role("button", name="ادامه").click()
         admin.get_by_label("رقم ۱ از ۶").fill(totp(secret))   # six digits in one box, like an autofill
         admin.get_by_role("button", name="فعال کردن").click()
-        admin.wait_for_url(f"{PORTAL}/admin")
-        admin.goto(f"{PORTAL}/admin/applications")
+        admin.wait_for_url(f"{PORTAL}/dashboard/office")
+        admin.goto(f"{PORTAL}/dashboard/office/applications")
         row = admin.locator("tr", has_text=tech_email)
         expect(row).to_be_visible()
         row.get_by_role("link", name="بررسی").click()
@@ -246,16 +246,16 @@ def main():
 
         # ---- technician: this sign-in proved the number and the new password, so approval opens the work at once
         #      (a sign-in with one of them is asked for the other: second_step below). The wording never claims identity verification
-        tech.goto(f"{PORTAL}/apply")
+        tech.goto(f"{PORTAL}/dashboard/apply")
         expect(tech.get_by_text("مدارکت توسط مدیر بررسی شد")).to_be_visible()
         assert "هویت احراز" not in tech.content()
         tech.get_by_role("link", name="رفتن به صف درخواست‌ها").click()
         expect(tech.get_by_role("heading", name="صف درخواست‌ها")).to_be_visible()
 
-        # ---- T: an approved technician lands on /technician; header «پرتال · name»; account page, username, leave
+        # ---- T: an approved technician lands on /dashboard/tech; header «داشبورد · name»; account page, username, leave
         tech.goto(PORTAL + "/")
         tech.wait_for_url("**/technician")
-        expect(tech.locator("header.topbar")).to_contain_text("پرتال · کارشناس آزمایشی")
+        expect(tech.locator("header.topbar")).to_contain_text("داشبورد · کارشناس آزمایشی")
         tech.get_by_role("link", name="اطلاعات من").first.click()
         tech.wait_for_url("**/technician/account")
         expect(tech.locator("section", has_text="نام کاربری").get_by_text(user_a, exact=True)).to_be_visible()
@@ -278,7 +278,7 @@ def main():
         expect(tech.get_by_text("درخواستت ثبت شد؛ منتظر تأیید مدیر باش.")).to_be_visible()
         expect(tech.locator("li", has_text=f"smoke-{stamp}")).to_contain_text("در انتظار تأیید")
         shot(tech, "04c-technician-leave"); axe_scan(tech, "technician/leave")
-        admin.goto(f"{PORTAL}/admin/leave")
+        admin.goto(f"{PORTAL}/dashboard/office/leave")
         leave = admin.locator("tr", has_text=f"smoke-{stamp}")
         expect(leave).to_contain_text("کارشناس آزمایشی")
         shot(admin, "06b-admin-leave"); axe_scan(admin, "admin/leave")
@@ -286,7 +286,7 @@ def main():
         expect(leave).to_contain_text("تأیید شد")
         tech.reload()
         expect(tech.locator("li", has_text=f"smoke-{stamp}")).to_contain_text("تأیید شد")
-        tech.goto(f"{PORTAL}/technician")
+        tech.goto(f"{PORTAL}/dashboard/tech")
 
         # ---- S5: the website badge follows the technician's available/away switch
         site = browser.new_context(viewport={"width": 1280, "height": 900}).new_page()
@@ -341,7 +341,7 @@ def main():
         cust = site.context.new_page()
         no_codes_here(cust)
         cust.on("dialog", lambda d: d.accept())
-        cust.goto(f"{PORTAL}/customer")
+        cust.goto(f"{PORTAL}/dashboard/my")
         expect(cust.get_by_role("heading", name="سلام مشتری")).to_be_visible()
         shot(cust, "07c-customer-home")
         cust.locator("li.req-card", has_text=code).get_by_role("link", name="باز کردن").click()
@@ -397,9 +397,9 @@ def main():
         tech.get_by_role("button", name="ادامه").click()
         second_step(tech)
         tech.wait_for_url("**/technician")   # approved technicians land on the queue, not /apply
-        tech.goto(f"{PORTAL}/technician")
+        tech.goto(f"{PORTAL}/dashboard/tech")
         expect(tech.get_by_role("switch", name="در دسترس هستم")).to_have_attribute("aria-checked", "false")   # away again after a new sign-in
-        admin.goto(f"{PORTAL}/admin/requests")
+        admin.goto(f"{PORTAL}/dashboard/office/requests")
         expect(admin.get_by_role("link", name=code)).to_be_visible()
         shot(admin, "09-admin-requests")
 
@@ -433,7 +433,7 @@ def main():
 
         # ---- B: a second request from the panel needs no code; info page; the portal's own code sign-in
         sent_before = len(sms_codes(cust_mobile))
-        cust.goto(f"{PORTAL}/customer/new")
+        cust.goto(f"{PORTAL}/dashboard/my/new")
         expect(cust.get_by_label("نام و نام خانوادگی")).to_have_value("مشتری آزمایشی دود")   # pre-filled from the profile
         cust.get_by_label("مشکلت را کوتاه بنویس").fill("صدای سیستم قطع است")
         cust.get_by_role("checkbox", name="اجازه می‌دهم").check()
@@ -444,16 +444,16 @@ def main():
         assert code2 != code, code2
         expect(cust.get_by_role("button", name="لغو")).to_be_visible()   # still new
         assert len(sms_codes(cust_mobile)) == sent_before, "a signed-in customer was asked for a new code"
-        cust.goto(f"{PORTAL}/customer")
+        cust.goto(f"{PORTAL}/dashboard/my")
         expect(cust.locator("li.req-card", has_text=code2)).to_be_visible()
         # ---- money (local fake gateway): buy credit → price → accept → done → confirm → dispute
-        cust.goto(f"{PORTAL}/customer/credits")
+        cust.goto(f"{PORTAL}/dashboard/my/credits")
         cust.locator(".credit-packs li", has_text="۶۰ اعتبار").get_by_role("button", name="پرداخت با زرین‌پال").click()
         cust.get_by_role("link", name="پرداخت موفق").click()   # the local page that stands in for the bank
-        cust.wait_for_url(f"{PORTAL}/customer/credits?**")
+        cust.wait_for_url(f"{PORTAL}/dashboard/my/credits?**")
         expect(cust.get_by_text("پرداخت انجام شد و ۶۰ اعتبار به حسابت اضافه شد.")).to_be_visible()
         shot(cust, "07e-customer-credits")
-        tech.goto(f"{PORTAL}/technician")
+        tech.goto(f"{PORTAL}/dashboard/tech")
         tech.locator("table.pv-q tr", has_text=code2).get_by_role("button", name="برداشتن").click()
         tech.wait_for_url("**/technician/requests/**")
         tech.locator("select", has_text="مبلغ دلخواه").select_option("custom")
@@ -461,7 +461,7 @@ def main():
         tech.get_by_label("دلیل قیمت").fill("تنظیم صدا")
         tech.get_by_role("button", name="فرستادن قیمت").click()
         expect(tech.get_by_text("منتظر جواب مشتری")).to_be_visible()
-        cust.goto(f"{PORTAL}/customer/requests/{code2}")
+        cust.goto(f"{PORTAL}/dashboard/my/requests/{code2}")
         expect(cust.get_by_text("۵۰٪ تخفیف اولین درخواست، تا ۶۰ اعتبار: ۲۰ اعتبار کمتر")).to_be_visible()
         cust.get_by_role("button", name="قبول و نگه‌داشتن اعتبار").click()
         expect(cust.get_by_text("اعتبار نگه داشته شد؛ پس از پایان کار برداشته می‌شود.")).to_be_visible()
@@ -476,9 +476,9 @@ def main():
         cust.get_by_role("button", name="ثبت اعتراض").click()
         expect(cust.get_by_text("اعتراض ثبت شد؛ در حال بررسی است.")).to_be_visible()
         shot(cust, "07f-customer-dispute")
-        cust.goto(f"{PORTAL}/customer/credits")
+        cust.goto(f"{PORTAL}/dashboard/my/credits")
         expect(cust.locator(".tile", has_text="اعتبار قابل استفاده")).to_contain_text("۴۰")   # 60 bought − 20 charged
-        admin.goto(f"{PORTAL}/admin/disputes")
+        admin.goto(f"{PORTAL}/dashboard/office/disputes")
         dispute = admin.locator("li.card", has_text=code2)
         dispute.get_by_role("button", name="پذیرفتن").click()
         dispute.get_by_label("یادداشت تصمیم").fill("کار دوباره خراب شد")
@@ -487,7 +487,7 @@ def main():
         cust.reload()
         expect(cust.locator(".tile", has_text="اعتبار قابل استفاده")).to_contain_text("۶۰")   # the charge came back
 
-        cust.goto(f"{PORTAL}/customer/info")
+        cust.goto(f"{PORTAL}/dashboard/my/info")
         cust.get_by_label("نام دستگاه").fill("لپ‌تاپ کار")
         cust.get_by_label("شناسهٔ اتصال").fill("123 456 789")
         cust.get_by_role("button", name="افزودن دستگاه").click()
@@ -503,7 +503,7 @@ def main():
         shot(fresh, "09c-customer-signin")
         fresh.get_by_label("رقم ۱ از ۶").fill(wait_code(cust_mobile, sent_before))
         fresh.get_by_role("button", name="تأیید").click()
-        fresh.wait_for_url(f"{PORTAL}/customer")
+        fresh.wait_for_url(f"{PORTAL}/dashboard/my")
         expect(fresh.locator("li.req-card", has_text=code2)).to_be_visible()
         fresh.context.close()
 
@@ -514,11 +514,11 @@ def main():
         if shots:  # dark theme and phone width
             for name, page in (("10-dark-technician", tech), ("11-dark-admin-requests", admin)):
                 page.emulate_media(color_scheme="dark")
-                page.goto(f"{PORTAL}/technician" if page is tech else f"{PORTAL}/admin/requests")
+                page.goto(f"{PORTAL}/dashboard/tech" if page is tech else f"{PORTAL}/dashboard/office/requests")
                 page.wait_for_timeout(400)
                 shot(page, name)
             phone = browser.new_context(viewport={"width": 390, "height": 844}, color_scheme="light").new_page()
-            phone.goto(f"{PORTAL}/login?next=/apply"); phone.wait_for_timeout(300); shot(phone, "12-phone-join")
+            phone.goto(f"{PORTAL}/login?next=/dashboard/apply"); phone.wait_for_timeout(300); shot(phone, "12-phone-join")
         browser.close()
     if problems:
         print("PORTAL CHECK: FAIL"); print("\n".join(problems)); sys.exit(1)

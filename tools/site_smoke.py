@@ -3375,7 +3375,7 @@ def credit_case(ctx, tid, mode, lang="fa", w=1280):
         elif mode == "visit_short":
             st["have"] = 20; to_where(); nxt(); ok = step("short"); t = text(); shot("short")
             out["numbers"] = _ck(ok and where() and all(x in t for x in ("50", "20", "30")), t)
-            href = page.get_attribute(box + " a", "href"); out["buy_link"] = _ck("/customer/credits?" in href and "need=30" in href and f"lang={lang}" in href and page.get_attribute(box + " a", "target") == "_blank", href)
+            href = page.get_attribute(box + " a", "href"); out["buy_link"] = _ck("/dashboard/my/credits?" in href and "need=30" in href and f"lang={lang}" in href and page.get_attribute(box + " a", "target") == "_blank", href)
             tops = page.evaluate("b => [...document.querySelectorAll(b + ' .pp-credit-acts > *')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), getComputedStyle(e).textDecorationLine]; })", box)
             out["buttons_alike"] = _ck(tops[0][1:] == tops[1][1:] == [48, "none"] and (w < 700 or tops[0][0] == tops[1][0]), str(tops))
             out["one_buy_link"] = _ck(not page.is_visible("#bookVisitBuy"), "the note's own link steps back")
@@ -8384,7 +8384,7 @@ def urg_flows(ctx, lang):
         checks = {"hidden_when_nobody_free": _ck(busy, str(busy)), "hidden_when_off": _ck(off, str(off)),
                   "shown_with_copy": _ck(shown and text == want, text), "no_sideways_scroll": _ck(fits, str(fits)),
                   "sends_urgent": _ck(a.get("urgent") is True, str(a)[:200]),
-                  "short_credit_offer": _ck(short and one_message and "/customer/credits" in (href or ""), f"shown {short}, alone {one_message}, link {href}"),
+                  "short_credit_offer": _ck(short and one_message and "/dashboard/my/credits" in (href or ""), f"shown {short}, alone {one_message}, link {href}"),
                   "kept_while_ticked": _ck(kept, str(kept)), "promise_on_success": _ck(nextok, promise), "tracking": _ck(trok, f"{t1} | {t2} | {t3}"),
                   "resend_without": _ck(len(posts) == 3 and "urgent" not in b and same and a.get("clientKey") != b.get("clientKey"), str(b)[:200]),
                   "filed_and_reset": _ck(filed and clean, f"filed {filed}, reset {clean}")}
@@ -8427,7 +8427,7 @@ def visit_fee(ctx, lang):
         pres.update(visitFeeCredits=40); page.evaluate("() => refreshPresence()"); changed = page.evaluate(TEXT)
         pres.update(visitFeeCredits=0); page.evaluate("() => refreshPresence()"); free = [page.evaluate(SHOWN), page.evaluate(PRICE)]
         checks = {"office_says_nothing": _ck(office == [False, [W[2], False]], str(office)), "visit_shows_fee_and_rules": _ck(shown and text.startswith(W[0]) and len(text) > 200, text),
-                  "buy_link": _ck("/customer/credits" in (href or ""), str(href)), "summary_line": _ck(price == [W[1], True], str(price)),
+                  "buy_link": _ck("/dashboard/my/credits" in (href or ""), str(href)), "summary_line": _ck(price == [W[1], True], str(price)),
                   "follows_the_setting": _ck(W[3] in changed, changed[:120]), "free_visit_says_nothing": _ck(free == [False, [W[2], False]], str(free)),
                   "no_sideways_scroll": _ck(fits1 and fits3, f"{fits1} {fits3}")}
         checks["health"] = health_check(health.finish())[0]

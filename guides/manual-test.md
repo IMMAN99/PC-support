@@ -38,7 +38,7 @@ Tick each line on **your own Windows computer**. Persian version: [`manual-test.
 - [ ] E1. «درخواست‌های مشتری» lists B4 and D4; a request left 15+ minutes is highlighted.
 - [ ] E2. Open D4: «سپردن» it to the technician, then «برگرداندن به صف», then «لغو» with a reason.
 - [ ] E3. «گزارش فعالیت» shows sign-ins, approvals, request moves and document views.
-- [ ] E4. As the technician, type `http://127.0.0.1:5173/admin` in the address bar. → You are sent back to your own page; admin pages never open.
+- [ ] E4. As the technician, type `http://127.0.0.1:5173/dashboard/office` in the address bar. → You see «به این بخش دسترسی نداری.»; admin pages never open.
 
 ## H. Customer panel (Part B)
 

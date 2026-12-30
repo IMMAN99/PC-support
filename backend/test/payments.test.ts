@@ -34,7 +34,7 @@ describe("buying credits", () => {
     g.pay(a);
     const cb = await callback(a);
     assert.equal(cb.status, 302);
-    assert.match(cb.headers.location, new RegExp(`/customer/credits\\?payment=${res.body.paymentId}$`));
+    assert.match(cb.headers.location, new RegExp(`/dashboard/my/credits\\?payment=${res.body.paymentId}$`));
     await callback(a);
     assert.equal(await lots(res.body.paymentId), 1);
     const lot = await prisma.creditLot.findFirstOrThrow({ where: { paymentId: res.body.paymentId } });

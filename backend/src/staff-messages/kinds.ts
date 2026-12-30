@@ -21,18 +21,18 @@ type Rule = {
 const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
 const requests = (where: (who: Reader) => Prisma.ServiceRequestWhereInput) => async (db: Db, targets: string[], who: Reader) =>
   ids(await db.serviceRequest.findMany({ where: { id: { in: targets }, ...where(who) }, select: { id: true } }));
-const queuePage = (_t: string, staff: boolean) => (staff ? "/admin/work" : "/technician");
-const requestPage = (t: string, staff: boolean) => `${staff ? "/admin" : "/technician"}/requests/${t}`;
+const queuePage = (_t: string, staff: boolean) => (staff ? "/dashboard/office/work" : "/dashboard/tech");
+const requestPage = (t: string, staff: boolean) => `${staff ? "/dashboard/office" : "/dashboard/tech"}/requests/${t}`;
 const page = (path: string) => () => path;
 
 const WAITING: Prisma.ServiceRequestWhereInput = { status: { in: ["new", "escalated"] } };
 /** News about a job is of use only while the job is the reader's. */
 const ownJob: Rule = { waits: requests((who) => ({ assigneeId: who.id, status: { in: OPEN } })), link: requestPage };
-const office = { needs: "reservations.handle", link: page("/admin/reservations") } as const;
+const office = { needs: "reservations.handle", link: page("/dashboard/office/reservations") } as const;
 const cashout = (status: "requested" | "prepared" | "approved", needs: Action): Rule =>
-  ({ needs, link: page("/admin/cashouts"), waits: async (db, t) => ids(await db.cashout.findMany({ where: { id: { in: t }, status }, select: { id: true } })) });
+  ({ needs, link: page("/dashboard/office/cashouts"), waits: async (db, t) => ids(await db.cashout.findMany({ where: { id: { in: t }, status }, select: { id: true } })) });
 const payout = (status: "requested" | "prepared" | "approved", needs: Action): Rule =>
-  ({ needs, link: page("/admin/payouts"), waits: async (db, t) => ids(await db.techPayout.findMany({ where: { id: { in: t }, status }, select: { id: true } })) });
+  ({ needs, link: page("/dashboard/office/payouts"), waits: async (db, t) => ids(await db.techPayout.findMany({ where: { id: { in: t }, status }, select: { id: true } })) });
 
 /** Every kind of message to a worker (claude/Poshtiban_PC_Staff_Notifications_Design.md); the portal holds the words (MessageBell.tsx). */
 export const KINDS = {
@@ -43,8 +43,8 @@ export const KINDS = {
   disputed: { link: requestPage },
   taken_away: { link: queuePage },
   request_stalled: { needs: "requests.assign", waits: requests(() => WAITING), link: (t) => requestPage(t, true) },
-  onsite_waiting: { needs: "onsite.assign", waits: requests(() => ({ ...WAITING, type: "onsite" })), link: page("/admin/onsite") },
-  visit_stuck: { needs: "onsite.assign", waits: requests(() => ({ status: "appointment_scheduled" })), link: page("/admin/onsite") },
+  onsite_waiting: { needs: "onsite.assign", waits: requests(() => ({ ...WAITING, type: "onsite" })), link: page("/dashboard/office/onsite") },
+  visit_stuck: { needs: "onsite.assign", waits: requests(() => ({ status: "appointment_scheduled" })), link: page("/dashboard/office/onsite") },
   office_closed: { ...office, waits: async (db, days) => {
     const at = await db.serviceRequest.findMany({ where: { ...OFFICE, closureAt: { not: null } }, select: { appointmentAt: true } });
     return days.filter((d) => at.some((r) => r.appointmentAt! >= tehranAt(d, 0) && r.appointmentAt! < tehranAt(addDays(d, 1), 0)));
@@ -58,12 +58,12 @@ export const KINDS = {
   payout_prepare: payout("requested", "payouts.prepare"),
   payout_approve: payout("prepared", "payouts.approve"),
   payout_pay: payout("approved", "payouts.mark_paid"),
-  adjustment_approve: { needs: "adjustments.approve", link: page("/admin/adjustments"),
+  adjustment_approve: { needs: "adjustments.approve", link: page("/dashboard/office/adjustments"),
     waits: async (db, t) => ids(await db.creditAdjustment.findMany({ where: { id: { in: t }, status: "prepared" }, select: { id: true } })) },
-  dispute_decide: { needs: "disputes.decide", link: page("/admin/disputes"),
+  dispute_decide: { needs: "disputes.decide", link: page("/dashboard/office/disputes"),
     waits: async (db, t) => ids(await db.dispute.findMany({ where: { id: { in: t }, status: "open" }, select: { id: true } })) },
-  owner_skipped: { needs: "audit.read", link: page("/admin/audit") },
-  leave_asked: { needs: "leave.decide", link: page("/admin/leave"),
+  owner_skipped: { needs: "audit.read", link: page("/dashboard/office/audit") },
+  leave_asked: { needs: "leave.decide", link: page("/dashboard/office/leave"),
     waits: async (db, t) => ids((await db.leaveRequest.findMany({ where: { id: { in: t } } }))
       .filter((l) => l.status === "pending" || (!!l.endRequestedAt && !l.endDecision && endOf(l) > new Date()))) },
 } satisfies Record<string, Rule>;

@@ -174,7 +174,7 @@ async def main():
             await pg.wait_for_selector("#trackingResultCard:not(.hidden)", state="attached", timeout=10000)
             # the website's sign-in does not reach the portal sub-domain
             pp = await ctx.new_page(); await watch(pp)
-            presp = await pp.goto(PORTAL_URL + "/customer", wait_until="load")
+            presp = await pp.goto(PORTAL_URL + "/dashboard/my", wait_until="load")
             if "content-security-policy" not in presp.headers: bad.append("portal CSP header missing")
             try:
                 await pp.wait_for_url("**/login**", timeout=15000)
@@ -198,7 +198,7 @@ async def main():
             await pp.get_by_label("نام و نام خانوادگی").fill("مشتری تمرین")   # a first sign-in asks for a name, then goes on
             await pp.get_by_role("button", name="ادامه").click()
             await pp.wait_for_url("**/customer", timeout=15000)
-            await pp.goto(PORTAL_URL + "/customer/credits", wait_until="load")
+            await pp.goto(PORTAL_URL + "/dashboard/my/credits", wait_until="load")
             await pp.get_by_role("button", name="پرداخت با زرین‌پال").first.click()
             try:
                 await pp.get_by_text("پرداخت انجام شد و ۶۰ اعتبار به حسابت اضافه شد.").wait_for(timeout=15000)
