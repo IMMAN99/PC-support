@@ -1,14 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, HttpException, Post, Req } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Post, Req } from "@nestjs/common";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { writeAudit } from "../audit/audit.js";
 import { prisma } from "../prisma.js";
+import { PENDING } from "../applications/account.js";
+import { checkPassword } from "./check-password.js";
 import { customerEmail } from "./codes.js";
 import { assertFreshSignIn } from "./fresh.js";
 import { endResetLinks, realEmail, tellEmailRemoved, tellPasswordChanged } from "./number-change.js";
-import { LOGIN, lockedNow, lockKey, recordFailure } from "./lockout.js";
-import { hashPassword, verifyPassword } from "./password.js";
+import { hashPassword } from "./password.js";
 import { accountOf, add, parse } from "./proofs.js";
 
 export const hasPassword = async (userId: string) => await prisma.account.count({ where: { userId, providerId: "credential", password: { not: null } } }) > 0;
@@ -52,7 +53,7 @@ export class SecurityController {
     if (!a || role !== "customer") throw new ForbiddenException("WORKER_NEEDS_STEP");
     if (a.smsOn === on) return;
     if (on) {
-      await this.checkPassword(userId, b.password, req.ip ?? null);
+      await checkPassword(userId, b.password, req.ip ?? null);
       if (!a.phone || !parse(await this.proofsOf(s)).includes("sms")) throw new ForbiddenException("SMS_FIRST");
       await this.addPassword(s);
     }
@@ -60,23 +61,13 @@ export class SecurityController {
     await writeAudit({ action: on ? "account.sms_step_on" : "account.sms_step_off", actorId: userId, target: userId, ip: req.ip ?? null });
   }
 
-  /** A wrong one counts like one at sign-in, as on the library's own routes (auth.ts PASSWORD_PATHS). */
-  private async checkPassword(userId: string, password: unknown, ip: string | null) {
-    const kept = await prisma.account.findFirst({ where: { userId, providerId: "credential", password: { not: null } }, select: { password: true } });
-    if (!kept) throw new ConflictException("PASSWORD_FIRST");
-    const key = lockKey("login", userId);
-    if (await lockedNow(LOGIN, key, ip)) throw new HttpException("ACCOUNT_LOCKED", 429);
-    if (typeof password === "string" && password && password.length <= 128 && await verifyPassword({ hash: kept.password!, password })) return;
-    if (typeof password === "string" && password) await recordFailure(LOGIN, key, ip);
-    throw new BadRequestException("INVALID_PASSWORD");
-  }
-
   @Delete("email")
   @HttpCode(204)
   async removeEmail(@Session() s: UserSession, @Req() req: Request) {
     assertFreshSignIn(s);
     const u = await prisma.user.findUniqueOrThrow({ where: { id: s.user.id }, select: { id: true, role: true, email: true, phoneNumber: true } });
-    if (u.role !== "customer") throw new ForbiddenException("WORK_EMAIL_STAYS");
+    // an application that waits for an answer needs it as well
+    if (u.role !== "customer" || await prisma.technicianApplication.count({ where: { userId: u.id, status: { in: PENDING } } })) throw new ForbiddenException("WORK_EMAIL_STAYS");
     const from = realEmail(u.email);
     if (!from || !u.phoneNumber) throw new ConflictException("NO_EMAIL");
     // guarded on what was read: a number change at the same moment writes another placeholder

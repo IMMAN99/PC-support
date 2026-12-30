@@ -1,16 +1,24 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, UploadedFile, UseInterceptors } from "@nestjs/common";
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Req, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { Roles, Session, type UserSession } from "@thallesp/nestjs-better-auth";
+import type { Request } from "express";
+import { checkPassword } from "../auth/check-password.js";
+import { parse } from "../auth/proofs.js";
 import { config } from "../config.js";
 import * as svc from "./applicant.service.js";
 
-/** The signed-in technician's own application. Admins don't have one. */
+/** The signed-in person's own application. They stay a customer until it is approved (transitions.ts); office staff don't have one. */
 @Controller("applications/me")
-@Roles(["technician"])
+@Roles(["customer", "technician"])
 export class ApplicantController {
   @Get()
   get(@Session() s: UserSession) { return svc.overview(s.user.id); }
+
+  @Post("start")
+  @HttpCode(201)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async start(@Session() s: UserSession, @Body() body: { acceptTerms?: unknown; acceptPrivacy?: unknown }, @Req() req: Request) { return { status: (await svc.start(s.user.id, body, req.ip ?? null)).status }; }
 
   @Put("profile")
   @HttpCode(204)
@@ -33,7 +41,14 @@ export class ApplicantController {
 
   @Post("submit")
   @HttpCode(200)
-  async submit(@Session() s: UserSession) { return { status: (await svc.submit(s.user.id)).status }; }
+  async submit(@Session() s: UserSession, @Body() body: { password?: unknown }, @Req() req: Request) {
+    // an SMS code alone doesn't send it: with a stolen SIM somebody else could become a technician here
+    if (!parse((s.session as { proofs?: string }).proofs).some((p) => p === "password" || p === "app")) {
+      if (body?.password === undefined) throw new ForbiddenException("PASSWORD_NEEDED");
+      await checkPassword(s.user.id, body.password, req.ip ?? null);
+    }
+    return { status: (await svc.submit(s.user.id)).status };
+  }
 
   @Post("withdraw")
   @HttpCode(200)

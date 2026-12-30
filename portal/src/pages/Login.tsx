@@ -33,7 +33,7 @@ export function Login() {
   const { me, loading, refresh, signOut } = useSession();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const next = params.get("next");
+  const next = params.get("next"), joining = nextPage(next)?.split("?")[0] === "/apply";
   const { busy, error, run, setError } = useAction();
   const [name, setName] = useState("");
   const [ways, setWays] = useState<Way[]>([]);   // empty: the name is asked
@@ -117,13 +117,14 @@ export function Login() {
     <EntryLayout>
       <h2>ورود</h2>
       {more && ways.length > 0 && <p className="lead">برای باز کردن این بخش، یک بار دیگر هویتت را تأیید کن.</p>}
+      {joining && ways.length === 0 && <p className="lead">برای درخواست همکاری، اول با شمارهٔ موبایلت وارد شو. اگر حساب نداری، همین‌جا ساخته می‌شود.</p>}
       {ways.length === 0 ? (more && !error ? <p className="muted">در حال بارگذاری…</p> : (
         <form onSubmit={onName} className="card">
           <label className="field"><span>شمارهٔ موبایل، نام کاربری یا ایمیل</span>
             <input type="text" dir="ltr" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={254} autoFocus={again} value={name} onChange={(e) => setName(e.target.value)} /></label>
           {note}
           <button className="btn-primary block" disabled={busy}>ادامه</button>
-          <p className="small"><Link to="/signup">ثبت‌نام کارشناس</Link></p>
+          {!joining && <p className="small"><Link to="/apply">همکاری با ما</Link></p>}
         </form>
       )) : (
         <form key={way} onSubmit={onProof} className="card">

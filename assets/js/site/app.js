@@ -2067,7 +2067,7 @@
        instead of the login entries; in the phone menu «همکاری با ما» stays. The menu is a light disclosure (not a dialog):
        Esc, an outside click or choosing an item closes it; with a mouse it also opens on hover and closes shortly after the pointer leaves. */
     const PORTAL_LINKS = { loginCustomer: '/customer/signin', drawerLoginCustomer: '/customer/signin', loginTech: '/signin',
-      drawerLoginTech: '/signin', loginJoin: '/signup', drawerJoin: '/signup', footJoin: '/signup', menuPanel: '/customer', drawerPanel: '/customer', buyCredits: '/customer/credits', bookVisitBuy: '/customer/credits', bookSummaryBuy: '/customer/credits' };
+      drawerLoginTech: '/signin', loginJoin: '/apply', drawerJoin: '/apply', footJoin: '/apply', menuPanel: '/customer', drawerPanel: '/customer', buyCredits: '/customer/credits', bookVisitBuy: '/customer/credits', bookSummaryBuy: '/customer/credits' };
     let loginHoverOpen = false, loginHoverTimer = 0;   // opened by hover (so a click keeps it open) / pending hover close
     function renderPortalLinks() {
       const on = PORTAL_BASE !== null, user = on && !!customerSession;

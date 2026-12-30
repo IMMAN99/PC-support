@@ -38,7 +38,9 @@ export const DOCS: Record<string, string> = {
 export const CR_SUBJECT: Record<string, string> = { name: "نام", ...DOCS };
 export const CR_STATUS: Record<string, string> = { open: "در انتظار بررسی", approved: "تأیید شد", rejected: "رد شد", withdrawn: "پس گرفته شد" };
 
+const ACCOUNT_ITEM: Record<string, string> = { name: "نام و نام خانوادگی", username: "نام کاربری", password: "رمز عبور", email: "ایمیل تأییدشده", mobile: "شمارهٔ موبایل تأییدشده" };
 export function itemLabel(item: string): string {
+  if (item.startsWith("account:")) return ACCOUNT_ITEM[item.slice(8)] ?? item;
   if (item === "profile") return "اطلاعات پروفایل";
   if (item === "profile:serviceArea") return "محدودهٔ کار حضوری";
   if (item.startsWith("doc:")) return DOCS[item.slice(4)] ?? item;
@@ -147,10 +149,16 @@ const ERRORS: Record<string, string> = {
   NAME_BY_CHANGE_REQUEST: "نام فقط با درخواست اصلاح عوض می‌شود.",
   EMAIL_IN_USE: "با این ایمیل قبلاً حساب ساخته شده است.",
   PASSWORD_LENGTH: "رمز عبور باید حداقل ۱۲ حرف باشد.",
-  POLICIES_NOT_ACCEPTED: "برای ثبت‌نام، شرایط همکاری و اطلاعیهٔ حریم خصوصی را بپذیر.",
+  POLICIES_NOT_ACCEPTED: "برای شروع درخواست، شرایط همکاری و اطلاعیهٔ حریم خصوصی را بپذیر.",
   INVALID_NAME: "نام و نام خانوادگی را کامل بنویس.",
   INVALID_EMAIL: "ایمیل درست نیست.",
   INVALID_PASSWORD: "رمز فعلی درست نیست.",
+  PASSWORD_FOR_EMAIL: "برای ثبت ایمیل تازه، رمزت را بنویس.",
+  PASSWORD_NEEDED: "برای فرستادن درخواست، رمزت را بنویس.",
+  NAME_LOCKED: "نام تا جواب درخواست همکاری‌ات عوض نمی‌شود.",
+  ACCOUNT_INCOMPLETE: "حساب متقاضی کامل نیست: نام، نام کاربری، رمز، ایمیل تأییدشده و شمارهٔ موبایل لازم است.",
+  APPLICATION_EXISTS: "برای این حساب قبلاً درخواست همکاری ثبت شده است. صفحه را تازه کن.",
+  STAFF_ACCOUNT: "این شخص حالا حساب کارمند دارد؛ حساب کارشناس برایش ساخته نمی‌شود.",
   PASSWORD_FIRST: "اول برای حسابت رمز بگذار.",
   PASSWORD_EXISTS: "حسابت از قبل رمز دارد. صفحه را تازه کن و با رمز فعلی عوضش کن.",
   WORKER_NEEDS_STEP: "حساب کاری بدون مرحلهٔ دوم باز نمی‌شود.",
@@ -359,7 +367,7 @@ export const AUDIT_ACTION_GROUPS = ["account.", "admin.", "application.", "audit
 export const AUDIT_ACTIONS = [
   "account.email_changed", "account.email_code_asked", "account.email_removed", "account.mobile_changed", "account.mobile_conflict", "account.password_changed", "account.sms_step_off", "account.sms_step_on", "account.username_changed",
   "admin.created", "admin.removed",
-  "application.interview_recorded", "application.note_added", "application.profile_saved", "application.viewed",
+  "application.started", "application.interview_recorded", "application.note_added", "application.profile_saved", "application.viewed",
   "audit.viewed", "auth.account_locked", "auth.account_locked_any_ip", "auth.account_unlocked", "auth.second_step_failed", "auth.second_step_locked", "auth.second_step_locked_any_ip", "auth.second_step_ok", "auth.sign_in", "auth.sign_in_failed", "auth.sign_in_ok",
   "change_request.approved", "change_request.created", "change_request.rejected", "change_request.withdrawn",
   "applicant.erased", "customer.code_sent", "customer.day_changed", "customer.deleted", "customer.device_added", "customer.device_removed", "customer.device_updated", "customer.note_added",
@@ -375,7 +383,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   "account.email_changed": "ایمیل عوض شد", "account.mobile_changed": "موبایل عوض شد", "account.mobile_conflict": "شمارهٔ موبایل تکراری بود",
   "account.password_changed": "رمز عوض شد", "account.username_changed": "نام کاربری عوض شد",
   "admin.created": "مدیر ساخته شد", "admin.removed": "دسترسی مدیر برداشته شد",
-  "application.interview_recorded": "مصاحبه ثبت شد", "application.note_added": "یادداشت به درخواست همکاری اضافه شد",
+  "application.started": "درخواست همکاری شروع شد", "application.interview_recorded": "مصاحبه ثبت شد", "application.note_added": "یادداشت به درخواست همکاری اضافه شد",
   "application.profile_saved": "پروفایل کارشناس ذخیره شد", "application.viewed": "درخواست همکاری دیده شد",
   "audit.viewed": "گزارش فعالیت دیده شد", "auth.sign_in": "ورود",
   "auth.sign_in_ok": "ورود موفق", "auth.sign_in_failed": "ورود ناموفق", "auth.account_locked": "حساب قفل شد", "auth.account_locked_any_ip": "حساب از چند آی‌پی قفل شد",

@@ -2,7 +2,7 @@ import "./env.js";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { adminWithTotp, createAdmin, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, resetAll, signUpTechnician, verifyContact, type Agent, withHumanCheck } from "./helpers.js";
+import { adminWithTotp, createAdmin, customerAgent, lastOutbox, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, resetAll, signUpTechnician, oldApplicant, type Agent, withHumanCheck } from "./helpers.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -73,7 +73,6 @@ describe("audit log retention: IP removal and contact masking", () => {
   it("email_change_audit_masked", async () => {
     const email = "mask.t1@example.test";
     const agent = await signUpTechnician(app, email);
-    await verifyContact(agent, email);
     const user = await prisma.user.findUniqueOrThrow({ where: { email } });
     const newEmail = "mask.new@test.example";
     assert.equal((await post(agent, "/email-otp/request-email-change", { newEmail })).status, 200);
@@ -167,7 +166,6 @@ describe("audit log retention: IP removal and contact masking", () => {
     const { agent } = await adminWithTotp(app);
     const email = "mask.t3@example.test";
     const t = await signUpTechnician(app, email);
-    await verifyContact(t, email);
     const user = await prisma.user.findUniqueOrThrow({ where: { email } });
     await prisma.auditLog.create({ data: { action: "account.email_changed", actorId: user.id, target: user.id, details: { from: "person@example.com", to: "09123456789" } } });
     const res = await agent.post("/api/admin/audit/search").set("Origin", ORIGIN).send({ person: user.id, action: "account.email_changed" });
@@ -188,9 +186,9 @@ describe("retention: abandoned applications, deleted customers' open requests, e
   let seq = 0;
 
   /** A technician application in `status` with one stored document; app and document dated `days` ago. */
-  async function applicant(status: "draft" | "submitted" | "under_review" | "approved" | "contact_unverified" | "info_requested", days: number, docDays = days) {
+  async function applicant(status: "draft" | "submitted" | "under_review" | "approved" | "contact_unverified" | "info_requested", days: number, docDays = days, make: typeof signUpTechnician | typeof oldApplicant = signUpTechnician) {
     const email = `ab${++seq}.${Date.now()}@example.test`;
-    await signUpTechnician(app, email);
+    await make(app, email);
     const user = await prisma.user.findUniqueOrThrow({ where: { email } });
     const storedName = `ab-${user.id}.bin`;
     writeFileSync(join(config.storageDir, storedName), "x");
@@ -435,10 +433,10 @@ describe("retention: abandoned applications, deleted customers' open requests, e
       prisma.user.count({ where: { id: userId } }), prisma.technicianApplication.count({ where: { userId } }), prisma.technicianProfile.count({ where: { userId } }),
       prisma.technicianDocument.count({ where: { userId } }), prisma.declarationAcceptance.count({ where: { userId } }), prisma.session.count({ where: { userId } }),
     ])).every((n) => n === 0);
-    it("removes the account with all its rows and files, writes an audit row", async () => {
+    it("an account of the former sign-up: removes it with all its rows and files, writes an audit row", async () => {
       const out: { user: { id: string }; storedName: string }[] = [];
       for (const st of ["rejected", "withdrawn", "contact_unverified"] as const) {
-        const a = await applicant("draft", 91);
+        const a = await applicant("draft", 91, 91, oldApplicant);
         await prisma.technicianApplication.update({ where: { userId: a.user.id }, data: { status: st, updatedAt: ago(91) } });
         await prisma.technicianProfile.upsert({ where: { userId: a.user.id }, create: { userId: a.user.id }, update: {} });
         await prisma.declarationAcceptance.create({ data: { userId: a.user.id, key: "k", version: "v" } });
@@ -467,9 +465,10 @@ describe("retention: abandoned applications, deleted customers' open requests, e
       await prisma.technicianApplication.create({ data: { userId: c.userId, status: "rejected", updatedAt: ago(200) } });
       const young = await applicant("draft", 89);
       await reject(young.user.id, 89);
-      const old = await applicant("draft", 91);
+      const old = await applicant("draft", 91, 91, oldApplicant);
       await reject(old.user.id, 91);
-      assert.equal(await eraseStaleApplicants(), 1);
+      assert.equal(await eraseStaleApplicants(), 2); // of the customer only the application
+      assert.equal(await prisma.technicianApplication.count({ where: { userId: c.userId } }), 0);
       assert.equal(await prisma.user.count({ where: { id: { in: [wasApproved.user.id, admin.user.id, c.userId, young.user.id] } } }), 4);
       assert.equal(await prisma.user.count({ where: { id: old.user.id } }), 0);
     });

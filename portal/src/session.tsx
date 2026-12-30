@@ -7,8 +7,10 @@ export interface Me {
   more?: boolean; setup?: boolean;
   /** «ورود و امنیت»: a customer may have no password; the SMS second step a customer switched on; the email is their own and confirmed. */
   hasPassword?: boolean; smsStep?: boolean; emailConfirmed?: boolean;
+  /** No name given yet: the number stands in for it. */
+  nameNeeded?: boolean;
   username: string | null; displayUsername: string | null; phoneNumber: string | null;
-  /** Only for technicians; null for everyone else. */
+  /** Of a technician, or of a customer who applied; null for everyone else. */
   applicationStatus: string | null;
 }
 interface SessionState { me: Me | null; loading: boolean; refresh: () => Promise<Me | null>; signOut: () => Promise<void> }

@@ -21,7 +21,7 @@ describe("GET /api/me", () => {
     assert.equal(a.body.displayUsername, "u_t1");
 
     const draft = await signUpTechnician(app, "t2@test.example");
-    assert.equal((await draft.get("/api/me")).body.applicationStatus, "contact_unverified");
+    assert.equal((await draft.get("/api/me")).body.applicationStatus, "draft");
 
     const adminMe = await admin.get("/api/me");
     assert.equal(adminMe.body.applicationStatus, null);

@@ -17,7 +17,7 @@ const ADMIN_ONLY = (adminCode: number) => row(401, 403, 403, 403, adminCode);
  * Every Nest route must be listed here; a new route without a row fails the coverage test.
  * 401 = not signed in, 403 = signed in but not allowed. Other codes (200/204/400/404/409) mean the request
  * passed authorisation and was then handled (validation, unknown id, or a status rule).
- * "applicant" = technician account still at contact_unverified; "approved" = approved technician.
+ * "applicant" = a customer account with an application in draft; "approved" = approved technician.
  */
 const MATRIX: Record<string, Cells> = {
   "GET /api/health":                                     row(200, 200, 200, 200, 200),
@@ -25,9 +25,9 @@ const MATRIX: Record<string, Cells> = {
   "GET /api/me":                                         row(401, 200, 200, 200, 200),
   "GET /api/policies":                                   row(200, 200, 200, 200, 200),
   "GET /api/policies/:key":                              row(200, 200, 200, 200, 200),
-  "POST /api/technicians/sign-up":                       row(400, 400, 400, 400, 400),
+  "POST /api/applications/me/start":                     row(401, 409, 409, 403, 403),
   "GET /api/applications/me":                            row(401, 200, 200, 403, 403),
-  "PUT /api/applications/me/profile":                    row(401, 403, 403, 403, 403),
+  "PUT /api/applications/me/profile":                    row(401, 400, 403, 403, 403),
   "POST /api/applications/me/documents":                 row(401, 400, 400, 403, 403),
   "DELETE /api/applications/me/documents/:id":           row(401, 404, 404, 403, 403),
   "POST /api/applications/me/declarations":              row(401, 400, 403, 403, 403),
@@ -37,9 +37,9 @@ const MATRIX: Record<string, Cells> = {
   "GET /api/technician/dashboard":                       row(401, 403, 200, 403, 403),
   "GET /api/technician/account":                         row(401, 403, 200, 403, 403),
   "PUT /api/technician/profile":                         row(401, 403, 400, 403, 403),
-  "GET /api/technician/change-requests":                 row(401, 200, 200, 403, 403), // name requests are open to applicants
-  "POST /api/technician/change-requests":                row(401, 400, 400, 403, 403),
-  "POST /api/technician/change-requests/:id/withdraw":   row(401, 404, 404, 403, 403),
+  "GET /api/technician/change-requests":                 row(401, 403, 200, 403, 403), // an applicant is a customer: the name is changed in the account
+  "POST /api/technician/change-requests":                row(401, 403, 400, 403, 403),
+  "POST /api/technician/change-requests/:id/withdraw":   row(401, 403, 404, 403, 403),
   "GET /api/admin/audit":                                ADMIN_ONLY(200),
   "GET /api/admin/search-stats":                         ADMIN_ONLY(200),
   "GET /api/admin/stats":                                ADMIN_ONLY(200),
@@ -127,7 +127,7 @@ const MATRIX: Record<string, Cells> = {
   "GET /api/admin/admins":                               ADMIN_ONLY(200),
   "POST /api/admin/admins":                              ADMIN_ONLY(400),
   "DELETE /api/admin/admins/:userId":                    ADMIN_ONLY(404),
-  "POST /api/requests":                                  row(401, 403, 400, 403, 400),
+  "POST /api/requests":                                  row(401, 400, 400, 403, 400),
   "POST /api/requests/track":                            row(404, 404, 404, 404, 404),
   "GET /api/queue":                                      row(401, 403, 200, 403, 200),
   "POST /api/queue/:id/claim":                           row(401, 403, 404, 403, 404),
@@ -166,7 +166,7 @@ const MATRIX: Record<string, Cells> = {
   // Customer panel: every signed-in account is a customer too (one account); only a worker can't delete the account here.
   "GET /api/customer/me":                                  row(401, 200, 200, 403, 200),
   "PATCH /api/customer/me":                                row(401, 200, 200, 403, 200),
-  "DELETE /api/customer/me":                               row(401, 409, 409, 403, 409),
+  "DELETE /api/customer/me":                               row(401, 204, 409, 403, 409),
   "POST /api/customer/devices":                            row(401, 400, 400, 403, 400),
   "PATCH /api/customer/devices/:id":                       row(401, 404, 404, 403, 404),
   "DELETE /api/customer/devices/:id":                      row(401, 404, 404, 403, 404),
@@ -210,7 +210,7 @@ const MATRIX: Record<string, Cells> = {
   "PUT /api/admin/settings/:key":                        ADMIN_ONLY(404), // the probe key "terms" is not a setting
   "POST /api/account/password":                          row(401, 400, 400, 403, 400), // the probe body has no password
   "POST /api/account/sms-step":                          row(401, 400, 400, 403, 400), // nor "on"
-  "DELETE /api/account/email":                           row(401, 403, 403, 403, 403), // a work account keeps its email
+  "DELETE /api/account/email":                           row(401, 204, 403, 403, 403), // a work account keeps its email; so does an application that waits (join.test.ts)
   "GET /api/me/permissions":                             row(401, 200, 200, 403, 200),
 };
 
@@ -233,15 +233,15 @@ const EXTRA: Record<string, [number, number]> = {
   "PUT /api/admin/settings/:key":                           [403, 403],
   "GET /api/policies":                                      [200, 200],
   "GET /api/policies/:key":                                 [200, 200],
-  "POST /api/technicians/sign-up":                          [400, 400],
-  "GET /api/applications/me":                               [403, 200],
-  "PUT /api/applications/me/profile":                       [403, 403],
-  "POST /api/applications/me/documents":                    [403, 400],
-  "DELETE /api/applications/me/documents/:id":              [403, 404],
-  "POST /api/applications/me/declarations":                 [403, 403],
+  "POST /api/applications/me/start":                        [409, 409],
+  "GET /api/applications/me":                               [404, 200],
+  "PUT /api/applications/me/profile":                       [404, 403],
+  "POST /api/applications/me/documents":                    [400, 400],
+  "DELETE /api/applications/me/documents/:id":              [404, 404],
+  "POST /api/applications/me/declarations":                 [404, 403],
   "POST /api/applications/me/submit":                       [403, 409],
-  "POST /api/applications/me/withdraw":                     [403, 409],
-  "POST /api/applications/me/reapply":                      [403, 409],
+  "POST /api/applications/me/withdraw":                     [404, 409],
+  "POST /api/applications/me/reapply":                      [404, 409],
   "GET /api/technician/dashboard":                          [403, 403],
   "GET /api/technician/account":                            [403, 403],
   "PUT /api/technician/profile":                            [403, 403],
@@ -442,7 +442,7 @@ const AUTH_ADMIN: Record<string, Cells> = {
   "POST /api/auth/change-password":                row(400, 400, 400, 403, 400),
 };
 
-const HUMAN_CHECKED = new Set(["POST /api/technicians/sign-up", "POST /api/requests", "POST /api/requests/track"]);
+const HUMAN_CHECKED = new Set(["POST /api/requests", "POST /api/requests/track"]);
 
 const expectedStatus = (route: string, persona: Persona, cells: Cells): number => {
   if (persona === "banned") return cells.anonymous;
@@ -501,7 +501,8 @@ describe("permission matrix", () => {
       it(`${route} as ${persona} → ${want}`, async () => {
         const [method, template] = route.split(" ");
         const path = template.replace(":key", "terms").replace(/:(id|qid|userId)/g, () => randomUUID());
-        const agent = persona === "customer" ? (await customerAgent(app)).agent : agents[persona]; // fresh each time: DELETE /customer/me ends it
+        const agent = persona === "customer" ? (await customerAgent(app)).agent // fresh each time: DELETE /customer/me ends it
+          : persona === "applicant" && route === "DELETE /api/customer/me" ? await signUpTechnician(app, "applicant-leaves@example.test") : agents[persona];
         const req = method === "GET" ? agent.get(path) : method === "PUT" ? agent.put(path).send({ userId: "x" })
           : method === "PATCH" ? agent.patch(path).send({ userId: "x" })
           : method === "DELETE" ? agent.delete(path) : agent.post(path).send({ userId: "x" });
@@ -537,7 +538,7 @@ describe("permission matrix", () => {
     it("applicant: reads own application", async () => {
       const res = await h(agents.applicant).get("/api/applications/me");
       assert.equal(res.status, 200, JSON.stringify(res.body));
-      assert.equal(res.body.status, "contact_unverified");
+      assert.equal(res.body.status, "draft");
     });
 
     it("approved technician: dashboard, account, leave, presence, queue claim", async () => {

@@ -14,7 +14,6 @@ import { AuditController } from "./admin/audit.controller.js";
 import { AdminApplicationsController } from "./admin/applications.controller.js";
 import { AdminPeopleController } from "./admin/people.controller.js";
 import { DevOutboxController } from "./dev-outbox/outbox.controller.js";
-import { SignUpController } from "./applications/signup.controller.js";
 import { ApplicantController } from "./applications/applicant.controller.js";
 import { PoliciesController } from "./declarations/policies.controller.js";
 import { TechnicianDashboardController } from "./technicians/dashboard.controller.js";
@@ -59,7 +58,7 @@ import { AdminPayoutsController, AdminWalletsController } from "./wallet/admin-w
   // In this order: the request limit; a session, unless the route is @AllowAnonymous(); a full sign-in, unless it is @AnySignIn().
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, { provide: APP_GUARD, useClass: AuthGuard }, { provide: APP_GUARD, useClass: FullSignInGuard }],
   controllers: [
-    HealthController, MeController, SecurityController, PoliciesController, SignUpController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
+    HealthController, MeController, SecurityController, PoliciesController, ApplicantController, TechnicianDashboardController, TechnicianAccountController, TechnicianChangeRequestsController,
     PublicRequestsController, QueueController, RequestDetailController, PresenceController, CustomerController,
     AuditController, AdminApplicationsController, AdminPeopleController, AdminRequestsController, AdminChangeRequestsController, TechnicianLeaveController, AdminLeaveController,
     SearchStatsController, HumanCheckController, GuideQuestionsController, StaffController, MePermissionsController, RequestStatsController, OnsiteController, ReservationsController, OfficeDaysController, CustomerPaymentsController, CustomerPlanController, AdminSubscriptionsController, PaymentsCallbackController, AdjustmentsController, CustomerCashoutsController, AdminCashoutsController, MoneyAdminController, PriceItemsController, ServicesController, AdminPricesController, TechnicianJobsController, CustomerJobsController, CustomerServicesController, AdminJobsController, TechnicianDebtController, AdminDebtsController, TechnicianWalletController, AdminWalletsController, AdminPayoutsController, MessagesController, MapController, PortalLinkController, HandoverController, CustomerHandoverController, AdminHandoverController, VisitChangesController, AdminVisitChangesController, CustomerHomeOfferController,

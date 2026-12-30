@@ -6,7 +6,7 @@ import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
 import { setOwner } from "../src/cli/owner.js";
 import { adminWithTotp, approvedTechnician, createAdmin, customerAgent, lastOutbox, loginPost, makeApp, nextMobile, ORIGIN, PASSWORD, prisma, prove, proveSms, request, resetAll, signIn, signInFull,
-  signUpTechnician, submittedTechnician, totp, usernameFor, withHumanCheck, type Agent } from "./helpers.js";
+  oldApplicant, signUpTechnician, submittedTechnician, totp, usernameFor, withHumanCheck, type Agent } from "./helpers.js";
 
 const EMAIL = "lo-admin@example.test";
 describe("one login for everybody (auth/login.ts)", () => {
@@ -180,17 +180,17 @@ describe("one login for everybody (auth/login.ts)", () => {
   it("technicians: an applicant needs one proof, a worker two", async () => {
     const { agent: admin } = await adminWithTotp(app, EMAIL);
     const mail = "lo-t@example.test", t = await submittedTechnician(app, mail);
-    assert.equal((await t.agent.get("/api/applications/me")).status, 200, "the link signed in");
-    assert.deepEqual((await signIn(app, usernameFor(mail).toUpperCase())).body, { done: true });
+    const early = await signIn(app, usernameFor(mail).toUpperCase());
+    assert.deepEqual(early.body, { done: true });
     for (const act of ["open", "approve"]) await admin.post(`/api/admin/applications/${t.applicationId}/${act}`).set("Origin", ORIGIN);
-    assert.equal((await t.agent.get("/api/technician/debt")).body.message, "MORE_PROOF", "approval asks the open sign-ins for the second proof");
+    assert.equal((await early.agent.get("/api/technician/debt")).body.message, "MORE_PROOF", "approval asks the open sign-ins for the second proof");
     const s = await signInFull(app, mail);
     assert.deepEqual(s.body, { done: true });
     assert.notEqual((await s.agent.get("/api/technician/debt")).body.message, "MORE_PROOF");
   });
 
-  it("before the emailed link is opened the right password answers like a wrong one", async () => {
-    await signUpTechnician(app, "lo-new@example.test");
+  it("an account of the former sign-up whose email was never confirmed: the right password answers like a wrong one", async () => {
+    await oldApplicant(app, "lo-new@example.test");
     await prisma.user.update({ where: { email: "lo-new@example.test" }, data: { emailVerified: false } });
     const [a, b] = [await signIn(app, "lo-new@example.test"), await signIn(app, "lo-new@example.test", "wrong-password-123")];
     assert.deepEqual([a.status, a.body], [b.status, b.body]);

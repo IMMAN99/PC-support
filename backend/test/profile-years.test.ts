@@ -3,7 +3,7 @@ import "./env.js";
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { INestApplication } from "@nestjs/common";
-import { makeApp, ORIGIN, PROFILE, resetAll, signUpTechnician, verifyContact } from "./helpers.js";
+import { makeApp, ORIGIN, PROFILE, resetAll, signUpTechnician } from "./helpers.js";
 
 describe("applicant profile: years of experience", () => {
   let app: INestApplication;
@@ -12,7 +12,6 @@ describe("applicant profile: years of experience", () => {
 
   it("refuses anything but a whole number from 0 to 60", async () => {
     const agent = await signUpTechnician(app, "years@example.test");
-    await verifyContact(agent, "years@example.test");
     const put = (yearsExperience: unknown) => agent.put("/api/applications/me/profile").set("Origin", ORIGIN).send({ ...PROFILE, yearsExperience });
     for (const bad of [null, "", true, false, [], "0x10", " 7 ", 5.5, -1, 61]) {
       const r = await put(bad);

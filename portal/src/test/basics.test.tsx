@@ -4,7 +4,6 @@ import { api, ApiError, faDigits, latinDigits } from "../api";
 import { DOCS, errorText, itemLabel, STATUS } from "../fa";
 import { Markdown } from "../components/Markdown";
 import { puzzleResponse } from "./hcPuzzle";
-import { SignUp } from "../pages/SignUp";
 
 describe("honest wording", () => {
   it("never claims identity verification", () => {
@@ -59,37 +58,3 @@ describe("Markdown", () => {
   });
 });
 
-describe("SignUp page", () => {
-  it("requires both policy checkboxes and links to the drafts", () => {
-    render(<MemoryRouter><SignUp /></MemoryRouter>);
-    const boxes = screen.getAllByRole("checkbox");
-    expect(boxes).toHaveLength(2);
-    boxes.forEach((b) => expect(b).toBeRequired());
-    expect(screen.getByRole("link", { name: "شرایط همکاری کارشناس‌ها" })).toHaveAttribute("href", "/policy/terms");
-    expect(screen.getByRole("link", { name: "اطلاعیهٔ حریم خصوصی" })).toHaveAttribute("href", "/policy/privacy");
-  });
-  it("after sign-up asks to open the emailed link and signs nobody in", async () => {
-    const f = vi.fn(async (url: string) => String(url) === "/api/human-check" ? puzzleResponse() : new Response(JSON.stringify({ ok: true }), { status: 201 }));
-    globalThis.fetch = f as unknown as typeof fetch;
-    render(<MemoryRouter><SignUp /></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText(/نام و نام خانوادگی/), { target: { value: "سارا محمدی" } });
-    fireEvent.change(screen.getByLabelText("ایمیل"), { target: { value: "sara@example.test" } });
-    fireEvent.change(screen.getByLabelText("نام کاربری"), { target: { value: "sara_k" } });
-    fireEvent.change(screen.getByLabelText(/رمز عبور/), { target: { value: "correct-horse-battery-staple" } });
-    screen.getAllByRole("checkbox").forEach((b) => fireEvent.click(b));
-    fireEvent.click(screen.getByRole("button", { name: "ساخت حساب" }));
-    expect(await screen.findByRole("heading", { name: "ایمیلت را باز کن" })).toBeInTheDocument();
-    expect(screen.getByText("sara@example.test")).toBeInTheDocument();
-    expect(f.mock.calls.some(([u]) => String(u).includes("sign-in"))).toBe(false);
-  });
-  it("asks for a username and never checks it while typing (S-06)", async () => {
-    const f = vi.fn(async () => new Response(JSON.stringify({ message: "USERNAME_IS_ALREADY_TAKEN", statusCode: 400 }), { status: 400 }));
-    globalThis.fetch = f as unknown as typeof fetch;
-    render(<MemoryRouter><SignUp /></MemoryRouter>);
-    const field = screen.getByLabelText("نام کاربری");
-    expect(field).toBeRequired();
-    fireEvent.change(field, { target: { value: "sara_k" } });
-    await new Promise((r) => setTimeout(r, 600));
-    expect(f).not.toHaveBeenCalled();
-  });
-});

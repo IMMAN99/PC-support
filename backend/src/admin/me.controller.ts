@@ -16,14 +16,15 @@ export class MeController {
     const u = session.user as UserSession["user"] & { role?: string; twoFactorEnabled?: boolean; isSenior?: boolean };
     const proofs = (session.session as { proofs?: string }).proofs, account = await accountOf(u.id);
     const [row, application, password] = await Promise.all([
-      prisma.user.findUnique({ where: { id: u.id }, select: { phoneNumber: true, username: true, displayUsername: true, isOwner: true } }),
-      u.role === "technician" ? prisma.technicianApplication.findUnique({ where: { userId: u.id }, select: { status: true } }) : null,
+      prisma.user.findUnique({ where: { id: u.id }, select: { name: true, phoneNumber: true, username: true, displayUsername: true, isOwner: true } }),
+      u.role !== "admin" ? prisma.technicianApplication.findUnique({ where: { userId: u.id }, select: { status: true } }) : null,
       hasPassword(u.id),
     ]);
     return {
       // more: a proof is still missing (the portal asks for it); setup: a worker who has no second way yet
       more: !account || !isFull(account, proofs), setup: !!account && setupOnly(account, proofs),
       hasPassword: password, smsStep: !!account?.smsOn, emailConfirmed: !!account?.email, // «ورود و امنیت»; a customer's email may be a placeholder
+      nameNeeded: u.role === "customer" && !!row && row.name === row.phoneNumber, // no name given yet: the number stands in for it
       id: u.id, email: u.email, name: u.name, role: u.role, isSenior: !!u.isSenior, twoFactorEnabled: !!u.twoFactorEnabled,
       isOwner: !!row?.isOwner, username: row?.username ?? null, displayUsername: row?.displayUsername ?? null, phoneNumber: row?.phoneNumber ?? null, applicationStatus: application?.status ?? null,
       numberNeeded: u.role === "admin" && numberNeeded({ person: await loadPerson(u.id), env: await loadEnv() }), // the portal then shows only «اطلاعات من»

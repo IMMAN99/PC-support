@@ -6,6 +6,7 @@ import { prisma } from "../prisma.js";
 import { config } from "../config.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { backToQueue } from "../requests/moves.js";
+import { missingInAccount } from "./account.js";
 import { holders, notify, tellMoved } from "../staff-messages/notify.js";
 
 export type ActorKind = "applicant" | "admin" | "system";
@@ -85,6 +86,12 @@ export async function moveApplication(applicationId: string, to: ApplicationStat
   return prisma.$transaction(async (tx) => {
     const res = await tx.technicianApplication.updateMany({ where: { id: app.id, status: app.status }, data });
     if (res.count !== 1) throw new ConflictException("STATUS_CHANGED");
+    if (to === "approved" && app.status === "under_review") { // the only place that makes a technician
+      const missing = await missingInAccount(app.userId, tx);
+      if (missing.length) throw new ConflictException({ message: "ACCOUNT_INCOMPLETE", missing });
+      // somebody who became office staff meanwhile keeps that account
+      if (!(await tx.user.updateMany({ where: { id: app.userId, role: { in: ["customer", "technician"] } }, data: { role: "technician" } })).count) throw new ConflictException("STAFF_ACCOUNT");
+    }
     if (to === "suspended" || to === "revoked") await releaseHeldWork(tx, app.userId, actor.id, to);
     await tx.auditLog.create({
       data: {

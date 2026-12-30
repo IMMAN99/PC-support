@@ -14,7 +14,7 @@ process.env.POSHTIBAN_TEST_DB_SWITCHED = "1";
 process.env.NODE_ENV = process.env.TEST_NODE_ENV ?? "development";
 process.env.STORAGE_DIR = process.env.TEST_STORAGE_DIR ?? "storage/test-private";
 process.env.AUTH_RATE_LIMIT = process.env.TEST_AUTH_RATE_LIMIT ?? "off";
-// the audit log is append-only, so earlier runs' sign-ups from 127.0.0.1 would trip the daily sign-up ceiling (signup-cap.test.ts sets it itself)
+// the audit log is append-only, so earlier runs' sign-ups from 127.0.0.1 would trip the daily ceiling on started applications (join.test.ts sets it itself)
 process.env.TECHNICIAN_SIGNUPS_PER_IP_PER_DAY ??= "1000000";
 process.env.TECHNICIAN_SIGNUPS_PER_DAY_GLOBAL ??= "1000000";
 process.env.PRESENCE_CACHE_MS = "0"; // the online count is cached in production (C-16); tests need it live

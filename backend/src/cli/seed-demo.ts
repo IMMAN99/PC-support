@@ -34,7 +34,7 @@ export async function seedDemo() {
   const techIds: Record<string, string> = {};
   for (const t of TECHS) {
     const { user } = await auth.api.createUser({ body: { email: `${t.key}@${SAMPLE_DOMAIN}`, name: t.name, password } });
-    await prisma.user.update({ where: { id: user.id }, data: { emailVerified: true, isSenior: t.senior } });
+    await prisma.user.update({ where: { id: user.id }, data: { role: "technician", emailVerified: true, isSenior: t.senior } });
     await prisma.technicianApplication.create({ data: { userId: user.id, status: "approved", decidedAt: new Date(), decisionReason: LABEL } });
     await prisma.technicianProfile.create({ data: { userId: user.id, skills: ["windows_boot", "network_wifi"], tools: ["anydesk"], yearsExperience: 3 } });
     techIds[t.key] = user.id;

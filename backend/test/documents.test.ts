@@ -10,7 +10,7 @@ import { config } from "../src/config.js";
 import { storeUploadedFile } from "../src/applications/applicant.service.js";
 import { detectType, stripJpegMetadata, stripPngMetadata } from "../src/documents/file-checks.js";
 import { runRetention } from "../src/retention/retention.js";
-import { adminWithTotp, approvedTechnician, fixture, makeApp, ORIGIN, prisma, resetAll, signUpTechnician, submittedTechnician, verifyContact,
+import { adminWithTotp, approvedTechnician, fixture, makeApp, ORIGIN, prisma, resetAll, signUpTechnician, submittedTechnician,
   type Agent } from "./helpers.js";
 
 const PNG_1x1 = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -60,7 +60,6 @@ describe("document upload and access", () => {
 
   async function draftAgent(email: string) {
     const agent = await signUpTechnician(app, email);
-    await verifyContact(agent, email);
     return agent;
   }
   const upload = (agent: Agent, type: string, buf: Buffer, name: string) =>

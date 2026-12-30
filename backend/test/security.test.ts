@@ -100,10 +100,30 @@ describe("«ورود و امنیت»: password, second step, email and number (l
   it("an applicant's SMS code never turns into the password: approved, that sign-in still opens no work", async () => {
     const { agent: admin } = await adminWithTotp(app, "sec-adm2@example.test"), t = await submittedTechnician(app, "sec-app@example.test");
     const phone = (await user(t.userId)).phoneNumber!, sms = (await customerAgent(app, phone)).agent;
-    for (const password of [undefined, PASSWORD]) assert.deepEqual((await post(sms, "/api/account/sms-step", { on: true, password })).body.message, "WORKER_NEEDS_STEP");
+    for (const password of [undefined, "wrong-password-123"]) assert.equal((await post(sms, "/api/account/sms-step", { on: true, password })).body.message, "INVALID_PASSWORD");
     for (const move of ["open", "approve"]) assert.ok((await post(admin, `/api/admin/applications/${t.applicationId}/${move}`)).status < 300);
     assert.equal((await sms.get("/api/me")).body.more, true);
     assert.equal((await sms.get("/api/queue")).status, 403);
+  });
+
+  it("a new email asks for the password when this sign-in had an SMS code alone", async () => {
+    const c = await customerAgent(app);
+    assert.equal((await setMail(c.agent, MAIL)).status, 200, "no password on the account: nothing to ask for");
+    await post(c.agent, "/api/account/password", { password: NEW });
+    assert.equal((await setMail(c.agent, "second@example.test")).status, 200, "the password was set in this sign-in");
+    const sms = (await customerAgent(app, c.phone)).agent, ask = "/email-otp/request-email-change", newEmail = "third@example.test";
+    assert.deepEqual([(await auth(sms, ask, { newEmail })).body.code, (await auth(sms, ask, { newEmail, password: "wrong-password-123" })).body.code], ["PASSWORD_FOR_EMAIL", "INVALID_PASSWORD"]);
+    assert.equal(await prisma.devOutbox.count({ where: { recipient: newEmail } }), 0);
+    assert.equal((await auth(sms, ask, { newEmail, password: NEW })).status, 200);
+    const otp = await mailCode(newEmail);
+    assert.equal((await auth(sms, "/email-otp/change-email", { newEmail, otp })).body.code, "PASSWORD_FOR_EMAIL");
+    assert.equal((await user(c.userId)).email, "second@example.test");
+    assert.equal((await auth(sms, "/email-otp/change-email", { newEmail, otp, password: NEW })).status, 200);
+    assert.equal((await user(c.userId)).email, newEmail);
+    // wrong passwords here count like those at sign-in
+    let last = 0;
+    for (let i = 0; i < 12 && last !== 429; i++) last = (await auth(sms, ask, { newEmail: "x@example.test", password: "wrong-password-123" })).status;
+    assert.equal(last, 429);
   });
 
   it("SMS becomes the only second step only after a code arrived in this sign-in", async () => {

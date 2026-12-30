@@ -27,10 +27,10 @@ describe("rate limiting", () => {
     }
   });
 
-  it("technician sign-up allows 5 attempts per minute per address", async () => {
-    const codes: number[] = [];
-    for (let i = 0; i < 6; i++) codes.push((await withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN).send({})).status);
-    assert.deepEqual(codes, [400, 400, 400, 400, 400, 429]);
+  it("starting an application allows 5 attempts per minute per address", async () => {
+    const codes: number[] = [], { agent } = await customerAgent(app);
+    for (let i = 0; i < 6; i++) codes.push((await agent.post("/api/applications/me/start").set("Origin", ORIGIN).send({})).status);
+    assert.deepEqual(codes, [409, 409, 409, 409, 409, 429]); // 409: this account is not complete
   });
 
   it("tracking allows 10 lookups per minute per address", async () => {

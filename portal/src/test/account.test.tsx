@@ -63,6 +63,21 @@ describe("account page", () => {
     expect(sent("POST", "/api/auth/update-user")[0].body).toEqual({ username: "New_Name", displayUsername: "New_Name" });
   });
 
+  it("email: a sign-in by SMS alone is asked for the password, and it goes with both steps", async () => {
+    routes["POST /api/auth/email-otp/request-email-change"] = (b) => ((b as { password?: string }).password ? [200, { success: true }] : [403, { code: "PASSWORD_FOR_EMAIL", message: "PASSWORD_FOR_EMAIL" }]);
+    routes["POST /api/auth/email-otp/change-email"] = () => [200, { success: true }];
+    show("/technician/account");
+    await openEdit("ایمیل");
+    fireEvent.change(await screen.findByLabelText("ایمیل جدید"), { target: { value: "new@test.example" } });
+    fireEvent.click(screen.getByRole("button", { name: "ارسال کد" }));
+    fireEvent.change(await screen.findByLabelText("برای ثبت ایمیل تازه، رمزت را بنویس."), { target: { value: "my-long-password" } });
+    fireEvent.click(screen.getByRole("button", { name: "ارسال کد" }));
+    fireEvent.change(await screen.findByLabelText("کد ایمیل"), { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "تأیید ایمیل" }));
+    expect(await screen.findByText("ایمیل عوض شد.")).toBeInTheDocument();
+    expect(sent("POST", "/api/auth/email-otp/change-email")[0].body).toEqual({ newEmail: "new@test.example", otp: "123456", password: "my-long-password" });
+  });
+
   it("email: «ارسال کد» then the code field; the code goes in Latin digits", async () => {
     routes["POST /api/auth/email-otp/request-email-change"] = () => [200, { success: true }];
     routes["POST /api/auth/email-otp/change-email"] = () => [200, { success: true }];
@@ -182,10 +197,10 @@ describe("account page", () => {
     it("onboarding verify: not before 2 minutes, shown after", async () => {
       routes["GET /api/applications/me"] = () => [200, { status: "contact_unverified", contact: CONTACT }];
       routes["POST /api/auth/phone-number/send-otp"] = () => [200, { status: true }];
-      show("/verify");
+      me = { ...me!, applicationStatus: "contact_unverified", phoneNumber: null, emailConfirmed: true }; show("/apply");
       fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل"), { target: { value: "09120000002" } });
-      fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
-      await screen.findByLabelText("کد");
+      fireEvent.click(screen.getByRole("button", { name: "ارسال کد" }));
+      await screen.findByLabelText("کد پیامک");
       await afterMinutes(1.9);
       expect(screen.queryByText(HINT)).toBeNull();
       await afterMinutes(0.2);
@@ -195,11 +210,11 @@ describe("account page", () => {
     it("onboarding verify: after a successful verification the hint is gone", async () => {
       routes["GET /api/applications/me"] = () => [200, { status: "contact_unverified", contact: CONTACT }];
       routes["POST /api/auth/phone-number/send-otp"] = () => [200, { status: true }];
-      routes["POST /api/auth/phone-number/verify"] = () => { routes["GET /api/applications/me"] = () => [200, { status: "contact_unverified", contact: { ...CONTACT, phoneNumberVerified: true } }]; return [200, { status: true }]; };
-      show("/verify");
+      routes["POST /api/auth/phone-number/verify"] = () => { me = { ...me!, phoneNumber: "09120000002" }; routes["GET /api/applications/me"] = () => [200, { status: "contact_unverified", missing: [], contact: { ...CONTACT, phoneNumberVerified: true } }]; return [200, { status: true }]; };
+      me = { ...me!, applicationStatus: "contact_unverified", phoneNumber: null, emailConfirmed: true }; show("/apply");
       fireEvent.change(await screen.findByLabelText("شمارهٔ موبایل"), { target: { value: "09120000002" } });
-      fireEvent.click(screen.getByRole("button", { name: "فرستادن کد" }));
-      fireEvent.change(await screen.findByLabelText("کد"), { target: { value: "654321" } });
+      fireEvent.click(screen.getByRole("button", { name: "ارسال کد" }));
+      fireEvent.change(await screen.findByLabelText("کد پیامک"), { target: { value: "654321" } });
       fireEvent.click(screen.getByRole("button", { name: "تأیید شماره" }));
       await waitFor(() => expect(sent("POST", "/api/auth/phone-number/verify")).toHaveLength(1));
       await afterMinutes(5);

@@ -17,7 +17,7 @@ Tick each line on **your own Windows computer**. Persian version: [`manual-test.
 
 ## C. Technician
 
-- [ ] C1. Sign up a technician in the portal and finish the application ([`portal.md`](portal.md) §3, steps 1–3).
+- [ ] C1. Open «همکاری با ما» in the footer, sign in with a mobile number and finish the application ([`portal.md`](portal.md) §3, steps 1–3).
 - [ ] C2. As admin, approve it (§3, steps 4–5). → The technician sees «تأیید شد — مدارک توسط مدیر بررسی شد»; nowhere does it say "identity verified".
 - [ ] C3. As the technician, open «صف درخواست‌ها». → The box says «در دسترس نیستی…» (away is the default).
 - [ ] C4. Press «در دسترس هستم», refresh the website. → Badge «۱ آنلاین» (green).

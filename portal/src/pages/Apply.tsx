@@ -1,18 +1,57 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate } from "react-router";
-import { api, faDate, faDigits, latinDigits } from "../api";
+import { Link } from "react-router";
+import { api, ApiError, faDate, faDigits, latinDigits } from "../api";
 import { DOCS, itemLabel, SKILLS, STATUS, TOOLS } from "../fa";
 import { useApplication, type Overview } from "../useApplication";
 import { ErrorNote, StatusBadge, useAction, useConfirm } from "../components/ui";
+import { missingPieces, WorkAccount } from "../components/Security";
+import { useSession } from "../session";
 import { Markdown } from "../components/Markdown";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
 export function Apply() {
-  const { data, error, reload } = useApplication();
+  const { me } = useSession();
+  if (me?.role === "admin") return <main><h1>درخواست همکاری</h1><div className="note warn">با حساب کارمند نمی‌شود درخواست همکاری فرستاد.</div></main>;
+  return me?.applicationStatus ? <Form /> : <Start />;
+}
+
+/** Before an application exists: the account gets what a technician needs, then the terms. The person stays a customer until approval. */
+function Start() {
+  const { me, refresh } = useSession();
+  const [terms, setTerms] = useState(false), [privacy, setPrivacy] = useState(false);
+  const act = useAction();
+  const ready = missingPieces(me).length === 0;
+  const start = (e: FormEvent) => { e.preventDefault(); void act.run(async () => {
+    await api("/api/applications/me/start", { method: "POST", json: { acceptTerms: terms, acceptPrivacy: privacy } });
+    await refresh();   // the application's status opens the form
+  }); };
+  return (
+    <main className="form">
+      <h1>درخواست همکاری</h1>
+      <p className="lead">تا وقتی مدیر درخواستت را تأیید نکند، به درخواست‌های مشتری‌ها دسترسی نداری و حساب مشتری‌ات مثل قبل کار می‌کند.</p>
+      <WorkAccount />
+      <form className="card" onSubmit={start}>
+        <label className="check"><input type="checkbox" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+          <span><Link to="/policy/terms" target="_blank">شرایط همکاری کارشناس‌ها</Link> را خواندم و می‌پذیرم.</span></label>
+        <label className="check"><input type="checkbox" checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} />
+          <span><Link to="/policy/privacy" target="_blank">اطلاعیهٔ حریم خصوصی</Link> را خواندم و می‌پذیرم.</span></label>
+        <p className="muted small">این متن‌ها هنوز پیش‌نویس‌اند و ممکن است تغییر کنند؛ در آن صورت دوباره از تو تأیید گرفته می‌شود.</p>
+        <ErrorNote error={act.error} />
+        <button className="btn-primary" disabled={act.busy || !ready || !terms || !privacy} aria-describedby={!ready || !terms || !privacy ? "start-why" : undefined}>شروع درخواست</button>
+        {(!ready || !terms || !privacy) && <p className="why" id="start-why">{ready ? "اول هر دو متن را بپذیر." : "اول بخش «حساب کاری» را کامل کن."}</p>}
+      </form>
+    </main>
+  );
+}
+
+function Form() {
+  const { me } = useSession();
+  // a piece of the account that is filled in here changes what is missing
+  const { data, error, reload } = useApplication(missingPieces(me).join());
   if (error) return <main><ErrorNote error={error} /></main>;
   if (!data) return <main><p className="muted">در حال بارگذاری…</p></main>;
-  if (data.status === "contact_unverified") return <Navigate to="/verify" replace />;
+  const old = data.status === "contact_unverified";   // from the former sign-up page: the form opens after the number and the email are confirmed
   const editing = data.status === "draft" || data.status === "info_requested";
   return (
     <main className="form">
@@ -21,6 +60,7 @@ export function Apply() {
         <StatusBadge domain="application" status={data.status} />
       </div>
       <StatusNotes data={data} reload={reload} />
+      {(old || (editing && data.missing.some((m) => m.startsWith("account:")))) && <WorkAccount />}
       {editing && <>
         <Progress data={data} />
         <ProfileStep data={data} reload={reload} />
@@ -77,7 +117,7 @@ function StatusNotes({ data, reload }: { data: Overview; reload: () => Promise<v
       <ul>{data.requestedItems.map((i) => <li key={i}>{itemLabel(i)}</li>)}</ul>
       فقط همین موارد قابل تغییرند. بعد از اصلاح، درخواست را دوباره بفرست.</div>}
     {(s === "submitted" || s === "under_review") && <div className="note ok">درخواستت در {faDate(data.submittedAt)} فرستاده شد و مدیر آن را بررسی می‌کند. نتیجه را همین‌جا می‌بینی.</div>}
-    {s === "approved" && <div className="note ok">درخواستت تأیید شد. مدارکت توسط مدیر بررسی شد. <Link to="/technician">رفتن به صف درخواست‌ها</Link></div>}
+    {s === "approved" && <div className="note ok">درخواستت تأیید شد. مدارکت توسط مدیر بررسی شد. <a href="/technician">رفتن به صف درخواست‌ها</a></div>}
     {s === "rejected" && <div className="note bad">درخواستت رد شد. دلیل: {data.decisionReason}
       {data.reapplyAfter && <> · از {faDate(data.reapplyAfter)} می‌توانی دوباره درخواست بدهی.</>}</div>}
     {(s === "suspended" || s === "revoked") && <div className="note bad">{STATUS[s]}. دلیل: {data.decisionReason}<br />برای پیگیری با دفتر تماس بگیر: <span className="mono">021-88972211</span><br />پولی که تا حالا درآورده‌ای در <Link to="/technician/wallet">کیف پول من</Link> است و می‌توانی برداشت کنی.</div>}
@@ -233,12 +273,19 @@ function DeclarationsStep({ data, reload }: { data: Overview; reload: () => Prom
 
 function SubmitStep({ data, reload }: { data: Overview; reload: () => Promise<void> }) {
   const act = useAction();
-  const submit = () => act.run(async () => { await api("/api/applications/me/submit", { method: "POST", json: {} }); await reload(); });
+  const [asked, setAsked] = useState(false), [password, setPassword] = useState("");
+  const submit = () => act.run(async () => {
+    try { await api("/api/applications/me/submit", { method: "POST", json: asked ? { password } : {} }); }
+    catch (e) { if (e instanceof ApiError && e.code === "PASSWORD_NEEDED") { setAsked(true); return; } throw e; }   // signed in with an SMS code alone
+    await reload();
+  });
   return (
     <Step n={4} title="ارسال برای بررسی" done={false}>
       {data.missing.length === 0 && <p>همه چیز آماده است. بعد از ارسال، تا پایان بررسی نمی‌توانی چیزی را تغییر بدهی.</p>}
+      {asked && <label className="field"><span>برای فرستادن درخواست، رمزت را بنویس.</span>
+        <input type="password" dir="ltr" autoComplete="current-password" autoFocus maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} /></label>}
       <ErrorNote error={act.error} />
-      <button type="button" className="btn-primary" disabled={act.busy || data.missing.length > 0} aria-describedby={data.missing.length > 0 ? "sub-why" : undefined} onClick={() => void submit()}>
+      <button type="button" className="btn-primary" disabled={act.busy || data.missing.length > 0 || (asked && !password)} aria-describedby={data.missing.length > 0 ? "sub-why" : undefined} onClick={() => void submit()}>
         {data.status === "info_requested" ? "ارسال دوباره" : "ارسال درخواست"}</button>
       {data.missing.length > 0 && <p className="why" id="sub-why">اول موارد ناقص بالای صفحه را کامل کن.</p>}
     </Step>

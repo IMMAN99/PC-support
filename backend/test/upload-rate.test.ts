@@ -5,7 +5,7 @@ import "./env.js";
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { INestApplication } from "@nestjs/common";
-import { makeApp, ORIGIN, resetAll, signUpTechnician, verifyContact } from "./helpers.js";
+import { makeApp, ORIGIN, resetAll, signUpTechnician } from "./helpers.js";
 
 describe("upload rate limit", () => {
   let app: INestApplication;
@@ -14,7 +14,6 @@ describe("upload rate limit", () => {
 
   it("the 11th upload in a minute is refused before it is read", async () => {
     const agent = await signUpTechnician(app, "uploads@example.test");
-    await verifyContact(agent, "uploads@example.test");
     const codes: number[] = [];
     for (let i = 0; i < 11; i++) codes.push((await agent.post("/api/applications/me/documents").set("Origin", ORIGIN).field("type", "national_id")).status);
     assert.deepEqual(codes, [...Array(10).fill(400), 429]);

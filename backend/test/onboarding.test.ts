@@ -2,10 +2,9 @@ import "./env.js";
 import { after, before, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
-import { config } from "../src/config.js";
 import { MOVES } from "../src/applications/transitions.js";
-import { adminWithTotp, approvedTechnician, completeDraft, createRequest, customerAgent, fixture, lastOutbox, makeApp, ORIGIN, PASSWORD, prisma, request, resetAll, signUpTechnician,
-  signIn, signInFull, submittedTechnician, verifyContact, type Agent, withHumanCheck } from "./helpers.js";
+import { adminWithTotp, approvedTechnician, completeDraft, createRequest, customerAgent, fixture, lastOutbox, makeApp, nextMobile, oldApplicant, ORIGIN, prisma, request, resetAll, signUpTechnician,
+  signIn, signInFull, submittedTechnician, type Agent, withHumanCheck } from "./helpers.js";
 
 describe("technician onboarding", () => {
   let app: INestApplication;
@@ -14,84 +13,20 @@ describe("technician onboarding", () => {
   after(async () => { await app.close(); });
   beforeEach(async () => { await resetAll(); admin = (await adminWithTotp(app)).agent; });
 
-  it("sign-up needs both policies accepted; public Better Auth sign-up is refused", async () => {
-    const http = request(app.getHttpServer());
-    const noConsent = await withHumanCheck(http.post("/api/technicians/sign-up")).set("Origin", ORIGIN)
-      .send({ name: "آزمایش", email: "t0@example.test", username: "t0_user", password: "correct-horse-battery-staple", acceptTerms: true });
-    assert.equal(noConsent.status, 400);
-    const direct = await http.post("/api/auth/sign-up/email").set("Origin", ORIGIN)
+  it("Better Auth's own sign-up is refused", async () => {
+    const direct = await request(app.getHttpServer()).post("/api/auth/sign-up/email").set("Origin", ORIGIN)
       .send({ name: "x", email: "t1@example.test", password: "correct-horse-battery-staple" });
     assert.equal(direct.status, 403);
-    assert.equal(await prisma.user.count({ where: { role: "technician" } }), 0);
+    assert.equal(await prisma.user.count({ where: { email: "t1@example.test" } }), 0);
   });
 
-  it("sign-up whose second step fails leaves no account behind and the email stays usable (audit C-07)", async () => {
-    const email = "half@example.test";
-    const body = { name: "کارشناس آزمایشی", email, username: "u_half", password: "correct-horse-battery-staple", acceptTerms: true, acceptPrivacy: true };
-    const delegate = prisma.technicianApplication as any, real = delegate.create;
-    delegate.create = () => { throw new Error("db down"); };
-    try {
-      assert.equal((await withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN).send(body)).status, 500);
-    } finally { delegate.create = real; }
-    assert.equal(await prisma.user.count({ where: { email } }), 0);
-    assert.equal((await withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN).send(body)).status, 201);
-  });
-
-  it("sign-up never tells whether the email has an account; its owner is mailed once a day", async () => {
-    const run = Date.now().toString(36); // the audit log keeps earlier runs, and a username stays used up for a day
-    const http = () => request(app.getHttpServer());
-    const signUp = (email: string, username: string, password = PASSWORD) => withHumanCheck(http().post("/api/technicians/sign-up")).set("Origin", ORIGIN)
-      .send({ name: "کارشناس آزمایشی", email, username, password, acceptTerms: true, acceptPrivacy: true });
-    const signInAs = (email: string, password: string) => signIn(app, email, password, false);
-    const shape = (r: { status: number; body: { code?: string; message?: string } }) => [r.status, r.body.code, r.body.message];
-
-    await signUpTechnician(app, "taken@example.test");
-    const mine = "another-long-password-1";
-    const fresh = await signUp("free@example.test", `u_free_${run}`, mine);
-    const taken = await signUp("Taken@example.test", `u_taken2_${run}`, mine);
-    assert.deepEqual([taken.status, taken.body], [fresh.status, fresh.body]);
-    assert.equal(await prisma.user.count({ where: { username: `u_taken2_${run}` } }), 0);
-    // the username typed with it looks used up in both cases
-    assert.deepEqual(shape(await signUp("other1@example.test", `U_Taken2_${run}`)), shape(await signUp("other2@example.test", `u_free_${run}`)));
-    // nor does trying to sign in with the password just chosen: an account works only after its emailed link
-    assert.deepEqual(shape(await signInAs("free@example.test", mine)), shape(await signInAs("taken@example.test", mine)));
-
-    const notices = () => prisma.devOutbox.count({ where: { recipient: "taken@example.test", body: { contains: "رمز عبور" } } });
-    await lastOutbox("taken@example.test", "email", /رمز عبور/);
-    await signUp("taken@example.test", `u_taken3_${run}`);
-    assert.equal(await notices(), 1);
-    assert.equal(await prisma.auditLog.count({ where: { action: "technician.sign_up_existing", target: (await prisma.user.findUniqueOrThrow({ where: { email: "taken@example.test" } })).id } }), 2);
-  });
-
-  it("the emailed link signs in; so does a password reset from the same mailbox", async () => {
-    const send = (email: string, username: string) => withHumanCheck(request(app.getHttpServer()).post("/api/technicians/sign-up")).set("Origin", ORIGIN)
-      .send({ name: "کارشناس آزمایشی", email, username, password: PASSWORD, acceptTerms: true, acceptPrivacy: true });
-    await send("link@example.test", "u_link");
-    const agent = request.agent(app.getHttpServer());
-    const link = new URL((await lastOutbox("link@example.test", "email")).body.match(/https?:\/\/\S+/)![0]);
-    assert.equal(link.origin, config.portalUrl); // the session cookie must land on the portal, not on the website
-    await agent.get(link.pathname + link.search);
-    assert.equal((await agent.get("/api/me")).body.email, "link@example.test");
-    assert.equal((await signIn(app, "link@example.test")).status, 200);
-
-    await send("lost-link@example.test", "u_lost_link");
-    await lastOutbox("lost-link@example.test", "email");
-    await withHumanCheck(request(app.getHttpServer()).post("/api/auth/request-password-reset")).set("Origin", ORIGIN).send({ email: "lost-link@example.test", redirectTo: "http://127.0.0.1:5173/reset" });
-    const reset = (await lastOutbox("lost-link@example.test", "email", /reset-password/)).body.match(/reset-password\/([^?\s]+)/)![1];
-    const done = await request(app.getHttpServer()).post("/api/auth/reset-password").set("Origin", ORIGIN).send({ token: reset, newPassword: "a-new-long-password-9" });
-    assert.equal(done.status, 200, JSON.stringify(done.body));
-    assert.equal((await signIn(app, "lost-link@example.test", "a-new-long-password-9")).status, 200);
-  });
-
-  it("sign-up → contact_unverified; both email and mobile must be verified to reach draft", async () => {
-    const agent = await signUpTechnician(app, "t2@example.test");
-    let me = await agent.get("/api/applications/me");
-    assert.equal(me.body.status, "contact_unverified");
-    assert.deepEqual(me.body.declarations.filter((d: { acceptedAt: string | null }) => d.acceptedAt).map((d: { key: string }) => d.key).sort(), ["privacy", "terms"]);
-    // profile editing is not allowed yet
-    assert.equal((await agent.put("/api/applications/me/profile").set("Origin", ORIGIN).send({ skills: ["printers"], tools: ["anydesk"], yearsExperience: 1 })).status, 403);
-    await verifyContact(agent, "t2@example.test");
-    me = await agent.get("/api/applications/me");
+  it("an account of the former sign-up: confirming the number opens the draft", async () => {
+    const agent = await oldApplicant(app, "t2@example.test"), to = nextMobile();
+    assert.equal((await agent.get("/api/applications/me")).body.status, "contact_unverified");
+    assert.equal((await agent.put("/api/applications/me/profile").set("Origin", ORIGIN).send({ skills: ["printers"], tools: ["anydesk"], yearsExperience: 1 })).status, 403, "no editing yet");
+    await withHumanCheck(agent.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: to });
+    assert.equal((await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: to, code: (await lastOutbox(to, "sms")).body, updatePhoneNumber: true })).status, 200);
+    const me = await agent.get("/api/applications/me");
     assert.equal(me.body.status, "draft");
     assert.equal(me.body.contact.phoneNumberVerified, true);
     assert.equal(me.body.contact.emailVerified, true);
@@ -99,7 +34,7 @@ describe("technician onboarding", () => {
 
   it("onboarding: verifying a mobile another account owns answers MOBILE_TAKEN (with the right code) and stays unverified", async () => {
     const c = await customerAgent(app);
-    const agent = await signUpTechnician(app, "t2b@example.test");
+    const agent = await oldApplicant(app, "t2b@example.test");
     assert.equal((await withHumanCheck(agent.post("/api/auth/phone-number/send-otp")).set("Origin", ORIGIN).send({ phoneNumber: c.phone })).status, 200);
     const code = (await lastOutbox(c.phone, "sms")).body;
     const res = await agent.post("/api/auth/phone-number/verify").set("Origin", ORIGIN).send({ phoneNumber: c.phone, code, updatePhoneNumber: true });
@@ -127,7 +62,6 @@ describe("technician onboarding", () => {
 
   it("submit is refused until profile, required documents and code of conduct are complete", async () => {
     const agent = await signUpTechnician(app, "t4@example.test");
-    await verifyContact(agent, "t4@example.test");
     const early = await agent.post("/api/applications/me/submit").set("Origin", ORIGIN).send({});
     assert.equal(early.status, 409);
     assert.deepEqual([...early.body.missing].sort(), ["declaration:code_of_conduct", "doc:national_id", "profile"]);
@@ -163,7 +97,7 @@ describe("technician onboarding", () => {
     assert.equal((await admin.put(`/api/admin/applications/${applicationId}/interview`).set("Origin", ORIGIN)
       .send({ heldAt: new Date().toISOString(), outcome: "passed", notes: "مصاحبهٔ تصویری" })).status, 204);
     assert.equal((await admin.post(`/api/admin/applications/${applicationId}/approve`).set("Origin", ORIGIN)).status, 200);
-    assert.equal((await agent.get("/api/technician/dashboard")).body.message, "MORE_PROOF", "from approval on a sign-in needs a second proof");
+    assert.equal((await signIn(app, "t5@example.test")).body.done, false, "from approval on a sign-in needs a second proof");
     const dash = await (await signInFull(app, "t5@example.test")).agent.get("/api/technician/dashboard");
     assert.equal(dash.status, 200);
     assert.equal(dash.body.queue, null);

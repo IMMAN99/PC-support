@@ -1,3 +1,4 @@
+import { HttpException } from "@nestjs/common";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -8,6 +9,7 @@ import { writeAudit } from "../audit/audit.js";
 import { sendEmail, sendSmsCode } from "../messaging/messaging.js";
 import { promoteWhenContactVerified } from "../applications/transitions.js";
 import { beginSend, checkCodeLimit, endSend, recordCodeSent } from "../customers/code-limit.js";
+import { checkPassword } from "./check-password.js";
 import { codeKey, customerEmail, humanCheck, ipOf, MOBILE_RE } from "./codes.js";
 import { changeNumber, endResetLinks, realEmail, tellNumberChanged, tellPasswordChanged } from "./number-change.js";
 import { hashPassword, verifyPassword } from "./password.js";
@@ -23,7 +25,7 @@ function sendInBackground(p: Promise<void>): void {
 }
 
 // Endpoints from Better Auth plugins that this project does not use: they would allow
-// password-less sign-in (phone or email OTP) or bypass the technician sign-up rules. Email OTP is only for
+// password-less sign-in (phone or email OTP) or bypass the technician rules of an application. Email OTP is only for
 // changing the email. Admins cannot rename accounts either: names change only by change request (T-2).
 const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-reset", "/phone-number/reset-password",
   "/email-otp/send-verification-otp", "/email-otp/verify-email", "/email-otp/check-verification-otp",
@@ -31,7 +33,7 @@ const BLOCKED_PATHS = ["/sign-in/phone-number", "/phone-number/request-password-
   "/admin/update-user",
   // One login for everybody: login.ts. The library's own sign-ins would open a session with the password alone.
   "/sign-in/email", "/sign-in/username", "/two-factor/send-otp", "/two-factor/verify-otp",
-  // Answered anyone, unlimited by the human check: a list of staff usernames (S-06). Sign-up says "taken" after its puzzle.
+  // Answered anyone, unlimited by the human check: a list of staff usernames (S-06). Choosing one (update-user) says "taken" to a signed-in person only.
   "/is-username-available"];
 
 /** Anyone can call these and each one sends an SMS or email: they need a solved human check. */
@@ -82,11 +84,9 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
-    // Sign-up runs only through POST /api/technicians/sign-up (it records policy consent); the
-    // public Better Auth route is refused in the hook below.
+    // Nobody signs up with an email: accounts start with an SMS code, and the public route is refused in the hook below.
     minPasswordLength: 12,
     password: { hash: hashPassword, verify: verifyPassword },
-    // No session at sign-up, so the library gives a taken email the same answer as a new one (audit N-7); the emailed link signs in.
     autoSignIn: false,
     revokeSessionsOnPasswordReset: true,
     // The reset link reached the mailbox, which is all that email verification proves: the way in for someone who lost the first link.
@@ -123,8 +123,8 @@ export const auth = betterAuth({
     ...(config.cookieDomain ? { crossSubDomainCookies: { enabled: true, domain: config.cookieDomain } } : {}),
   },
   plugins: [
-    // System roles: "admin" and "technician" (new accounts default to technician).
-    admin({ defaultRole: "technician", adminRoles: ["admin"] }),
+    // System roles: "admin" and "technician" (new accounts are customers; approval makes a technician).
+    admin({ defaultRole: "customer", adminRoles: ["admin"] }),
     twoFactor({ issuer: "Poshtiban PC" }),
     login(),
     phonePlugin,
@@ -178,6 +178,17 @@ export const auth = betterAuth({
         const firstMobileCheck = ctx.path === "/phone-number/verify" && !(current?.user as { phoneNumberVerified?: boolean | null } | undefined)?.phoneNumberVerified;
         if (current && !firstMobileCheck && !isFresh(current.session)) {
           throw new APIError("FORBIDDEN", { code: "FRESH_SIGN_IN_REQUIRED", message: "FRESH_SIGN_IN_REQUIRED" });
+        }
+      }
+      if (overHttp && ctx.path.startsWith("/email-otp/")) {   // the email resets the password, so an SMS code alone must not choose a new one
+        const session = await getSessionFromHeaders(ctx.headers), proofs = parse((session?.session as { proofs?: string } | undefined)?.proofs);
+        if (session && !proofs.includes("password") && !proofs.includes("app") && await prisma.account.count({ where: { userId: session.user.id, providerId: "credential", password: { not: null } } })) {
+          const password = (ctx.body as { password?: unknown } | undefined)?.password;
+          if (password === undefined) throw new APIError("FORBIDDEN", { code: "PASSWORD_FOR_EMAIL", message: "PASSWORD_FOR_EMAIL" });
+          await checkPassword(session.user.id, password, ipOf(ctx.headers)).catch((e: unknown) => {
+            if (!(e instanceof HttpException)) throw e;
+            throw new APIError(e.getStatus() === 429 ? "TOO_MANY_REQUESTS" : "BAD_REQUEST", { code: e.message, message: e.message });
+          });
         }
       }
       if (ctx.path === "/two-factor/disable" || ctx.path === "/two-factor/enable") {
@@ -343,7 +354,7 @@ export const auth = betterAuth({
       create: {
         before: async (user, ctx) => {
           if (!user.email.endsWith("@customer.invalid")) return;
-          // Only the SMS-code sign-up may create a customer; a technician sign-up cannot take a customer's placeholder.
+          // Only the SMS code may create a customer; no other way takes the placeholder of one.
           if (ctx?.path !== "/phone-number/verify" && ctx?.path !== "/login/prove") throw new APIError("BAD_REQUEST", { message: "INVALID_EMAIL" });
           return { data: { ...user, role: "customer" } };
         },
