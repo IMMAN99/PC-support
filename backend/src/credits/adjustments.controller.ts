@@ -8,7 +8,7 @@ import { settle, skipOf } from "../policy/skip.js";
 import { holders, notify } from "../staff-messages/notify.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../prisma.js";
-import { addLot, lockUser, takeBack, takeGift } from "./ledger.js";
+import { addLot, lockUser, takeBack, takeGifts } from "./ledger.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 const MONTH_MS = 30 * 86_400_000;
@@ -77,7 +77,7 @@ export class AdjustmentsController {
       if (won.count !== 1) throw new ConflictException("STATUS_CHANGED");
       if (a.userId && a.kind === "refund" && a.sourceLotId) {
         await takeBack(tx, { userId: a.userId, lotId: a.sourceLotId, credits: a.credits, actorId: me, note: "بازپرداخت به اعتبار" });
-        await takeGift(tx, { userId: a.userId, lotId: a.sourceLotId, actorId: me });
+        await takeGifts(tx, a.userId, { reason: "adjustment", actorId: me });
       }
       if (a.userId) await addLot(tx, { userId: a.userId, source: a.kind, credits: a.credits, tomanPerCredit: a.tomanPerCredit, adjustmentId: id, actorId: me, reason: "adjustment" });
     });

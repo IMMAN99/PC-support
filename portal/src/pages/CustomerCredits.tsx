@@ -138,6 +138,7 @@ export function CustomerCredits() {
             {open.status === "requested" && <> <button type="button" className="btn-ghost" disabled={cash.busy} onClick={() => cancel(open.id)}>لغو درخواست</button></>}</p>
           : <>
             <p className="muted small">اعتبار پولی‌ای را که بعد از پذیرش اعتراض یا با تصمیم پشتیبانی برگشته، می‌توانی به حساب بانکی به نام خودت برداشت کنی.</p>
+            {c.payments.some((p) => p.status === "paid" && !!p.giftCredits) && <p className="muted small">اگر اعتباری که برداشت می‌کنی با کد هدیه خریده شده باشد، همان سهم از هدیهٔ آن خرید هم برمی‌گردد.</p>}
             <label className="field"><span>تعداد اعتبار</span><input inputMode="numeric" value={co.credits} onChange={(e) => setCo({ ...co, credits: e.target.value })} /></label>
             <label className="field"><span>شماره شبا</span><input dir="ltr" placeholder="IR…" value={co.sheba} onChange={(e) => setCo({ ...co, sheba: e.target.value })} /></label>
             <label className="field"><span>نام صاحب حساب</span><input value={co.holderName} onChange={(e) => setCo({ ...co, holderName: e.target.value })} /></label>
