@@ -22,6 +22,9 @@ async function remaining(db: Tx | typeof prisma, where: Prisma.CreditLotWhereInp
   return lots.map((lot) => ({ lot, left: left.get(lot.id) ?? 0 })).filter((x) => x.left > 0);
 }
 
+/** Money was paid for these; the rest is free credit. */
+const isPaid = (l: { source: LotSource }) => l.source === "purchase" || l.source === "refund" || l.source === "plan";
+
 export async function cashoutSources(db: Tx | typeof prisma = prisma): Promise<string[]> {
   return (await readSettings(db))["cashout.sources"] as string[];
 }
@@ -67,18 +70,50 @@ export async function takeBack(tx: Tx, l: { userId: string; lotId: string; credi
   await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: l.lotId, change: -l.credits, reason: "adjustment", actorId: l.actorId, note: l.note } });
 }
 
-/** A purchase went back to the customer as money, in part or in full (its refunds are approved already): the same part of the gift that came with it goes, as far as it isn't spent.
- *  Counted over all its refunds, so many small ones take no more than one big one. */
-export async function takeGift(tx: Tx, l: { userId: string; lotId: string; actorId: string }): Promise<void> {
-  const bought = await tx.creditLot.findUniqueOrThrow({ where: { id: l.lotId }, select: { credits: true, paymentId: true } });
-  const gift = bought.paymentId ? await tx.creditLot.findUnique({ where: { giftPaymentId: bought.paymentId }, include: { entries: { select: { change: true, reason: true, quoteId: true } } } }) : null;
-  if (!gift) return;
-  const refunded = (await tx.creditAdjustment.aggregate({ where: { sourceLotId: l.lotId, kind: "refund", status: "approved" }, _sum: { credits: true } }))._sum.credits ?? 0;
-  const taken = -gift.entries.filter((e) => e.reason === "adjustment" && e.change < 0).reduce((n, e) => n + e.change, 0), left = gift.entries.reduce((n, e) => n + e.change, 0);
-  const due = Math.ceil(gift.credits * refunded / bought.credits) - taken;
-  if (due > left && await tx.quote.count({ where: { id: { in: gift.entries.flatMap((e) => e.reason === "job_hold" && e.quoteId ? [e.quoteId] : []) }, status: { in: ["accepted", "done"] } } })) throw new ConflictException("GIFT_IN_JOB"); // it may come back when that job ends
-  const change = Math.min(due, left);
-  if (change > 0) await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: gift.id, change: -change, reason: "adjustment", actorId: l.actorId, note: "هدیهٔ خریدی که برگشت" } });
+/** The lot each of these lots began as. Credit that came back with a failed job is a new lot (refundQuote): it is followed to the lot that paid for that job, and so on.
+ *  shortcut: which held lot a new one replaced isn't stored, it is matched by amount and price; two purchases with the same of both in one job may swap places, store the lot's id if that ever matters. */
+async function firstLots(tx: Tx, userId: string, lots: CreditLot[]): Promise<Map<string, CreditLot>> {
+  const byId = new Map(lots.map((l) => [l.id, l])), parent = new Map<string, CreditLot>(), used = new Set<string>();
+  const came = await tx.ledgerEntry.findMany({ where: { userId, reason: "adjustment", change: { gt: 0 }, quoteId: { not: null } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  const holds = await tx.ledgerEntry.findMany({ where: { userId, reason: "job_hold", quoteId: { in: came.map((e) => e.quoteId!) } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  // credit of a job paid straight to its technician began there; refundQuote gives it that job's id for good, so it never looks for a lot here, and comes last for the others
+  const direct = (h: { lotId: string }) => came.some((c) => c.lotId === h.lotId && !holds.some((x) => x.quoteId === c.quoteId));
+  for (const e of came) {
+    const lot = byId.get(e.lotId)!, own = holds.filter((h) => h.quoteId === e.quoteId && h.lotId !== lot.id && isPaid(byId.get(h.lotId)!) === isPaid(lot)).sort((a, b) => Number(direct(a)) - Number(direct(b)));
+    const samePrice = own.filter((h) => !isPaid(lot) || byId.get(h.lotId)!.tomanPerCredit === lot.tomanPerCredit);
+    const h = samePrice.find((h) => -h.change === e.change && !used.has(h.id)) ?? samePrice[0] ?? own[0];
+    if (h) { used.add(h.id); parent.set(lot.id, byId.get(h.lotId)!); }
+  }
+  return new Map(lots.map((l) => { let first = l; while (parent.has(first.id)) first = parent.get(first.id)!; return [l.id, first]; }));
+}
+
+/** Money that leaves takes along the same part of the gift that came with its purchase, as far as that isn't spent: call it once the refund is approved or the cash-out holds its credits.
+ *  Counted over everything that ever left, so many small steps take no more than one big one. A cash-out only holds it: releaseHold gives it back.
+ *  Refused only when the purchase of this very step has its gift in an open job; `lotId`: the purchase the office refunds. */
+export async function takeGifts(tx: Tx, userId: string, by: { reason: "adjustment"; actorId?: string } | { reason: "cashout_hold"; cashoutId: string }, lotId?: string): Promise<void> {
+  const lots = await tx.creditLot.findMany({ where: { userId }, orderBy: [{ expiresAt: "asc" }, { createdAt: "asc" }] });
+  const gifts = lots.filter((l) => l.giftPaymentId);
+  if (!gifts.length) return;
+  const first = await firstLots(tx, userId, lots), entries = await tx.ledgerEntry.findMany({ where: { userId } });
+  const sum = (of: CreditLot, ...reasons: LedgerReason[]) => entries.filter((e) => first.get(e.lotId)?.id === of.id && reasons.includes(e.reason)).reduce((n, e) => n + e.change, 0);
+  const refunds = await tx.creditAdjustment.findMany({ where: { userId, kind: "refund", status: "approved" }, select: { sourceLotId: true, credits: true } });
+  for (const gift of gifts) {
+    const bought = lots.find((l) => l.paymentId === gift.giftPaymentId);
+    if (!bought) continue;
+    const gone = refunds.filter((r) => r.sourceLotId === bought.id).reduce((n, r) => n + r.credits, 0) - sum(bought, "cashout_hold", "cashout_release");
+    const mine = entries.filter((e) => first.get(e.lotId)?.id === gift.id);
+    const taken = -mine.filter((e) => e.change < 0 && e.reason === "adjustment").reduce((n, e) => n + e.change, 0) - sum(gift, "cashout_hold", "cashout_release");
+    let due = Math.ceil(gift.credits * Math.min(gone, bought.credits) / bought.credits) - taken;
+    const left = lots.map((lot) => ({ lot, left: mine.filter((e) => e.lotId === lot.id).reduce((n, e) => n + e.change, 0) })).filter((x) => x.left > 0);
+    const now = lotId ? lotId === bought.id : by.reason === "cashout_hold" && entries.some((e) => e.cashoutId === by.cashoutId && first.get(e.lotId)?.id === bought.id);
+    if (now && due > left.reduce((n, x) => n + x.left, 0) && await tx.quote.count({ where: { id: { in: mine.flatMap((e) => e.reason === "job_hold" && e.quoteId ? [e.quoteId] : []) }, status: { in: ["accepted", "done"] } } })) throw new ConflictException("GIFT_IN_JOB"); // it may come back when that job ends
+    for (const x of left) {
+      const take = Math.min(x.left, due);
+      if (take <= 0) break;
+      await tx.ledgerEntry.create({ data: { userId, lotId: x.lot.id, change: -take, note: "هدیهٔ خریدی که برگشت", ...by } });
+      due -= take;
+    }
+  }
 }
 
 /** Holds `credits` of cashable credit for a cash-out, oldest expiry first; the cash-out pays what was paid for those lots. */
@@ -96,6 +131,7 @@ export async function holdCashable(tx: Tx, userId: string, credits: number, cash
     amountToman += take * lot.tomanPerCredit;
     need -= take;
   }
+  await takeGifts(tx, userId, { reason: "cashout_hold", cashoutId });
   return { amountToman };
 }
 
@@ -171,7 +207,12 @@ export async function refundQuote(tx: Tx, quoteId: string, actorId: string | nul
   const uncovered = holds[0]?.userId ? await uncoveredLots(tx, holds[0].userId) : new Map<string, string>();
   for (const h of holds) {
     if (!h.userId) continue; // the customer is gone; nobody to refund
-    const paid = h.lot.source === "purchase" || h.lot.source === "refund" || h.lot.source === "plan"; // money was paid for these
+    const paid = isPaid(h.lot);
     await addLot(tx, { userId: h.userId, source: paid ? "refund" : "goodwill", credits: -h.change, tomanPerCredit: paid ? h.lot.tomanPerCredit : 0, actorId: actorId ?? undefined, reason: "adjustment", quoteId: uncovered.get(h.lotId) ?? quoteId });
   }
+  const userId = holds[0]?.userId;
+  if (!userId) return;
+  // a gift that comes back after its purchase left as money goes after it: with the cash-out that is still open, or for good
+  const open = await tx.cashout.findFirst({ where: { userId, status: { in: [...OPEN_CASHOUT] } }, select: { id: true } });
+  await takeGifts(tx, userId, open ? { reason: "cashout_hold", cashoutId: open.id } : { reason: "adjustment", actorId: actorId ?? undefined });
 }

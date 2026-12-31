@@ -86,6 +86,17 @@ describe("the customer's code", () => {
     a.unmount(); show("/dashboard/my/credits");
     expect((await field()).value).toBe("");
   });
+  it("before cashing out: says that the gift goes along, only to somebody who had one", async () => {
+    const row = { id: "p1", credits: 60, amountToman: 420000, status: "paid", createdAt: "2026-12-31T08:00:00Z", giftCredits: 12 }, text = /همان سهم از هدیهٔ آن خرید هم برمی‌گردد/;
+    routes["GET /api/customer/credits"] = () => [200, CREDITS({ cashable: 60, payments: [row] })];
+    const a = show("/dashboard/my/credits");
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    a.unmount();
+    routes["GET /api/customer/credits"] = () => [200, CREDITS({ cashable: 60, payments: [{ ...row, giftCredits: 0 }] })];
+    show("/dashboard/my/credits");
+    await screen.findByRole("button", { name: "درخواست برداشت" });
+    expect(screen.queryByText(text)).toBeNull();
+  });
   it("a code can be taken off again", async () => {
     show("/dashboard/my/credits"); await apply();
     fireEvent.click(await screen.findByRole("button", { name: "برداشتن کد" }));

@@ -23,6 +23,9 @@ export function priceFor(credits: number, toman: number): { amountToman: number;
   return { amountToman: roundToman(credits * toman * (100 - offPercent) / 100), offPercent };
 }
 
+/** The price of one credit behind a purchase: the rounding of priceFor is at most 17 Toman a credit, and prices are whole hundreds. */
+export const creditPriceOf = (p: { amountToman: number; credits: number; offPercent: number }): number => Math.round(p.amountToman / (p.credits * (100 - p.offPercent))) * 100;
+
 export function planPrice(plan: PlanKey, toman: number): number {
   const p = PLANS[plan];
   return roundToman(p.credits * toman * (100 - p.off) / 100);

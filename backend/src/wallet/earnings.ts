@@ -1,4 +1,5 @@
 import type { Tx } from "../jobs/jobs.js";
+import { creditPriceOf } from "../credits/pricing.js";
 import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
 import { addWalletLine, lockWallet } from "./wallet.js";
@@ -14,31 +15,35 @@ export function isNight(at: Date, fromHour: number, toHour: number): boolean {
 }
 
 type GiftLot = { id: string; adjustmentId: string | null; giftPaymentId: string | null };
-/** Which of these gift lots `earner` prepared or approved, or gave with a code they made or started. A gift that came back with a refund is a new lot: it is followed to the job it came from, and so on. */
-async function ownGifts(db: Tx | typeof prisma, lots: GiftLot[], earner: string): Promise<Set<string>> {
-  const own = new Set<string>();
+/** Which of these gift lots `earner` prepared or approved, or gave with a code they made or started. A gift that came back with a refund is a new lot: it is followed to the job it came from, and so on.
+ *  `price`: for a gift of a code, the credit price on the day of that purchase; the lowest one if the job it came back from used several. */
+async function traceGifts(db: Tx | typeof prisma, lots: GiftLot[], earner: string): Promise<{ own: Set<string>; price: Map<string, number> }> {
+  const own = new Set<string>(), price = new Map<string, number>();
   let trail = lots.map((lot) => ({ first: lot.id, lot }));
   while (trail.length) {
     const ids = trail.map((t) => t.lot.adjustmentId).filter((x): x is string => !!x);
     const given = new Set((await db.creditAdjustment.findMany({ where: { id: { in: ids }, OR: [{ preparedBy: earner }, { approvedBy: earner }] }, select: { id: true } })).map((a) => a.id));
     const byCode = trail.map((t) => t.lot.giftPaymentId).filter((x): x is string => !!x);
-    for (const p of byCode.length ? await db.payment.findMany({ where: { id: { in: byCode }, giftCode: { OR: [{ madeBy: earner }, { startedBy: earner }] } }, select: { id: true } }) : []) given.add(p.id);
+    const bought = new Map((byCode.length ? await db.payment.findMany({ where: { id: { in: byCode } }, include: { giftCode: true } }) : []).map((p) => [p.id, p]));
+    for (const p of bought.values()) if (p.giftCode?.madeBy === earner || p.giftCode?.startedBy === earner) given.add(p.id);
+    for (const t of trail) { const p = bought.get(t.lot.giftPaymentId ?? ""); if (p) price.set(t.first, Math.min(price.get(t.first) ?? Infinity, creditPriceOf(p))); }
     for (const t of trail) if (given.has(t.lot.adjustmentId ?? t.lot.giftPaymentId ?? "")) own.add(t.first);
     const back = trail.filter((t) => !t.lot.adjustmentId && !t.lot.giftPaymentId && !own.has(t.first));
     const from = await db.ledgerEntry.findMany({ where: { lotId: { in: back.map((t) => t.lot.id) }, reason: "adjustment", change: { gt: 0 }, quoteId: { not: null } }, select: { lotId: true, quoteId: true } });
     const holds = await db.ledgerEntry.findMany({ where: { quoteId: { in: from.map((f) => f.quoteId as string) }, reason: "job_hold", lot: { source: "goodwill" } }, select: { quoteId: true, lot: { select: { id: true, adjustmentId: true, giftPaymentId: true } } } });
     trail = back.flatMap((t) => from.filter((f) => f.lotId === t.lot.id).flatMap((f) => holds.filter((h) => h.quoteId === f.quoteId).map((h) => ({ first: t.first, lot: h.lot }))));
   }
-  return own;
+  return { own, price };
 }
 
-/** What the gift credit in each quote counts for `earner`: its full price on the day the customer accepted, paid by the company; nothing for gifts they prepared or approved themselves. */
+/** What the gift credit in each quote counts for `earner`: its full price on the day the customer accepted, paid by the company; nothing for gifts they prepared or approved themselves.
+ *  The gift of a code never counts for more than a credit cost on the day it was bought with: a higher price later must not make a job that never happened pay. */
 export async function giftToman(db: Tx | typeof prisma, quoteIds: string[], earner: string): Promise<Map<string, number>> {
   const holds = await db.ledgerEntry.findMany({ where: { quoteId: { in: quoteIds }, reason: "job_hold", lot: { source: "goodwill" } }, select: { quoteId: true, change: true, lot: { select: { id: true, adjustmentId: true, giftPaymentId: true } } } });
-  const own = await ownGifts(db, holds.map((h) => h.lot), earner);
+  const { own, price } = await traceGifts(db, holds.map((h) => h.lot), earner);
   const toman = new Map((await db.quote.findMany({ where: { id: { in: quoteIds } }, select: { id: true, creditToman: true } })).map((q) => [q.id, q.creditToman]));
   const out = new Map<string, number>();
-  for (const h of holds) if (h.quoteId && !own.has(h.lot.id)) out.set(h.quoteId, (out.get(h.quoteId) ?? 0) - h.change * toman.get(h.quoteId)!);
+  for (const h of holds) if (h.quoteId && !own.has(h.lot.id)) out.set(h.quoteId, (out.get(h.quoteId) ?? 0) - h.change * Math.min(toman.get(h.quoteId)!, price.get(h.lot.id) ?? Infinity));
   return out;
 }
 
