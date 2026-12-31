@@ -37,7 +37,7 @@ const AdminHome = admin("AdminHome"), AdminApplications = admin("AdminApplicatio
   AdminChangeRequest = admin("AdminChangeRequest"), AdminChangeRequests = admin("AdminChangeRequests"), AdminLeave = admin("AdminLeave"),
   AdminStats = admin("AdminStats"), AdminOnsite = admin("AdminOnsite"), AdminReservations = admin("AdminReservations"), AdminPayments = admin("AdminPayments"), AdminCredits = admin("AdminCredits"),
   AdminAdjustments = admin("AdminAdjustments"), AdminCashouts = admin("AdminCashouts"), AdminServices = admin("AdminServices"), AdminDisputes = admin("AdminDisputes"),
-  AdminJobs = admin("AdminJobs"), AdminDebts = admin("AdminDebts"), AdminPayouts = admin("AdminPayouts"), AdminSubscriptions = admin("AdminSubscriptions");
+  AdminCodes = admin("AdminCodes"), AdminJobs = admin("AdminJobs"), AdminDebts = admin("AdminDebts"), AdminPayouts = admin("AdminPayouts"), AdminSubscriptions = admin("AdminSubscriptions");
 const AdminOutbox = import.meta.env.DEV ? group(() => import("./pages/AdminOutbox"))("AdminOutbox") : null; // C-23: development builds only
 
 /** A page file that cannot load (an old tab after a new deploy) shows `fallback` instead of a blank page. React keeps the failure for that group, so only the reload in `fallback` tries it again. */
@@ -82,7 +82,7 @@ const ROUTE_TITLES: [string, string][] = [
   ["/dashboard/tech/wallet", "کیف پول من"], ["/dashboard/tech/leave", "مرخصی"], ["/dashboard/office/start", "در حال بارگذاری"], ["/dashboard/office", "نمای کلی"], ["/dashboard/office/applications", "درخواست‌های همکاری"],
   ["/dashboard/office/applications/:id", "بررسی درخواست همکاری"], ["/dashboard/office/admins", "مدیرها"], ["/dashboard/office/audit", "گزارش فعالیت"], ["/dashboard/office/outbox", "پیام‌های آزمایشی"],
   ["/dashboard/office/requests", "درخواست‌های مشتری"], ["/dashboard/office/requests/:id", "درخواست مشتری"], ["/dashboard/office/work", "کار فنی"], ["/dashboard/office/work/wallet", "کیف پول من"], ["/dashboard/office/change-requests", "درخواست‌های اصلاح"],
-  ["/dashboard/office/change-requests/:id", "بررسی درخواست اصلاح"], ["/dashboard/office/leave", "مرخصی‌ها"], ["/dashboard/office/onsite", "ویزیت‌های حضوری"], ["/dashboard/office/reservations", "نوبت‌ها"], ["/dashboard/office/stats", "آمار درخواست‌ها"], ["/dashboard/office/payments", "پرداخت‌ها"], ["/dashboard/office/credits", "اعتبار مشتری‌ها"], ["/dashboard/office/adjustments", "اصلاح‌های اعتبار"], ["/dashboard/office/cashouts", "برداشت‌ها"], ["/dashboard/office/prices", "خدمات و قیمت اعتبار"], ["/dashboard/office/disputes", "اعتراض‌ها"], ["/dashboard/office/jobs", "کارهای پرداخت‌شده"], ["/dashboard/office/debts", "کیف پول کارشناس‌ها"], ["/dashboard/office/payouts", "برداشت کارشناس‌ها"], ["/dashboard/office/subscriptions", "اشتراک‌ها"],
+  ["/dashboard/office/change-requests/:id", "بررسی درخواست اصلاح"], ["/dashboard/office/leave", "مرخصی‌ها"], ["/dashboard/office/onsite", "ویزیت‌های حضوری"], ["/dashboard/office/reservations", "نوبت‌ها"], ["/dashboard/office/stats", "آمار درخواست‌ها"], ["/dashboard/office/payments", "پرداخت‌ها"], ["/dashboard/office/credits", "اعتبار مشتری‌ها"], ["/dashboard/office/adjustments", "اصلاح‌های اعتبار"], ["/dashboard/office/cashouts", "برداشت‌ها"], ["/dashboard/office/prices", "خدمات و قیمت اعتبار"], ["/dashboard/office/disputes", "اعتراض‌ها"], ["/dashboard/office/jobs", "کارهای پرداخت‌شده"], ["/dashboard/office/debts", "کیف پول کارشناس‌ها"], ["/dashboard/office/payouts", "برداشت کارشناس‌ها"], ["/dashboard/office/subscriptions", "اشتراک‌ها"], ["/dashboard/office/codes", "کدها"],
   ["/dashboard/my", "درخواست‌های من"], ["/dashboard/my/new", "درخواست جدید"], ["/dashboard/my/requests/:code", "پیگیری درخواست"], ["/dashboard/my/credits", "اعتبار من"], ["/dashboard/my/info", "اطلاعات من"],
 ];
 export const SITE_NAME = "پشتیبان پی‌سی";
@@ -276,6 +276,7 @@ export function App() {
         <Route path="/dashboard/office/reservations" element={<Require role="admin"><AdminReservations /></Require>} />
         <Route path="/dashboard/office/payments" element={<Require role="admin"><AdminPayments /></Require>} />
         <Route path="/dashboard/office/credits" element={<Require role="admin"><AdminCredits /></Require>} />
+        <Route path="/dashboard/office/codes" element={<Require role="admin"><AdminCodes /></Require>} />
         <Route path="/dashboard/office/adjustments" element={<Require role="admin"><AdminAdjustments /></Require>} />
         <Route path="/dashboard/office/cashouts" element={<Require role="admin"><AdminCashouts /></Require>} />
         <Route path="/dashboard/office/prices" element={<Require role="admin"><AdminServices /></Require>} />

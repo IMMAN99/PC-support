@@ -647,6 +647,10 @@ main.wide > .filters { padding: 8px 10px; background: var(--card); border: 1px s
 
 /* customer credits: pack cards */
 .credit-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 12px 0; }
+.code-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; max-width: 420px; }
+.code-row .field { flex: 1 1 180px; min-width: 0; }
+.code-row .btn-ghost { margin-bottom: 14px; }
+.gift-n { color: var(--green-ink); }
 .credit-packs li { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 
 /* Day picker (office reservations): the site's month calendar with the portal's own colours. */

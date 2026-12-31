@@ -13,6 +13,7 @@ export const OFFICE: [group: string, pages: [path: string, text: string, needs: 
   ["مالی", [["payments", "پرداخت‌ها", ["payments.view"]], ["credits", "اعتبار مشتری‌ها", ["balances.view"]], ["adjustments", "اصلاح‌های اعتبار", ["balances.view"]],
     ["cashouts", "برداشت‌ها", ["cashouts.view"]], ["prices", "خدمات و قیمت اعتبار", ["jobs.view"]], ["disputes", "اعتراض‌ها", ["disputes.view"]], ["jobs", "کارهای پرداخت‌شده", ["jobs.view"]],
     ["debts", "کیف پول کارشناس‌ها", ["wallets.view"]], ["payouts", "برداشت کارشناس‌ها", ["payouts.view"]], ["subscriptions", "اشتراک‌ها", ["subscriptions.view"]]]],
+  ["رشد", [["codes", "کدها", ["codes.view"]]]],
   ["افراد", [["admins", "مدیرها", ["staff.manage_admins"]]]],
   ["سیستم", [["audit", "گزارش فعالیت", ["audit.read"]], ...(import.meta.env.DEV ? [["outbox", "پیام‌های آزمایشی", ["outbox.read"]] as [string, string, string[]]] : [])]], // C-23: development builds only
 ];

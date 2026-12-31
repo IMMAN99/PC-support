@@ -53,6 +53,22 @@ export const HUMAN_CHECK_STATUS = "در حال بررسی…";
 const ERRORS: Record<string, string> = {
   // credits and payments (money project 1), draft wording 2026-12-16
   CREDITS_OUT_OF_RANGE: "مقدار اعتبار باید بین ۳۰ تا ۳٬۰۰۰ باشد.",
+  // gift codes, draft wording 2026-12-31
+  CODE_UNKNOWN: "این کد درست نیست.",
+  CODE_OVER: "این کد تمام شده است.",
+  CODE_USED: "این کد را قبلاً استفاده کرده‌ای.",
+  CODE_OPEN: "این کد همین حالا در یک پرداخت باز توست؛ آن را تمام کن یا نیم ساعت دیگر امتحان کن.",
+  CODE_NOT_FOR_PLANS: "کد هدیه برای طرح ماهانه نیست.",
+  TOO_MANY_TRIES: "تعداد تلاش زیاد بود؛ یک ساعت دیگر امتحان کن.",
+  CODE_TAKEN: "این کد قبلاً ساخته شده؛ نام دیگری بگذار.",
+  "CODE_INVALID:code": "کد باید ۴ تا ۲۰ حرف انگلیسی یا عدد باشد، بدون فاصله.",
+  "CODE_INVALID:name": "نام را بنویس؛ ۲ تا ۶۰ حرف.",
+  "CODE_INVALID:percent": "درصد باید عددی از ۱ تا ۲۵ باشد.",
+  "CODE_INVALID:maxGift": "بیشترین اعتبار هدیه باید بین ۱ تا ۳۰۰ باشد.",
+  "CODE_INVALID:minCredits": "کمترین خرید باید بین ۳۰ تا ۳٬۰۰۰ اعتبار باشد.",
+  "CODE_INVALID:maxUses": "تعداد استفاده باید بین ۱ تا ۱۰٬۰۰۰ باشد.",
+  "CODE_INVALID:from": "روز شروع را درست بنویس.",
+  "CODE_INVALID:to": "روز پایان باید امروز یا بعد از آن، بعد از روز شروع و حداکثر یک سال بعد از آن باشد.",
   TOO_MANY_PENDING: "چند پرداخت نیمه‌کاره داری؛ کمی بعد دوباره امتحان کن.",
   TOO_MANY_PAYMENTS: "امروز درخواست پرداخت زیادی ثبت کرده‌ای؛ فردا دوباره امتحان کن.",
   GATEWAY_UNAVAILABLE: "درگاه پرداخت الان در دسترس نیست؛ چند دقیقهٔ دیگر امتحان کن.",
@@ -300,6 +316,9 @@ export function errorText(code: string, status?: number): string {
   if (code.startsWith("PRICE_CHANGED:")) return `قیمت همین الان عوض شد؛ مبلغ تازه ${Number(code.slice(14)).toLocaleString("fa-IR")} تومان است. اگر موافقی، دوباره بزن.`;
   if (code.startsWith("TOTAL_CHANGED:")) return `جمع عوض شد و حالا ${Number(code.slice(14)).toLocaleString("fa-IR")} اعتبار است. اگر موافقی، دوباره بزن.`;
   if (code.startsWith("COST_CHANGED:")) return `هزینهٔ آمدن عوض شد: ${Number(code.slice(13)).toLocaleString("fa-IR")} اعتبار. دوباره ببین و تأیید کن.`;
+  if (code.startsWith("CODE_MIN:")) return `این کد برای خرید ${Number(code.slice(9)).toLocaleString("fa-IR")} اعتبار به بالاست.`;
+  if (code.startsWith("GIFT_CHANGED:")) return `مقدار هدیه عوض شد و حالا ${Number(code.slice(13)).toLocaleString("fa-IR")} اعتبار است. اگر موافقی، دوباره بزن.`;
+  if (code.startsWith("CODE_OVER_LIMIT:")) return `با تنظیم‌های فعلی سهم کارشناس، بیشترین درصد ${Number(code.slice(16)).toLocaleString("fa-IR")} است.`;
   if (code.startsWith("REAPPLY_AFTER:")) return "هنوز نمی‌توانی دوباره درخواست بدهی؛ ۳۰ روز بعد از رد درخواست امکانش هست.";
   if (code.startsWith("MOVE_NOT_ALLOWED") || code === "STATUS_CHANGED") return "وضعیت این درخواست اجازهٔ این کار را نمی‌دهد. صفحه را تازه کن.";
   if (code.startsWith("RELEASE_AFTER:")) return `هنوز ۱۵ دقیقه از انتظار برای مشتری نگذشته؛ از ${new Date(code.slice(14)).toLocaleTimeString("fa-IR", { timeZone: "Asia/Tehran", hour: "2-digit", minute: "2-digit" })} می‌توانی آزادش کنی.`;
@@ -362,7 +381,7 @@ export const SLOTS = ["۱۰:۰۰ الی ۱۳:۰۰", "۱۴:۰۰ الی ۱۷:۰۰"
 export const OPEN_STATUSES = ["new", "assigned", "in_progress", "waiting_customer", "escalated", "appointment_scheduled", "awaiting_choice"];
 
 /** Activity-log actions (every `writeAudit` action in the backend) plus the prefix groups «leave.» etc. — the filter is a prefix match (spec §10). */
-export const AUDIT_ACTION_GROUPS = ["account.", "admin.", "application.", "audit.", "auth.", "change_request.", "customer.", "document.", "leave.", "owner.", "request.", "technician."];
+export const AUDIT_ACTION_GROUPS = ["account.", "admin.", "application.", "audit.", "auth.", "change_request.", "code.", "customer.", "document.", "leave.", "owner.", "request.", "technician."];
 export const AUDIT_ACTIONS = [
   "account.desk_code_asked", "account.email_changed", "account.email_code_asked", "account.email_code_sent", "account.email_removed", "account.mobile_changed", "account.mobile_changed_in_person", "account.mobile_conflict", "account.password_changed", "account.password_reset", "account.recovery_code", "account.sign_in_code_mailed", "account.sms_step_off", "account.sms_step_on", "account.username_changed",
   "admin.created", "admin.removed",
@@ -371,7 +390,7 @@ export const AUDIT_ACTIONS = [
   "change_request.approved", "change_request.created", "change_request.rejected", "change_request.withdrawn",
   "applicant.erased", "customer.code_sent", "customer.day_changed", "customer.deleted", "customer.device_added", "customer.device_removed", "customer.device_updated", "customer.note_added",
   "customer.profile_updated", "customer.request_cancelled", "customer.signed_in",
-  "declarations.accepted", "document.deleted", "document.uploaded", "document.viewed",
+  "code.made", "code.started", "code.stopped", "code.used", "code.wrong", "declarations.accepted", "document.deleted", "document.uploaded", "document.viewed",
   "leave.approved", "leave.cancelled", "leave.end_approved", "leave.end_rejected", "leave.end_requested", "leave.rejected", "leave.requested",
   "owner.entered", "owner.inside_action", "owner.left",
   "request.address_corrected", "request.back_online", "request.cancelled", "request.closed_unanswered", "request.created", "request.handed_over", "request.home_accepted", "request.home_declined", "request.home_offered", "request.personal_data_erased", "request.place_chosen", "request.time_lost", "request.unassigned", "request.viewed", "request.visit_stuck", "seed.demo", "sms.daily_cap_reached",
@@ -401,6 +420,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   "customer.code_sent": "کد ورود برای مشتری فرستاده شد", "customer.day_changed": "مشتری روز نوبت را عوض کرد", "customer.device_added": "دستگاه مشتری اضافه شد", "customer.device_removed": "دستگاه مشتری حذف شد",
   "customer.device_updated": "دستگاه مشتری ویرایش شد", "customer.note_added": "مشتری یادداشت افزود", "customer.profile_updated": "اطلاعات مشتری عوض شد",
   "customer.request_cancelled": "مشتری درخواست را لغو کرد", "customer.signed_in": "ورود مشتری",
+  "code.made": "کد هدیه ساخته شد", "code.started": "کد هدیه شروع شد", "code.stopped": "کد هدیه تمام شد", "code.used": "با کد هدیه خرید شد", "code.wrong": "کد هدیهٔ نادرست",
   "declarations.accepted": "متن‌ها پذیرفته شد", "document.deleted": "مدرک پاک شد", "document.uploaded": "مدرک بارگذاری شد", "document.viewed": "مدرک دیده شد",
   "leave.approved": "مرخصی تأیید شد", "leave.cancelled": "مرخصی لغو شد", "leave.end_approved": "پایان زودتر مرخصی تأیید شد",
   "leave.end_rejected": "پایان زودتر مرخصی رد شد", "leave.end_requested": "پایان زودتر مرخصی خواسته شد", "leave.rejected": "مرخصی رد شد", "leave.requested": "مرخصی خواسته شد",
@@ -411,7 +431,7 @@ export const AUDIT_LABEL: Record<string, string> = {
 };
 export const AUDIT_GROUP_LABEL: Record<string, string> = {
   "account.": "حساب", "admin.": "مدیرها", "application.": "درخواست همکاری", "audit.": "گزارش فعالیت", "auth.": "ورود", "change_request.": "درخواست اصلاح",
-  "customer.": "مشتری", "document.": "مدارک", "leave.": "مرخصی", "owner.": "مالک", "request.": "درخواست مشتری", "technician.": "کارشناس",
+  "code.": "کد هدیه", "customer.": "مشتری", "document.": "مدارک", "leave.": "مرخصی", "owner.": "مالک", "request.": "درخواست مشتری", "technician.": "کارشناس",
 };
 export const ROLE_NAME: Record<string, string> = { admin: "مدیر", technician: "کارشناس", customer: "مشتری" };
 
