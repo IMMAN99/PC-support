@@ -195,6 +195,10 @@ async def main():
                     return { e, ok, srcs: [...document.querySelectorAll('script[src*="tesseract"]')].map(s => s.src) }; }""")
                 report = await pg.evaluate("""async (b64) => { window.LOCAL_THINK_MS = 0; selectedVisionBase64 = b64; selectedVisionMimeType = 'image/png';
                     await runAiVisionDiagnosis(); return document.getElementById('diagReportDesc').innerText; }""", base64.b64encode((ROOT / "tools/ai_eval/fixtures/bsod-memory-management.png").read_bytes()).decode())
+                kept = await pg.evaluate("indexedDB.databases().then(l => l.map(d => d.name))")
+                en = await b.new_page(); await en.goto(origin + "/index.html?lang=en"); await en.wait_for_function("curLang() === 'en'")
+                counts = [await en.evaluate("""n => { setPresenceOnline(n); return ['stripPresenceTitle', 'footerPresenceLine', 'remoteModalPresence'].map(i => document.getElementById(i).textContent); }""", n) for n in (1, 2)]
+                await en.close()
                 sealed = await map_in_its_frame(b, site)
         finally:
             srv.shutdown()
@@ -205,6 +209,8 @@ async def main():
         if foreign: bad.append(f"request left the origin: {foreign}")
         if "پیش‌نمایش آفلاین" in report: bad.append(f"photo report wording: {report[-160:]!r}")
         if "MEMORY_MANAGEMENT" not in report: bad.append(f"photo not read on the production build: {report[:160]!r}")
+        if kept: bad.append(f"reading a photo left a database in the visitor's browser: {kept}")
+        if counts != [["1 technician online", "1 technician online now", "1 technician online — send your request"], ["2 technicians online", "2 technicians online now", "2 technicians online — send your request"]]: bad.append(f"English technician count: {counts}")
         vend = "assets/vendor/tesseract-7.0.0"
         want = sorted(x.name for x in (ROOT / vend).iterdir())
         got = sorted(x.name for x in (site / vend).iterdir()) if (site / vend).is_dir() else []

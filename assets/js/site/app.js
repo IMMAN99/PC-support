@@ -929,6 +929,7 @@
           corePath: tesseractUrl(''),
           langPath: tesseractUrl(''),
           workerBlobURL: false,
+          cacheMethod: 'none',   // else its 5 MB language file stays in the visitor's browser (IndexedDB), also after «فقط ضروری»
           logger: (info) => {
             if (info.status === 'recognizing text') {
               const btnText =
@@ -1890,9 +1891,10 @@
       const online = state === 'online';
       window.__presence = { state, count: n };
 
+      const count = (one, many) => T(n === 1 && curLang() === 'en' ? one : many, { n: fmtNum(n) });   // English only: Persian has no plural
       const shortText = { online: T('presence.short.online', { n: fmtNum(n) }), offline: T('presence.short.offline'), unknown: T('presence.short.unknown') }[state];
       const longText = {
-        online: T('presence.long.online', { n: fmtNum(n) }),
+        online: count(K('presence.long.online.one'), K('presence.long.online')),
         offline: T('presence.long.offline'),
         unknown: T('presence.long.unknown')
       }[state];
@@ -1916,7 +1918,7 @@
       if (tile) {
         tile.dataset.state = state;
         document.getElementById('stripPresenceDot').dataset.state = state;
-        document.getElementById('stripPresenceTitle').textContent = { online: T('presence.tile.online', { n: fmtNum(n) }), offline: T('presence.tile.offline'), unknown: T('presence.long.unknown') }[state];
+        document.getElementById('stripPresenceTitle').textContent = { online: count(K('presence.tile.online.one'), K('presence.tile.online')), offline: T('presence.tile.offline'), unknown: T('presence.long.unknown') }[state];
         document.getElementById('stripPresenceSub').textContent = { online: T('presence.sub.online'), offline: T('presence.sub.offline'), unknown: T('presence.sub.unknown') }[state];
         if (typeof ppCountTo === 'function') ppCountTo(document.getElementById('stripPresenceCount'), state === 'unknown' ? null : n);
       }
@@ -1931,7 +1933,7 @@
       const modalPresence = document.getElementById('remoteModalPresence');
       if (modalPresence) {
         modalPresence.textContent = {
-          online: T('presence.modal.online', { n: fmtNum(n) }),
+          online: count(K('presence.modal.online.one'), K('presence.modal.online')),
           offline: T('presence.modal.offline'),
           unknown: T('presence.long.unknown')
         }[state];
