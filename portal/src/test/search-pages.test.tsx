@@ -40,10 +40,18 @@ describe("S-1 admin requests", () => {
     expect(screen.queryByLabelText("نام کاربری مشتری")).toBeNull();
     expect(calls.filter((c) => !c.url.endsWith("/search") && c.url.startsWith("/api/admin/requests")).every((c) => c.url === "/api/admin/requests?status=new")).toBe(true); // only the alert banner's list
 
+    // on a phone the filters wait behind this button (styles.css); it says how many are on, so a filtered list is never a surprise
+    const fold = screen.getByRole("button", { name: "فیلترها" });
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(fold);
+    expect(fold).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById(fold.getAttribute("aria-controls")!)).toContainElement(screen.getByLabelText("وضعیت"));
+
     fireEvent.change(screen.getByLabelText("وضعیت"), { target: { value: "new" } });
     fireEvent.change(screen.getByLabelText("نوع"), { target: { value: "remote" } });
     await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ status: "new", type: "remote", limit: 20 }));
     expect(screen.getByTestId("loc")).toHaveTextContent("/dashboard/office/requests?status=new&type=remote");
+    expect(fold).toHaveTextContent("فیلترها (۲)");
 
     typeInto("جستجو", "09121234567");
     await waitFor(() => expect(posts(REQ).at(-1)).toEqual({ status: "new", type: "remote", q: "09121234567", limit: 20 }));
