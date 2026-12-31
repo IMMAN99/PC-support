@@ -143,7 +143,7 @@ describe("adding an admin", () => {
     await within(card).findByRole("status");
     expect(within(card).queryByRole("alert")).toBeNull();
   });
-  it.each(["NO_SUCH_NUMBER", "NAME_NEEDED", "TECHNICIAN_ACCOUNT", "APPLICATION_WAITS", "ALREADY_STAFF", "ACCOUNT_BLOCKED"])("%s has a text of its own, inside the form", async (code) => {
+  it.each(["INVALID_INPUT", "NO_SUCH_NUMBER", "NAME_NEEDED", "TECHNICIAN_ACCOUNT", "APPLICATION_WAITS", "ALREADY_STAFF", "ACCOUNT_BLOCKED"])("%s has a text of its own, inside the form", async (code) => {
     const { card, send } = await open();
     answer = [409, { message: code }];
     send("a@example.test");

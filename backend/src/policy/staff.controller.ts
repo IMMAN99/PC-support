@@ -66,6 +66,7 @@ export class StaffController {
     await prisma.$transaction(async (tx) => {
       // One change at a time, so two admins removing each other cannot leave the company without one (as admin removal, C-09).
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('staff_roles'))`;
+      if (!await tx.user.count({ where: { id: userId, role: "admin", OR: [{ banned: false }, { banned: null }] } })) throw new NotFoundException(); // removed meanwhile
       if (!same(await accessNow(tx, userId), current)) throw new ConflictException("CHANGED_MEANWHILE");
       await tx.staffJob.deleteMany({ where: { userId, job: { in: removed } } });
       await tx.staffJob.createMany({ data: added.filter((j) => j !== ADMIN).map((job) => ({ userId, job, grantedBy: actorId, reason })) });

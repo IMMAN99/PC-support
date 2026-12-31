@@ -4,6 +4,7 @@ import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { balanceOf, lockUser } from "../credits/ledger.js";
 import { jobMoneyOpen, releaseLiveQuotes } from "../jobs/jobs.js";
+import { workMoneyOpen } from "../wallet/wallet.js";
 import { writeAudit } from "../audit/audit.js";
 import { eraseApplication } from "../applications/account.js";
 import type { ApplicationStatus } from "../generated/prisma/enums.js";
@@ -133,7 +134,7 @@ export async function eraseOldRequests(now = new Date()): Promise<number> {
 /** A customer who still has credit or an open cash-out is not erased for inactivity. */
 async function holdsMoney(tx: Prisma.TransactionClient, userId: string): Promise<boolean> {
   if (await tx.cashout.count({ where: { userId, status: { in: ["requested", "prepared", "approved"] } } })) return true;
-  if (await jobMoneyOpen(tx, userId)) return true;
+  if (await jobMoneyOpen(tx, userId) || await workMoneyOpen(tx, userId)) return true;
   return (await balanceOf(userId, tx)).available > 0;
 }
 /** Money rows outlive the account (userId → NULL); the bank account and holder name go with it. */
