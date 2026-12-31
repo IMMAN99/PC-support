@@ -41,7 +41,7 @@ afterEach(() => vi.restoreAllMocks());
 const show = (p: string) => render(<SessionProvider><MemoryRouter initialEntries={[p]}><App /></MemoryRouter></SessionProvider>);
 const asked = () => calls.filter((c) => c.url === "/api/customer/credit-check").length;
 const posts = () => calls.filter((c) => c.method === "POST");
-const comeBack = async (ms: number) => { time += ms; await act(async () => { window.dispatchEvent(new Event("focus")); }); };
+const comeBack = async (ms: number) => { await act(async () => {}); /* the page listens only after its effects ran */ time += ms; await act(async () => { window.dispatchEvent(new Event("focus")); }); };
 const urgent = async () => { show("/dashboard/my/new"); fireEvent.click(await screen.findByRole("checkbox", { name: /درخواست فوری/ })); };
 const visit = async () => { show("/dashboard/my/new?type=onsite"); fireEvent.click(await screen.findByRole("radio", { name: "کارشناس پیش من بیاید" })); };
 const send = () => screen.getByRole("button", { name: "ثبت درخواست" }) as HTMLButtonElement;

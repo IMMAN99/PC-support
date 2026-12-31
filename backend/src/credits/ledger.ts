@@ -76,8 +76,10 @@ async function firstLots(tx: Tx, userId: string, lots: CreditLot[]): Promise<Map
   const byId = new Map(lots.map((l) => [l.id, l])), parent = new Map<string, CreditLot>(), used = new Set<string>();
   const came = await tx.ledgerEntry.findMany({ where: { userId, reason: "adjustment", change: { gt: 0 }, quoteId: { not: null } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   const holds = await tx.ledgerEntry.findMany({ where: { userId, reason: "job_hold", quoteId: { in: came.map((e) => e.quoteId!) } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  // credit of a job paid straight to its technician began there; refundQuote gives it that job's id for good, so it never looks for a lot here, and comes last for the others
+  const direct = (h: { lotId: string }) => came.some((c) => c.lotId === h.lotId && !holds.some((x) => x.quoteId === c.quoteId));
   for (const e of came) {
-    const lot = byId.get(e.lotId)!, own = holds.filter((h) => h.quoteId === e.quoteId && h.lotId !== lot.id && isPaid(byId.get(h.lotId)!) === isPaid(lot));
+    const lot = byId.get(e.lotId)!, own = holds.filter((h) => h.quoteId === e.quoteId && h.lotId !== lot.id && isPaid(byId.get(h.lotId)!) === isPaid(lot)).sort((a, b) => Number(direct(a)) - Number(direct(b)));
     const samePrice = own.filter((h) => !isPaid(lot) || byId.get(h.lotId)!.tomanPerCredit === lot.tomanPerCredit);
     const h = samePrice.find((h) => -h.change === e.change && !used.has(h.id)) ?? samePrice[0] ?? own[0];
     if (h) { used.add(h.id); parent.set(lot.id, byId.get(h.lotId)!); }
@@ -86,8 +88,9 @@ async function firstLots(tx: Tx, userId: string, lots: CreditLot[]): Promise<Map
 }
 
 /** Money that leaves takes along the same part of the gift that came with its purchase, as far as that isn't spent: call it once the refund is approved or the cash-out holds its credits.
- *  Counted over everything that ever left, so many small steps take no more than one big one. A cash-out only holds it: releaseHold gives it back. */
-export async function takeGifts(tx: Tx, userId: string, by: { reason: "adjustment"; actorId: string } | { reason: "cashout_hold"; cashoutId: string }): Promise<void> {
+ *  Counted over everything that ever left, so many small steps take no more than one big one. A cash-out only holds it: releaseHold gives it back.
+ *  Refused only when the purchase of this very step has its gift in an open job; `lotId`: the purchase the office refunds. */
+export async function takeGifts(tx: Tx, userId: string, by: { reason: "adjustment"; actorId?: string } | { reason: "cashout_hold"; cashoutId: string }, lotId?: string): Promise<void> {
   const lots = await tx.creditLot.findMany({ where: { userId }, orderBy: [{ expiresAt: "asc" }, { createdAt: "asc" }] });
   const gifts = lots.filter((l) => l.giftPaymentId);
   if (!gifts.length) return;
@@ -102,7 +105,8 @@ export async function takeGifts(tx: Tx, userId: string, by: { reason: "adjustmen
     const taken = -mine.filter((e) => e.change < 0 && e.reason === "adjustment").reduce((n, e) => n + e.change, 0) - sum(gift, "cashout_hold", "cashout_release");
     let due = Math.ceil(gift.credits * Math.min(gone, bought.credits) / bought.credits) - taken;
     const left = lots.map((lot) => ({ lot, left: mine.filter((e) => e.lotId === lot.id).reduce((n, e) => n + e.change, 0) })).filter((x) => x.left > 0);
-    if (due > left.reduce((n, x) => n + x.left, 0) && await tx.quote.count({ where: { id: { in: mine.flatMap((e) => e.reason === "job_hold" && e.quoteId ? [e.quoteId] : []) }, status: { in: ["accepted", "done"] } } })) throw new ConflictException("GIFT_IN_JOB"); // it may come back when that job ends
+    const now = lotId ? lotId === bought.id : by.reason === "cashout_hold" && entries.some((e) => e.cashoutId === by.cashoutId && first.get(e.lotId)?.id === bought.id);
+    if (now && due > left.reduce((n, x) => n + x.left, 0) && await tx.quote.count({ where: { id: { in: mine.flatMap((e) => e.reason === "job_hold" && e.quoteId ? [e.quoteId] : []) }, status: { in: ["accepted", "done"] } } })) throw new ConflictException("GIFT_IN_JOB"); // it may come back when that job ends
     for (const x of left) {
       const take = Math.min(x.left, due);
       if (take <= 0) break;
@@ -206,4 +210,9 @@ export async function refundQuote(tx: Tx, quoteId: string, actorId: string | nul
     const paid = isPaid(h.lot);
     await addLot(tx, { userId: h.userId, source: paid ? "refund" : "goodwill", credits: -h.change, tomanPerCredit: paid ? h.lot.tomanPerCredit : 0, actorId: actorId ?? undefined, reason: "adjustment", quoteId: uncovered.get(h.lotId) ?? quoteId });
   }
+  const userId = holds[0]?.userId;
+  if (!userId) return;
+  // a gift that comes back after its purchase left as money goes after it: with the cash-out that is still open, or for good
+  const open = await tx.cashout.findFirst({ where: { userId, status: { in: [...OPEN_CASHOUT] } }, select: { id: true } });
+  await takeGifts(tx, userId, open ? { reason: "cashout_hold", cashoutId: open.id } : { reason: "adjustment", actorId: actorId ?? undefined });
 }

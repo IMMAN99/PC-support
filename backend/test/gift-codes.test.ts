@@ -9,7 +9,7 @@ import { adminWithTotp } from "./helpers.js";
 import { changeNumber } from "../src/auth/number-change.js";
 import { setOwner } from "../src/cli/owner.js";
 import { giftFor, percentLimit } from "../src/codes/codes.js";
-import { balanceOf, holdForQuote, lockUser, refundQuote, releaseQuote } from "../src/credits/ledger.js";
+import { addLot, balanceOf, holdForQuote, lockUser, refundQuote, releaseQuote } from "../src/credits/ledger.js";
 import { type FakeGateway, fakeGateway, useGateway } from "../src/payments/gateway.js";
 import { settlePayment, sweepPending } from "../src/payments/settle.js";
 import { addDays, tehranAt, tehranIso } from "../src/reservations/office-days.js";
@@ -357,6 +357,50 @@ describe("gift codes", () => {
         await giveBack(await job(c, 162));
         assert.equal((await cashOut(c, 150)).status, 201);
         assert.equal(await free(c), 0);
+      });
+      it("credit from a job paid straight to its technician, of the same size and price, doesn't hide the purchase", async () => {
+        const c = await customerAgent(app), tech = await staff(app, `gc-direct${++n}@example.test`, []);
+        const r = await prisma.serviceRequest.create({ data: { code: `GC${randomUUID().slice(0, 6)}`, type: "remote", category: "x", description: "x", customerId: c.userId } });
+        const direct = (await prisma.quote.create({ data: { requestId: r.id, kind: "job", customerId: c.userId, technicianId: tech.id, listCredits: 60, credits: 60, status: "charged", payMethod: "direct", creditToman: 7000, tomanValue: 420_000, refundedAt: new Date() } })).id;
+        await prisma.$transaction((tx) => addLot(tx, { userId: c.userId, source: "refund", credits: 60, tomanPerCredit: 7000, reason: "adjustment", quoteId: direct }));
+        await prisma.techWalletEntry.create({ data: { technicianId: tech.id, quoteId: direct, change: -420_000, reason: "dispute_refund" } });
+        await paid(c, 60, (await running()).code);
+        await giveBack(await job(c, 120));
+        assert.equal((await balanceOf(c.userId)).cashable, 60, "the direct one isn't covered yet");
+        assert.equal((await cashOut(c, 60)).status, 201);
+        assert.equal(await free(c), 60, "the 12 went with the purchase");
+      });
+      it("a gift that comes back after its money has left goes too; back again if the open cash-out is cancelled", async () => {
+        for (const open of [true, false]) {
+          const c = await customerAgent(app); await paid(c, 60, (await running()).code);
+          const first = await job(c, 60), second = await job(c, 12);
+          await prisma.quote.update({ where: { id: second }, data: { status: "charged" } });
+          await giveBack(first);
+          const r = await cashOut(c, 60);
+          if (!open) await prisma.cashout.update({ where: { id: r.body.id }, data: { status: "paid" } });
+          await giveBack(second);
+          assert.equal(await free(c), 0, String(open));
+          if (open) { await post(c.agent, `/api/customer/cashouts/${r.body.id}/cancel`); assert.equal(await free(c), 72); }
+        }
+      });
+      it("a cancelled cash-out doesn't count for the next one", async () => {
+        const c = await customerAgent(app); await paid(c, 60, (await running()).code);
+        await giveBack(await job(c, 60));
+        const a = await cashOut(c, 30); await post(c.agent, `/api/customer/cashouts/${a.body.id}/cancel`);
+        assert.equal((await cashOut(c, 30)).status, 201);
+        assert.equal(await free(c), 36, "30 left, and 6 of the 12");
+      });
+      it("a gift held for a job doesn't stop the cash-out of another purchase", async () => {
+        const c = await customerAgent(app); await paid(c, 90); await giveBack(await job(c, 90));
+        await prisma.creditLot.updateMany({ where: { userId: c.userId, source: "refund" }, data: { expiresAt: new Date(Date.now() + 500 * 86_400_000) } }); // spent last
+        await paid(c, 60, (await running()).code);
+        const first = await job(c, 60), second = await job(c, 12);
+        await prisma.quote.update({ where: { id: second }, data: { status: "charged" } });
+        await giveBack(first);
+        assert.equal((await cashOut(c, 60)).status, 201); // this purchase's: the oldest cashable goes first
+        await prisma.cashout.updateMany({ where: { userId: c.userId }, data: { status: "paid" } });
+        await prisma.quote.update({ where: { id: second }, data: { status: "accepted" } }); // its gift is in an open job
+        assert.equal((await cashOut(c, 90)).status, 201);
       });
       it("a gift held for a job: the cash-out waits, as long as that job is open", async () => {
         const c = await customerAgent(app); await paid(c, 60, (await running()).code);
