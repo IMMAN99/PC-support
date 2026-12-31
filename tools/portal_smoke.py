@@ -37,6 +37,11 @@ def make_admin(email: str):
     subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT / "backend", check=True,
                    env={**os.environ, "SMOKE_EMAIL": email, "SMOKE_PASSWORD": PASSWORD})
 
+def start_code(code: str):
+    """The second person of a gift code: whoever made it can't start it, and this run has one admin."""
+    script = ("import {prisma} from './dist/prisma.js'; await prisma.giftCode.update({where:{code:process.env.SMOKE_CODE},data:{startedAt:new Date(),startedBy:'smoke'}}); await prisma.$disconnect();")
+    subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT / "backend", check=True, env={**os.environ, "SMOKE_CODE": code})
+
 def newest_code(recipient: str) -> str:
     """The 6-digit code from the development outbox: the person has no page that shows it before the admin signs in. A mail goes out just after the reply, so it waits."""
     script = ("import {prisma} from './dist/prisma.js'; let m; for (let i = 0; i < 40 && !m; i++) { m = await prisma.devOutbox.findFirst({where: {recipient: process.env.SMOKE_TO},"
@@ -486,6 +491,25 @@ def main():
         expect(dispute).to_have_count(0)   # the list shows the open ones
         cust.reload()
         expect(cust.locator(".tile", has_text="اعتبار قابل استفاده")).to_contain_text("۶۰")   # the charge came back
+
+        # ---- a gift code: made here, started by somebody else, 20% more for the same price
+        gift = "SM" + str(int(time.time()))[-8:]
+        admin.goto(f"{PORTAL}/dashboard/office/codes")
+        today = admin.evaluate("new Date().toLocaleDateString('fa-IR-u-nu-latn', {timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit'})")
+        for label, value in (("کد (", gift), ("نام", "آزمایش"), ("درصد اعتبار بیشتر", "۲۰"), ("بیشترین اعتبار هدیه", "۱۰۰"), ("تعداد استفاده", "۵"), ("از روز", today), ("تا پایان روز", today)):
+            admin.locator("form").get_by_label(label).fill(value)
+        admin.get_by_role("button", name="ساخت کد").click()
+        expect(admin.get_by_text("حالا باید همکار دیگری شروعش کند.")).to_be_visible()
+        shot(admin, "09d-admin-codes")
+        start_code(gift)
+        cust.goto(f"{PORTAL}/dashboard/my/credits?code={gift.lower()}")
+        pack = cust.locator("#buy-credit .credit-packs li").first
+        expect(pack).to_contain_text("+۱۲ اعتبار هدیه با این کد")
+        shot(cust, "09e-customer-code")
+        pack.get_by_role("button", name="پرداخت با زرین‌پال").click()
+        cust.get_by_role("link", name="پرداخت موفق").click()
+        expect(cust.get_by_text("پرداخت انجام شد؛ ۶۰ اعتبار خریدی و ۱۲ اعتبار هدیه گرفتی.")).to_be_visible()
+        expect(cust.locator(".tile", has_text="اعتبار قابل استفاده")).to_contain_text("۱۳۲")
 
         cust.goto(f"{PORTAL}/dashboard/my/info")
         cust.get_by_label("نام دستگاه").fill("لپ‌تاپ کار")
