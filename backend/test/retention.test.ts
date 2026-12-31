@@ -302,6 +302,7 @@ describe("retention: abandoned applications, deleted customers' open requests, e
 
   it("deleted_customer_assigned_request_cancelled", async () => {
     const c = await customerAgent(app);
+    await prisma.user.create({ data: { id: "tech-1", name: "Tech One", email: "tech-1@example.test", role: "technician" } }); // taking a request asks for an account that works here
     const held = await mkRequest(c.userId, "assigned", "tech-1");
     const other = await mkRequest((await customerAgent(app)).userId, "new");
     await assert.rejects(claim(other.id, { kind: "technician", id: "tech-1" }), /ONE_ACTIVE_ONLY/);
