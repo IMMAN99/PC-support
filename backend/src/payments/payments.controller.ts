@@ -6,6 +6,8 @@ import { readSettings } from "../policy/load.js";
 import { prisma } from "../prisma.js";
 import { balanceOf, lockUser } from "../credits/ledger.js";
 import { assertShown, creditToman, planPrice, PLANS, priceFor, type PlanKey } from "../credits/pricing.js";
+import { assertFree, runningCode, takeCode } from "../codes/codes.js";
+import { onceKey } from "../jobs/jobs.js";
 import { upgradeQueued } from "../plans/plans.js";
 import { shebaLast4 } from "../credits/sheba.js";
 import { CustomerGuard } from "../customers/customer.guard.js";
@@ -20,7 +22,7 @@ const DAY_MS = 86_400_000;
 export class CustomerPaymentsController {
   @Post("payments")
   @HttpCode(201)
-  async start(@Session() s: UserSession, @Body() b: { credits?: unknown; plan?: unknown; amountToman?: unknown }) {
+  async start(@Session() s: UserSession, @Body() b: { credits?: unknown; plan?: unknown; amountToman?: unknown; code?: unknown; giftCredits?: unknown }) {
     const userId = s.user.id;
     const isPlan = b?.plan !== undefined;
     if (isPlan === (b?.credits !== undefined)) throw new BadRequestException("CREDITS_OUT_OF_RANGE"); // exactly one of the two
@@ -32,7 +34,9 @@ export class CustomerPaymentsController {
     const { amountToman, offPercent } = plan ? { amountToman: planPrice(plan, toman), offPercent: PLANS[plan].off } : priceFor(credits, toman);
     assertShown(b.amountToman, amountToman);
     const phone = (await prisma.user.findUnique({ where: { id: userId }, select: { phoneNumber: true } }))?.phoneNumber;
+    if (plan && b.code !== undefined) throw new BadRequestException("CODE_NOT_FOR_PLANS");
     if (!phone) throw new ForbiddenException("PHONE_NEEDED"); // same rule as sending a request: credits they couldn't use otherwise
+    const code = b.code === undefined ? null : await runningCode(b.code, userId), phoneKey = code ? onceKey(phone) : null;
     // checks and create under the customer lock, so a double click can't make two plan payments
     const p = await prisma.$transaction(async (tx) => {
       await lockUser(tx, userId);
@@ -43,7 +47,8 @@ export class CustomerPaymentsController {
       }
       if (await tx.payment.count({ where: { userId, status: "pending" } }) >= config.paymentsPendingPerCustomer) throw new HttpException("TOO_MANY_PENDING", 429);
       if (await tx.payment.count({ where: { userId, createdAt: { gte: new Date(Date.now() - DAY_MS) } } }) >= config.paymentsPerCustomerPerDay) throw new HttpException("TOO_MANY_PAYMENTS", 429);
-      return tx.payment.create({ data: { userId, credits, amountToman, offPercent, plan, gateway: config.paymentGateway } });
+      const giftCredits = code ? await takeCode(tx, code, phoneKey!, credits, b.giftCredits) : 0;
+      return tx.payment.create({ data: { userId, credits, amountToman, offPercent, plan, gateway: config.paymentGateway, giftCodeId: code?.id, giftCredits, phoneKey } });
     });
     try {
       const { authority, redirectUrl } = await gateway().request({ amountToman, description: plan ? `خرید طرح ${plan === "home" ? "خانگی" : "دفتر"} پشتیبان پی‌سی` : `خرید ${credits} اعتبار پشتیبان پی‌سی`,
@@ -56,6 +61,16 @@ export class CustomerPaymentsController {
     }
   }
 
+  /** What a code gives, before anything is bought. */
+  @Post("codes/check")
+  @HttpCode(200)
+  async check(@Session() s: UserSession, @Body() b: { code?: unknown }) {
+    const c = await runningCode(b?.code, s.user.id), phone = (await prisma.user.findUnique({ where: { id: s.user.id }, select: { phoneNumber: true } }))?.phoneNumber;
+    if (!phone) throw new ForbiddenException("PHONE_NEEDED");
+    await assertFree(prisma, c, onceKey(phone));
+    return { code: c.code, percent: c.percent, maxGift: c.maxGift, minCredits: Math.max(c.minCredits, Math.ceil(100 / c.percent)) };
+  }
+
   @Get("credits")
   async credits(@Session() s: UserSession) {
     const userId = s.user.id;
@@ -63,7 +78,7 @@ export class CustomerPaymentsController {
       balanceOf(userId),
       readSettings(),
       prisma.ledgerEntry.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 100, select: { createdAt: true, change: true, reason: true, note: true, quoteId: true, lot: { select: { source: true, adjustmentId: true } } } }),
-      prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true, plan: true } }),
+      prisma.payment.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 50, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true, plan: true, giftCredits: true } }),
       prisma.cashout.findMany({ where: { userId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, credits: true, amountToman: true, status: true, createdAt: true, sheba: true } }),
     ]);
     const quotes = await prisma.quote.findMany({ where: { id: { in: history.map((h) => h.quoteId).filter((x): x is string => !!x) } }, select: { id: true, payMethod: true, request: { select: { code: true } } } });

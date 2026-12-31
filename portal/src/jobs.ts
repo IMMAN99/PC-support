@@ -13,13 +13,13 @@ export const DEPARTMENTS: { id: string; name: string; jobs: [job: string, text: 
     ["disputes.view", "دیدن اعتراض‌ها"], ["disputes.decide", "تصمیم دربارهٔ اعتراض", ["disputes.view"]], ["prices.edit", "تغییر قیمت‌ها", ["jobs.view"]], ["debts.record", "ثبت پرداخت بدهی", ["wallets.view"]],
     ["adjustments.prepare", "آماده‌کردن اصلاح اعتبار", ["balances.view"]], ["adjustments.approve", "تأیید اصلاح اعتبار", ["balances.view"]],
     ["cashouts.view", "دیدن برداشت مشتری‌ها"], ["cashouts.prepare", "آماده‌کردن برداشت مشتری", ["cashouts.view"]], ["cashouts.approve", "تأیید برداشت مشتری", ["cashouts.view"]], ["cashouts.mark_paid", "ثبت واریز به مشتری", ["cashouts.view"]],
-    ["payouts.view", "دیدن برداشت کارشناس‌ها"], ["payouts.prepare", "آماده‌کردن برداشت کارشناس", ["payouts.view"]], ["payouts.approve", "تأیید برداشت کارشناس", ["payouts.view"]], ["payouts.mark_paid", "ثبت واریز به کارشناس", ["payouts.view"]]] },
-  { id: "growth", name: "رشد", jobs: [["stats.view", "دیدن آمار درخواست‌ها"]] },
+    ["payouts.view", "دیدن برداشت کارشناس‌ها"], ["payouts.prepare", "آماده‌کردن برداشت کارشناس", ["payouts.view"]], ["payouts.approve", "تأیید برداشت کارشناس", ["payouts.view"]], ["payouts.mark_paid", "ثبت واریز به کارشناس", ["payouts.view"]], ["codes.start", "شروع کد هدیه"]] },
+  { id: "growth", name: "رشد", jobs: [["stats.view", "دیدن آمار درخواست‌ها"], ["codes.prepare", "ساخت کد هدیه"]] },
   { id: "technical", name: "فنی", jobs: [["audit.read", "گزارش فعالیت"], ["people.search", "پیدا کردن افراد در گزارش فعالیت", ["audit.read"]], ["search.stats", "آمار جستجو (هنوز صفحه ندارد)"], ["outbox.read", "پیام‌های آزمایشی (فقط نسخهٔ توسعه)"]] },
 ];
 
 /** Two steps of one payment: the second checks the first. */
-const CHECKS = [["adjustments.prepare", "adjustments.approve"], ["cashouts.prepare", "cashouts.approve"], ["cashouts.approve", "cashouts.mark_paid"], ["payouts.prepare", "payouts.approve"], ["payouts.approve", "payouts.mark_paid"]];
+const CHECKS = [["adjustments.prepare", "adjustments.approve"], ["cashouts.prepare", "cashouts.approve"], ["cashouts.approve", "cashouts.mark_paid"], ["payouts.prepare", "payouts.approve"], ["payouts.approve", "payouts.mark_paid"], ["codes.prepare", "codes.start"]];
 export const checksThemselves = (jobs: readonly string[]) => CHECKS.some(([a, b]) => jobs.includes(a) && jobs.includes(b));
 
 /** One line per department for a person's own page. */

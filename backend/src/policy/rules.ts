@@ -17,6 +17,7 @@ export const ACTIONS = [
   "cashouts.view", "cashouts.prepare", "cashouts.approve", "cashouts.mark_paid",
   "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record", "subscriptions.view",
   "wallets.view", "payouts.view", "payouts.prepare", "payouts.approve", "payouts.mark_paid",
+  "codes.view", "codes.prepare", "codes.start",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -39,7 +40,7 @@ export const RULES: readonly Rule[] = [
 
   // Owner, 2026-12-23. An MD is left out while no MD has a confirmed number: with the SMS service down, nobody could open the panel to repair it.
   { name: "number-not-confirmed", effect: "deny", actions: "*", reason: "staff work only with a confirmed mobile number", when: numberNeeded },
-  { name: "money-prepare-approve", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "cashouts.mark_paid", "payouts.approve", "payouts.mark_paid"],
+  { name: "money-prepare-approve", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "cashouts.mark_paid", "payouts.approve", "payouts.mark_paid", "codes.start"],
     reason: "the person who prepared or approved this can't take its next step",
     when: (c) => (c.action === "cashouts.mark_paid" || c.action === "payouts.mark_paid" ? c.record?.approvedBy : c.record?.preparedBy) === c.person.id },
   { name: "over-limit-needs-md", effect: "deny", actions: ["adjustments.approve", "cashouts.approve", "payouts.approve", "disputes.decide"], reason: "above the limit only the MD approves",

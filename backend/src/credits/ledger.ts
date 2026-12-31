@@ -52,9 +52,9 @@ export async function balanceOf(userId: string, db: Tx | typeof prisma = prisma)
 }
 
 export async function addLot(tx: Tx, l: { userId: string; source: LotSource; credits: number; tomanPerCredit: number; paymentId?: string;
-  adjustmentId?: string; actorId?: string; reason: LedgerReason; expiresAt?: Date; quoteId?: string }): Promise<CreditLot> {
+  adjustmentId?: string; actorId?: string; reason: LedgerReason; expiresAt?: Date; quoteId?: string; giftPaymentId?: string }): Promise<CreditLot> {
   const lot = await tx.creditLot.create({ data: { userId: l.userId, source: l.source, credits: l.credits, tomanPerCredit: l.tomanPerCredit,
-    expiresAt: l.expiresAt ?? new Date(Date.now() + YEAR_MS), paymentId: l.paymentId, adjustmentId: l.adjustmentId } });
+    expiresAt: l.expiresAt ?? new Date(Date.now() + YEAR_MS), paymentId: l.paymentId, adjustmentId: l.adjustmentId, giftPaymentId: l.giftPaymentId } });
   await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: lot.id, change: l.credits, reason: l.reason, actorId: l.actorId, quoteId: l.quoteId } });
   return lot;
 }
@@ -65,6 +65,20 @@ export async function takeBack(tx: Tx, l: { userId: string; lotId: string; credi
   const [left] = await remaining(tx, { id: l.lotId, userId: l.userId });
   if (!left || left.left < l.credits) throw new ConflictException("LOT_ALREADY_SPENT");
   await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: l.lotId, change: -l.credits, reason: "adjustment", actorId: l.actorId, note: l.note } });
+}
+
+/** A purchase went back to the customer as money, in part or in full (its refunds are approved already): the same part of the gift that came with it goes, as far as it isn't spent.
+ *  Counted over all its refunds, so many small ones take no more than one big one. */
+export async function takeGift(tx: Tx, l: { userId: string; lotId: string; actorId: string }): Promise<void> {
+  const bought = await tx.creditLot.findUniqueOrThrow({ where: { id: l.lotId }, select: { credits: true, paymentId: true } });
+  const gift = bought.paymentId ? await tx.creditLot.findUnique({ where: { giftPaymentId: bought.paymentId }, include: { entries: { select: { change: true, reason: true, quoteId: true } } } }) : null;
+  if (!gift) return;
+  const refunded = (await tx.creditAdjustment.aggregate({ where: { sourceLotId: l.lotId, kind: "refund", status: "approved" }, _sum: { credits: true } }))._sum.credits ?? 0;
+  const taken = -gift.entries.filter((e) => e.reason === "adjustment" && e.change < 0).reduce((n, e) => n + e.change, 0), left = gift.entries.reduce((n, e) => n + e.change, 0);
+  const due = Math.ceil(gift.credits * refunded / bought.credits) - taken;
+  if (due > left && await tx.quote.count({ where: { id: { in: gift.entries.flatMap((e) => e.reason === "job_hold" && e.quoteId ? [e.quoteId] : []) }, status: { in: ["accepted", "done"] } } })) throw new ConflictException("GIFT_IN_JOB"); // it may come back when that job ends
+  const change = Math.min(due, left);
+  if (change > 0) await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: gift.id, change: -change, reason: "adjustment", actorId: l.actorId, note: "هدیهٔ خریدی که برگشت" } });
 }
 
 /** Holds `credits` of cashable credit for a cash-out, oldest expiry first; the cash-out pays what was paid for those lots. */

@@ -46,8 +46,7 @@ describe("admin phone menu", () => {
     expect(menuBtn).toHaveAttribute("aria-expanded", "true");
     const menu = document.getElementById("adminMenu")!;
     expect(menu).not.toHaveAttribute("hidden");
-    const link = [...menu.querySelectorAll("a")].find((a) => a.textContent === "گزارش فعالیت")!;
-    expect(link).toBeTruthy();
+    const link = await waitFor(() => { const a = [...menu.querySelectorAll("a")].find((a) => a.textContent === "گزارش فعالیت"); expect(a).toBeTruthy(); return a!; }); // office links come with the permissions
     await act(async () => { fireEvent.click(link); });
     await waitFor(() => expect(menuBtn).toHaveAttribute("aria-expanded", "false"));
     expect(menu).toHaveAttribute("hidden");

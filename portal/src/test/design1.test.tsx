@@ -107,8 +107,8 @@ describe("phone menu (DES-33)", () => {
     show("/dashboard/office/requests");
     fireEvent.click(await screen.findByRole("button", { name: "منو" }));
     const menu = document.getElementById("adminMenu")!;
-    expect([...menu.querySelectorAll("details > summary")].map((g) => g.firstChild!.textContent)).toEqual(["حساب من", "کار", "مالی", "افراد", "سیستم"]);
-    expect(menu.querySelectorAll("a")).toHaveLength(25);
+    expect([...menu.querySelectorAll("details > summary")].map((g) => g.firstChild!.textContent)).toEqual(["حساب من", "کار", "مالی", "رشد", "افراد", "سیستم"]);
+    expect(menu.querySelectorAll("a")).toHaveLength(26);
     await waitFor(() => expect(menu.querySelector(".menu-count")).toHaveTextContent("۳"));
     expect(menu.querySelector("a.active")).toHaveTextContent("درخواست‌های مشتری");
     expect(menu.lastElementChild).toHaveTextContent("خروج");

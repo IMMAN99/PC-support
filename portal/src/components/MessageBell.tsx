@@ -30,6 +30,7 @@ export const MESSAGE_TEXT: Record<string, string | ((m: Message) => string)> = {
   payout_approve: "برداشت کارشناس منتظر تأیید است",
   payout_pay: "برداشت کارشناس آمادهٔ پرداخت است",
   adjustment_approve: "اصلاح اعتبار منتظر تأیید است",
+  code_start: "کد هدیهٔ تازه منتظر شروع است",
   dispute_decide: "اعتراض مشتری منتظر تصمیم است",
   owner_skipped: "یک مالک قانون ایمنی را رد کرد",
   leave_asked: "درخواست مرخصی منتظر تصمیم است",

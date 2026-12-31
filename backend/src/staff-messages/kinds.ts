@@ -60,6 +60,8 @@ export const KINDS = {
   payout_pay: payout("approved", "payouts.mark_paid"),
   adjustment_approve: { needs: "adjustments.approve", link: page("/dashboard/office/adjustments"),
     waits: async (db, t) => ids(await db.creditAdjustment.findMany({ where: { id: { in: t }, status: "prepared" }, select: { id: true } })) },
+  code_start: { needs: "codes.start", link: page("/dashboard/office/codes"),
+    waits: async (db, t) => ids(await db.giftCode.findMany({ where: { id: { in: t }, startedAt: null, stoppedAt: null, endsAt: { gt: new Date() } }, select: { id: true } })) },
   dispute_decide: { needs: "disputes.decide", link: page("/dashboard/office/disputes"),
     waits: async (db, t) => ids(await db.dispute.findMany({ where: { id: { in: t }, status: "open" }, select: { id: true } })) },
   owner_skipped: { needs: "audit.read", link: page("/dashboard/office/audit") },

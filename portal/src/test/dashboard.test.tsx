@@ -136,7 +136,7 @@ describe("a page opens only for those who may", () => {
 describe("every job of the server × every office page", () => {
   const pages = OFFICE.flatMap(([, p]) => p);
   it("reads the jobs and actions from the server's files", () => {
-    expect(Object.keys(GRANTS)).toHaveLength(1 + 38 + 5);
+    expect(Object.keys(GRANTS)).toHaveLength(1 + 40 + 5);
     for (const [path, , needs] of pages) for (const a of needs) expect(ACTIONS, path).toContain(a);
   });
   it.each(Object.keys(GRANTS))("%s: a link for each page that opens, «دسترسی نداری» for the others", async (role) => {

@@ -1,4 +1,5 @@
 import { prisma } from "../prisma.js";
+import { lockNumber } from "../codes/codes.js";
 import { addLot } from "../credits/ledger.js";
 import { startPlanMonth } from "../plans/plans.js";
 import { gateway } from "./gateway.js";
@@ -27,14 +28,27 @@ export async function settlePayment(paymentId: string, onNotPaid: "failed" | "ex
     return "failed";
   }
   return prisma.$transaction(async (tx) => {
+    // one gift per number and code (design §6 rule 3). A second payment that was paid too still brings its bought credits.
+    let phoneKey = p.giftCredits ? p.phoneKey : null;
+    if (phoneKey) {
+      await lockNumber(tx, phoneKey);
+      const { phoneKey: now } = await tx.payment.findUniqueOrThrow({ where: { id: p.id }, select: { phoneKey: true } }); // the number may have changed while we waited
+      if (now && now !== phoneKey) await lockNumber(tx, phoneKey = now);
+    }
+    const had = !!phoneKey && await tx.payment.count({ where: { id: { not: p.id }, giftCodeId: p.giftCodeId, phoneKey, status: "paid", giftCredits: { gt: 0 } } }) > 0, giftCredits = had ? 0 : p.giftCredits;
     const won = await tx.payment.updateMany({ where: { id: p.id, status: { in: ["pending", "failed", "expired"] } },
-      data: { status: "paid", refId: v.refId, cardPanMasked: v.cardPanMasked ?? null, verifiedAt: new Date() } });
+      data: { status: "paid", giftCredits, refId: v.refId, cardPanMasked: v.cardPanMasked ?? null, verifiedAt: new Date() } });
     if (won.count === 1 && p.userId && p.plan) {
       const m = await startPlanMonth(tx, { userId: p.userId, plan: p.plan, paymentId: p.id, amountToman: p.amountToman });
       await tx.auditLog.create({ data: { action: "plan.month_started", actorId: p.userId, target: m.id, details: { plan: m.plan, startsAt: m.startsAt.toISOString(), paymentId: p.id } } });
     } else if (won.count === 1 && p.userId) {
-      await addLot(tx, { userId: p.userId, source: "purchase", credits: p.credits, tomanPerCredit: Math.floor(p.amountToman / p.credits),
+      const lot = await addLot(tx, { userId: p.userId, source: "purchase", credits: p.credits, tomanPerCredit: Math.floor(p.amountToman / p.credits),
         paymentId: p.id, reason: "purchase" });
+      if (giftCredits > 0) {
+        // a minute longer than the bought credits, so those are spent first: as long as they can be refunded, their part of the gift is still there
+        await addLot(tx, { userId: p.userId, source: "goodwill", credits: giftCredits, tomanPerCredit: 0, giftPaymentId: p.id, reason: "purchase", expiresAt: new Date(lot.expiresAt.getTime() + 60_000) });
+        await tx.auditLog.create({ data: { action: "code.used", actorId: p.userId, target: p.giftCodeId, details: { paymentId: p.id, credits: p.credits, giftCredits } } });
+      }
     }
     return "paid" as const;
   });
@@ -49,5 +63,7 @@ export async function sweepPending(now: Date, withFailed = true): Promise<number
   ] }, select: { id: true, status: true } });
   let paid = 0;
   for (const { id, status } of due) if ((await settlePayment(id, "expired", status !== "pending")) === "paid") paid++;
+  // a purchase that never happened doesn't keep the number's hash once nobody asks the gateway about it any more
+  await prisma.payment.updateMany({ where: { phoneKey: { not: null }, status: { in: ["created", "failed", "expired"] }, createdAt: { lte: new Date(now.getTime() - RECHECK_MS) } }, data: { phoneKey: null } });
   return paid;
 }

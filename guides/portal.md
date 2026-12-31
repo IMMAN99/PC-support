@@ -117,7 +117,8 @@ Locally purchases go through a fake gateway page (`PAYMENT_GATEWAY=fake`, the de
 3. **A technician visit:** booking a visit from the website holds 50 credits (not enough credit refuses the booking). The technician presses «کارشناس رسید» or «مشتری نبود» (the fee is kept). On site the customer can pay with credits or «پرداخت مستقیم به کارشناس»; paid directly, the technician owes 15% («بدهی به شرکت» on their home page).
 4. **Disputes:** the customer has 48 hours after being told to press «اعتراض» on a service (and for one paid directly that ended «انجام نشد» or cancelled). Whoever has the job «تصمیم دربارهٔ اعتراض» decides on «اعتراض‌ها»; approval gives the credits back, or a refund the customer can cash out.
 5. **Cash-out:** refunded credit can be cashed out to a Sheba number on «اعتبار من»; one person prepares, another approves, and whoever approved doesn't record the bank transfer.
-6. **Finance pages:** «مالی» in the admin menu (each page only for those who have its job): پرداخت‌ها، اعتبار مشتری‌ها، اصلاح اعتبار، برداشت‌ها، فهرست قیمت، اعتراض‌ها، کارهای پرداخت‌شده، بدهی کارشناس‌ها.
+6. **A gift code:** somebody with «ساخت کد هدیه» (growth) makes it on «کدها»; somebody else with «شروع کد هدیه» (finance) starts it. A customer types it above the packs on «اعتبار من», or opens `/dashboard/my/credits?code=THECODE`, sees the extra credits beside each pack and pays the same price. One use per mobile number; monthly plans don't take codes.
+7. **Finance pages:** «مالی» in the admin menu (each page only for those who have its job): پرداخت‌ها، اعتبار مشتری‌ها، اصلاح اعتبار، برداشت‌ها، فهرست قیمت، اعتراض‌ها، کارهای پرداخت‌شده، بدهی کارشناس‌ها.
 
 The numbers (visit fee, 48 hours, 50%, 15%, cash-out limit) are settings in the policy settings table.
 
