@@ -5,12 +5,16 @@ import { App } from "../App";
 import { SessionProvider } from "../session";
 import { ErrorNote } from "../components/ui";
 import { ApiError } from "../api";
+import { errorText } from "../fa";
 
 const ME = { id: "a1", email: "admin@example.test", name: "مدیر", role: "admin", isSenior: false, twoFactorEnabled: true };
 const ALL = ["requests.view_all", "requests.work", "requests.assign", "requests.cancel", "applications.view", "applications.decide", "documents.view", "people.search",
   "technicians.senior_set", "staff.manage_admins", "staff.grant_role", "settings.edit", "leave.view", "leave.decide", "change_requests.view",
   "change_requests.decide", "audit.read", "search.stats", "outbox.read"];
 
+/** What the server says to «افزودن مدیر». */
+let answer: [number, unknown] = [201, {}];
+let staffRows: object[] = [];
 let calls: { url: string; method: string; body?: unknown }[] = [];
 function serve(perms: { admin: boolean; jobs: string[]; actions: string[] }) {
   calls = [];
@@ -22,6 +26,7 @@ function serve(perms: { admin: boolean; jobs: string[]; actions: string[] }) {
     if (u.endsWith("/api/me")) return json(ME);
     if (u.endsWith("/api/me/permissions")) return json(perms);
     if (u.endsWith("/api/presence/me")) return json({ available: false, onLeaveUntil: null });
+    if (u.endsWith("/api/admin/admins")) return method === "POST" ? json(answer[1], answer[0]) : json(staffRows);
     return json([]);
   }) as unknown as typeof fetch;
 }
@@ -72,8 +77,8 @@ describe("«دسترسی‌ها» on «مدیرها»", () => {
     const asked = () => calls.filter((c) => c.url.endsWith("/api/admin/staff")).length;
     await waitFor(() => expect(asked()).toBeGreaterThan(0));
     const before = asked();
-    fireEvent.change(within(card).getByLabelText("نام"), { target: { value: "مدیر تازه" } });
-    fireEvent.change(within(card).getByLabelText("ایمیل"), { target: { value: "new@example.test" } });
+    fireEvent.change(within(card).getByLabelText(/^نام/), { target: { value: "مدیر تازه" } });
+    fireEvent.change(within(card).getByLabelText("ایمیل یا موبایل"), { target: { value: "new@example.test" } });
     fireEvent.click(within(card).getByRole("button", { name: "افزودن" }));
     await within(card).findByRole("status");
     await waitFor(() => expect(asked()).toBe(before + 1));
@@ -103,13 +108,54 @@ describe("policy refusal text", () => {
 describe("adding an admin", () => {
   it("asks for no password; the new admin gets a link by email", async () => {
     serve({ admin: true, jobs: [], actions: ALL });
+    answer = [201, { id: "n1", name: "مدیر تازه", existing: false }];
     show("/dashboard/office/admins");
     const card = (await screen.findByRole("heading", { name: "افزودن مدیر" })).closest("form")!;
     expect(card.querySelector("input[type=password]")).toBeNull();
-    fireEvent.change(within(card).getByLabelText("نام"), { target: { value: "مدیر تازه" } });
-    fireEvent.change(within(card).getByLabelText("ایمیل"), { target: { value: "new@example.test" } });
+    fireEvent.change(within(card).getByLabelText(/^نام/), { target: { value: "مدیر تازه" } });
+    fireEvent.change(within(card).getByLabelText("ایمیل یا موبایل"), { target: { value: "new@example.test" } });
     fireEvent.click(within(card).getByRole("button", { name: "افزودن" }));
     expect(await within(card).findByRole("status")).toHaveTextContent("new@example.test");
     expect(calls.find((c) => c.method === "POST" && c.url.endsWith("/api/admin/admins"))?.body).toEqual({ name: "مدیر تازه", email: "new@example.test" });
+  });
+  const open = async () => {
+    serve({ admin: true, jobs: [], actions: ALL });
+    show("/dashboard/office/admins");
+    const card = (await screen.findByRole("heading", { name: "افزودن مدیر" })).closest("form")!;
+    return { card, send: (who: string) => { fireEvent.change(within(card).getByLabelText("ایمیل یا موبایل"), { target: { value: who } }); fireEvent.click(within(card).getByRole("button", { name: "افزودن" })); } };
+  };
+  it("a customer's number, in Persian digits and without a name: the same account, no word about a password link", async () => {
+    const { card, send } = await open();
+    answer = [201, { id: "c1", name: "سارا احمدی", existing: true }];
+    send(" ۰۹۱۲۳۴۵۶۷۸۹ ");
+    const said = await within(card).findByRole("status");
+    expect(said).toHaveTextContent("سارا احمدی حالا همکار است");
+    expect(said).not.toHaveTextContent("پیوند");
+    expect(calls.find((c) => c.method === "POST" && c.url.endsWith("/api/admin/admins"))?.body).toEqual({ phone: "09123456789" });
+  });
+  it("an incomplete account: says what is missing; the next try takes the old answer away", async () => {
+    const { card, send } = await open();
+    answer = [409, { message: "ACCOUNT_INCOMPLETE", missing: ["account:username", "account:email"] }];
+    send("09123456789");
+    expect(await within(card).findByRole("alert")).toHaveTextContent("«اطلاعات من» این‌ها را اضافه کند: نام کاربری، ایمیل تأییدشده");
+    answer = [201, { id: "c1", name: "سارا احمدی", existing: true }];
+    send("09123456789");
+    await within(card).findByRole("status");
+    expect(within(card).queryByRole("alert")).toBeNull();
+  });
+  it.each(["INVALID_INPUT", "NO_SUCH_NUMBER", "NAME_NEEDED", "TECHNICIAN_ACCOUNT", "APPLICATION_WAITS", "ALREADY_STAFF", "ACCOUNT_BLOCKED"])("%s has a text of its own, inside the form", async (code) => {
+    const { card, send } = await open();
+    answer = [409, { message: code }];
+    send("a@example.test");
+    const text = (await within(card).findByRole("alert")).textContent!;
+    expect(text).not.toBe(errorText("NO_SUCH_CODE", 409));
+    expect(text).not.toContain(code);
+  });
+  it.each([[true, "حساب مشتری، درخواست‌ها و اعتبارش می‌ماند"], [false, "شمارهٔ تأییدشده ندارد"]])("removing somebody (confirmed number: %s): the question says what happens to the account", async (phoneConfirmed, text) => {
+    staffRows = [{ id: "s1", name: "پشتیبان سه", email: "s1@example.test", twoFactorEnabled: true, banned: false, createdAt: "2026-12-01T00:00:00Z", phoneConfirmed }];
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "برداشتن دسترسی" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(text);
+    staffRows = [];
   });
 });

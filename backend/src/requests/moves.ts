@@ -69,6 +69,12 @@ async function load(id: string) {
   return r;
 }
 
+/** Being removed from the office at this moment: this waits for it, and the request doesn't end up with a customer. */
+async function stillWorks(tx: Tx, userId: string): Promise<void> {
+  const [u] = await tx.$queryRaw<{ works: boolean }[]>`SELECT role IN ('admin', 'technician') AND banned IS NOT TRUE AS works FROM "user" WHERE id = ${userId} FOR SHARE`;
+  if (!u?.works) throw new ForbiddenException("TECHNICIANS_ONLY");
+}
+
 /** A-25 + A-26: approved technicians claim `new`; only seniors claim `escalated`. */
 export async function claim(id: string, actor: RequestActor) {
   const r = await load(id);
@@ -76,7 +82,7 @@ export async function claim(id: string, actor: RequestActor) {
   if (r.type === "onsite" && actor.onSite === false) throw new ForbiddenException("ONSITE_NOT_ALLOWED");
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("ALREADY_TAKEN");
   return apply(id, r.status, { assigneeId: null }, { assigneeId: actor.id, claimedAt: new Date(), waitingSince: null },
-    actor.id, "assigned", null, "request.claimed", { before: async (tx) => { await settleUrgentOnClaim(tx, id, actor.id); await debtLimitInTx(tx, actor.id); } }).catch((e) => {
+    actor.id, "assigned", null, "request.claimed", { before: async (tx) => { await stillWorks(tx, actor.id); await settleUrgentOnClaim(tx, id, actor.id); await debtLimitInTx(tx, actor.id); } }).catch((e) => {
       if (e instanceof ConflictException && (e.message === "STATUS_CHANGED")) throw new ConflictException("ALREADY_TAKEN");
       throw e;
     });
@@ -87,7 +93,7 @@ export async function adminAssign(id: string, technicianId: string, adminId: str
   if (r.status !== "new" && r.status !== "escalated") throw new ConflictException("NOT_ASSIGNABLE");
   await assertAssignableTarget(r, technicianId);
   return apply(id, r.status, { assigneeId: null }, { assigneeId: technicianId, claimedAt: new Date(), waitingSince: null },
-    adminId, "assigned", `assigned by admin`, "request.assigned", { before: async (tx) => { await settleUrgentOnClaim(tx, id, technicianId); await debtLimitInTx(tx, technicianId); } });
+    adminId, "assigned", `assigned by admin`, "request.assigned", { before: async (tx) => { await stillWorks(tx, technicianId); await settleUrgentOnClaim(tx, id, technicianId); await debtLimitInTx(tx, technicianId); } });
 }
 
 /** An in-person request that had a time and has none now: the office closed that day, or the customer changed the office visit to a home visit. */
@@ -228,7 +234,7 @@ export async function swapTechnician(id: string, technicianId: string, actorId: 
   // guard on the time too: a visit moved meanwhile was checked against the old technician's diary only
   return tellVisit(await apply(id, r.status, { assigneeId: r.assigneeId, appointmentAt: at }, { assigneeId: technicianId, claimedAt: new Date() }, actorId,
     "appointment_scheduled", "technician changed", "request.technician_swapped",
-    { before: async (tx) => { await debtLimitInTx(tx, technicianId); await assertNoClash(tx, technicianId, at, id); await releaseLiveQuotes(tx, id, ["job"], true); }, details: { from: r.assigneeId, to: technicianId } }));
+    { before: async (tx) => { await stillWorks(tx, technicianId); await debtLimitInTx(tx, technicianId); await assertNoClash(tx, technicianId, at, id); await releaseLiveQuotes(tx, id, ["job"], true); }, details: { from: r.assigneeId, to: technicianId } }));
 }
 
 export async function adminUnassign(id: string, adminId: string) {

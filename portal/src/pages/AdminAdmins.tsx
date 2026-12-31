@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, faDate } from "../api";
+import { api, ApiError, faDate, latinDigits } from "../api";
+import { itemLabel } from "../fa";
 import { usePermissions, useSession } from "../session";
 import { ErrorNote, Icon, useAction, useConfirm } from "../components/ui";
 import { JobsCard } from "../components/JobsCard";
@@ -14,15 +15,19 @@ export function AdminAdmins() {
   const [rows, setRows] = useState<AdminRow[]>([]);
   const act = useAction();
   const { confirm, dialog } = useConfirm();
-  const [f, setF] = useState({ name: "", email: "" });
-  const [sentTo, setSentTo] = useState("");
+  const adding = useAction();
+  const [f, setF] = useState({ name: "", who: "" });
+  const [done, setDone] = useState<{ name: string; existing: boolean; who: string } | null>(null);
   const [added, setAdded] = useState(0);   // the access card asks for the list again after somebody new
   const load = useCallback(() => api<AdminRow[]>("/api/admin/admins").then(setRows).catch(act.setError), []);
   useEffect(() => { void load(); }, [load]);
   async function add(e: FormEvent) {
     e.preventDefault();
-    await act.run(async () => { await api("/api/admin/admins", { method: "POST", json: f }); setF({ name: "", email: "" }); setSentTo(f.email); setAdded((n) => n + 1); await load(); });
+    const who = f.who.trim(), name = f.name.trim(), json = who.includes("@") ? { email: who, ...(name ? { name } : {}) } : { phone: latinDigits(who) };
+    setDone(null);
+    await adding.run(async () => { setDone({ ...await api<{ name: string; existing: boolean }>("/api/admin/admins", { method: "POST", json }), who }); setF({ name: "", who: "" }); setAdded((n) => n + 1); await load(); });
   }
+  const missing = adding.error instanceof ApiError && adding.error.code === "ACCOUNT_INCOMPLETE" ? (adding.error.body as { missing?: string[] }).missing ?? [] : [];
   const atDesk = rows.filter((r) => !r.banned && !r.isOwner && r.id !== me?.id && (!r.isAdmin || me?.isOwner)).map((r) => ({ id: r.id, name: r.name }));
   return (
     <main className="wide">
@@ -34,19 +39,21 @@ export function AdminAdmins() {
           <td data-label="نام" className="user-text">{r.name}{r.isOwner ? " (مالک)" : r.isAdmin ? " (مدیر کل)" : ""}{r.id === me?.id && " (خودت)"}{!r.banned && !r.isOwner && <> <EnterAccount id={r.id} name={r.name} /></>}</td><td data-label="ایمیل" className="mono">{r.email}</td>
           <td data-label="TOTP">{r.twoFactorEnabled ? "فعال" : "فعال نشده"}</td><td data-label="موبایل">{r.phoneConfirmed ? "تأیید شده" : <span title="تا شماره‌اش را تأیید نکند بخش‌های کاری برایش بسته است">شماره تأیید نشده</span>}</td><td data-label="وضعیت">{r.banned ? "غیرفعال" : "فعال"}</td><td data-label="ساخت">{faDate(r.createdAt)}</td>
           <td data-label="">{!r.banned && !r.isOwner && (!r.isAdmin || me?.isOwner) && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={async () => {
-            if (await confirm({ title: `دسترسی مدیر «${r.name}» برداشته و حسابش غیرفعال شود؟`, confirmLabel: "برداشتن دسترسی", destructive: true })) void act.run(async () => { await api(`/api/admin/admins/${r.id}`, { method: "DELETE" }); await load(); });
+            if (await confirm({ title: `دسترسی «${r.name}» برداشته شود؟`, message: `دسترسی کاری‌اش بسته می‌شود و درخواست‌های در دستش به صف برمی‌گردد. ${r.phoneConfirmed ? "حساب مشتری، درخواست‌ها و اعتبارش می‌ماند. اگر در کیف پول کاری‌اش پولی هست، اول خودش برداشت را ثبت کند." : "شمارهٔ تأییدشده ندارد، پس حسابش هم بسته می‌شود."}`, confirmLabel: "برداشتن دسترسی", destructive: true })) void act.run(async () => { await api(`/api/admin/admins/${r.id}`, { method: "DELETE" }); setDone(null); setAdded((n) => n + 1); await load(); });
           }}>برداشتن دسترسی</button>}</td>
         </tr>)}</tbody>
       </table></div>
       <form onSubmit={add} className="card form-card">
         <h2><Icon name="user" />افزودن مدیر</h2>
-        <p className="muted small">پیوند گذاشتن رمز به ایمیل مدیر جدید می‌رود؛ بعد از ورود باید اول ورود دومرحله‌ای را فعال کند. تا وقتی در «دسترسی‌ها» کاری به او ندهی، به هیچ بخشی دسترسی ندارد.</p>
+        <p className="muted small">اگر این شخص حساب مشتری دارد، همان حساب حساب کاری‌اش می‌شود. اگر ندارد، ایمیل و نامش را بنویس تا پیوند گذاشتن رمز برایش برود. تا وقتی در «دسترسی‌ها» کاری به او ندهی، به هیچ بخشی دسترسی ندارد.</p>
         <div className="grid2">
-          <label className="field"><span>نام</span><input type="text" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
-          <label className="field"><span>ایمیل</span><input type="email" dir="ltr" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+          <label className="field"><span>ایمیل یا موبایل</span><input type="text" dir="ltr" autoComplete="off" required maxLength={254} value={f.who} onChange={(e) => setF({ ...f, who: e.target.value })} /></label>
+          <label className="field"><span>نام (فقط اگر حساب ندارد)</span><input type="text" maxLength={100} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
         </div>
-        {sentTo && <div className="note ok" role="status">مدیر اضافه شد. پیوند گذاشتن رمز به {sentTo} فرستاده شد و یک ساعت اعتبار دارد؛ بعد از آن با «رمزم را فراموش کرده‌ام» و کد ایمیلی رمز می‌گذارد.</div>}
-        <button className="btn-primary" disabled={act.busy}>افزودن</button>
+        <ErrorNote error={adding.error} texts={missing.length ? { ACCOUNT_INCOMPLETE: `این حساب کامل نیست. اول خودش در «اطلاعات من» این‌ها را اضافه کند: ${missing.map(itemLabel).join("، ")}` } : undefined} />
+        {done?.existing && <div className="note ok" role="status">{done.name} حالا همکار است؛ همان حساب، با درخواست‌ها و اعتبارش. از همهٔ دستگاه‌ها خارج شد و از این به بعد با رمز و مرحلهٔ دوم وارد می‌شود. در «دسترسی‌ها» کارهایش را مشخص کن.</div>}
+        {done && !done.existing && <div className="note ok" role="status">مدیر اضافه شد. پیوند گذاشتن رمز به {done.who} فرستاده شد و یک ساعت اعتبار دارد؛ بعد از آن با «رمزم را فراموش کرده‌ام» و کد ایمیلی رمز می‌گذارد.</div>}
+        <button className="btn-primary" disabled={adding.busy}>افزودن</button>
       </form>
       {can("accounts.recover") && <><RecoverCode people={atDesk} /><DeskNumber people={atDesk} onDone={() => void load()} /></>}
       {can("staff.grant_role") && <JobsCard key={added} meId={me?.id} owner={!!me?.isOwner} />}

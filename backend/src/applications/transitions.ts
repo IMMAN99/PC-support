@@ -84,6 +84,8 @@ export async function moveApplication(applicationId: string, to: ApplicationStat
   }
 
   return prisma.$transaction(async (tx) => {
+    // becoming office staff at this moment (admin/staff-account.ts): this waits for it
+    if (to === "submitted" && (await tx.$queryRaw<{ role: string }[]>`SELECT role FROM "user" WHERE id = ${app.userId} FOR SHARE`)[0]?.role === "admin") throw new ConflictException("STAFF_ACCOUNT");
     const res = await tx.technicianApplication.updateMany({ where: { id: app.id, status: app.status }, data });
     if (res.count !== 1) throw new ConflictException("STATUS_CHANGED");
     if (to === "approved" && app.status === "under_review") { // the only place that makes a technician

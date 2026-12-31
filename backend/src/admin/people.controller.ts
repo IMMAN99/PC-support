@@ -15,6 +15,9 @@ import { config } from "../config.js";
 import { prisma } from "../prisma.js";
 import { shownName } from "../credits/sheba.js";
 import { releaseHeldWork } from "../applications/transitions.js";
+import { byName, clean } from "../auth/sign-in-try.js";
+import { MOBILE_RE } from "../auth/codes.js";
+import { becomeStaff, leaveStaff } from "./staff-account.js";
 import { createStaff } from "../cli/create-admin.js";
 import { Prisma } from "../generated/prisma/client.js";
 import { searchPage } from "../search/engine.js";
@@ -109,29 +112,37 @@ export class AdminPeopleController {
     return rows.map(({ phoneNumber, phoneNumberVerified, staffRoles, ...u }) => ({ ...u, isAdmin: staffRoles.length > 0, phoneConfirmed: !!phoneNumber && !!phoneNumberVerified })); // the number itself stays here
   }
 
-  /** A-15: adds a staff account without any access. The person sets their own password by email and must confirm their number or set up the app before staff pages open. */
+  /** A-15: adds a staff account without any access. Somebody who is already a customer keeps their account (staff-account.ts); a new person sets
+   *  their own password by email and must confirm their number or set up the app before staff pages open. */
   @Post("admins")
   @Can("staff.manage_admins")
   @HttpCode(201)
-  async addAdmin(@Body() body: { email?: unknown; name?: unknown }, @Req() req: AdminReq) {
-    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  async addAdmin(@Body() body: { email?: unknown; phone?: unknown; name?: unknown }, @Req() req: AdminReq) {
+    const typed = body.phone ?? body.email, who = clean(typed), byPhone = body.phone !== undefined;
+    // `clean` cuts what is too long: a link must not go to the shorter address
+    if (typeof typed !== "string" || typed.trim().length > 254 || (byPhone ? !MOBILE_RE.test(who) : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(who) || who.endsWith("@customer.invalid"))) throw new BadRequestException("INVALID_INPUT");
+    const known = await prisma.user.findFirst({ where: byName(who), select: { id: true } });
+    if (known) return becomeStaff(known.id, req.session.user.id);
+    if (byPhone) throw new NotFoundException("NO_SUCH_NUMBER");
     const name = typeof body.name === "string" ? body.name.trim() : "";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 3) throw new BadRequestException("INVALID_INPUT");
-    if (await prisma.user.findUnique({ where: { email } })) throw new ConflictException("EMAIL_IN_USE");
+    if (name.length < 3 || name.length > 100) throw new BadRequestException("NAME_NEEDED");
     // Nobody knows this password: the new person sets their own through the emailed link (or later through «forgot password»).
-    const id = await createStaff(email, name, randomBytes(32).toString("base64url"), req.session.user.id);
-    await auth.api.requestPasswordReset({ body: { email, redirectTo: `${config.portalUrl}/reset` } });
-    return { id };
+    const id = await createStaff(who, name, randomBytes(32).toString("base64url"), req.session.user.id).catch((e: { body?: { code?: string } }) => {
+      throw e.body?.code === "INVALID_EMAIL" ? new BadRequestException("INVALID_INPUT") : e; // the library is stricter than the line above
+    });
+    await auth.api.requestPasswordReset({ body: { email: who, redirectTo: `${config.portalUrl}/reset` } });
+    return { id, name, existing: false };
   }
 
-  /** Removing staff rights deactivates that account and ends its sessions. Only an owner removes an admin, and the last active account can't be removed. */
+  /** Removing staff rights ends every sign-in; the person stays as a customer (leaveStaff). Only an owner removes an admin, and the last active account can't be removed. */
   @Delete("admins/:userId")
   @Can("staff.manage_admins")
   @HttpCode(204)
   async removeAdmin(@Param("userId") userId: string, @Req() req: AdminReq) {
     const target = await prisma.user.findUnique({ where: { id: userId } });
     if (!target || target.role !== "admin" || target.banned) throw new NotFoundException();
-    await assertCan(req.session.user.id, "staff.manage_admins", { targetOwner: target.isOwner, touchesAdmin: !!await prisma.staffRoleGrant.count({ where: { userId, role: "md" } }) }, skipOf(req), userId);
+    const isMd = async (db: Pick<typeof prisma, "staffRoleGrant">) => !!await db.staffRoleGrant.count({ where: { userId, role: "md" } }), touchesAdmin = await isMd(prisma);
+    await assertCan(req.session.user.id, "staff.manage_admins", { targetOwner: target.isOwner, touchesAdmin }, skipOf(req), userId);
     await prisma.$transaction(async (tx) => {
       // One removal at a time, so two admins removing each other cannot both pass the count (audit C-09).
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('admin_removal'))`;
@@ -139,9 +150,10 @@ export class AdminPeopleController {
       if (active <= 1) throw new ConflictException("LAST_ADMIN");
       // Nor the last admin: nobody else could give jobs or change settings (policy engine). Same lock as access changes.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('staff_roles'))`;
+      if (await isMd(tx) !== touchesAdmin) throw new ConflictException("CHANGED_MEANWHILE"); // made or unmade «مدیر کل» since the rules were asked
       const otherMds = await tx.staffRoleGrant.count({ where: { role: "md", userId: { not: userId }, user: { role: "admin", OR: [{ banned: false }, { banned: null }] } } });
       if (otherMds === 0 && await tx.staffRoleGrant.count({ where: { role: "md", userId } })) throw new ConflictException("LAST_MD");
-      await tx.user.update({ where: { id: userId }, data: { banned: true, banReason: "Admin rights removed" } });
+      if (!await leaveStaff(tx, userId)) throw new NotFoundException();
       await releaseHeldWork(tx, userId, req.session.user.id, "removed", "admin"); // returns held requests to the queue, ends sessions
     });
     await writeAudit({ action: "admin.removed", actorId: req.session.user.id, target: userId });

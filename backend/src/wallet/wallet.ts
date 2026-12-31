@@ -75,6 +75,11 @@ export async function walletOf(db: Tx | typeof prisma, technicianId: string, now
   return { available: total - waiting, waiting, total };
 }
 
+/** Money from work still between the company and this person: a wallet that isn't at zero, or a payout on its way. Without the account nobody would know whose it is. */
+export async function workMoneyOpen(db: Tx | typeof prisma, userId: string): Promise<boolean> {
+  return !!await db.techPayout.count({ where: { technicianId: userId, status: { in: ["requested", "prepared", "approved"] } } }) || (await walletOf(db, userId)).total !== 0;
+}
+
 export async function addWalletLine(tx: Tx, l: { technicianId: string; change: number; reason: WalletReason; quoteId?: string; payoutId?: string;
   availableAt?: Date; bankRef?: string; actorId?: string; note?: string | null }): Promise<void> {
   // an owner inside another account pays nobody (auth/inside.ts); taking an earning back goes with a cancelled request
