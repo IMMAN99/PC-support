@@ -11,12 +11,12 @@ const day = (iso: string) => faDigits(isoToJalali(iso));   // with the year: a c
 const EMPTY = { code: "", name: "", percent: "", maxGift: "", minCredits: "30", maxUses: "", from: "", to: "" };
 const NUMBERS: ["percent" | "maxGift" | "minCredits" | "maxUses", (maxPercent: number) => string][] = [["percent", (p) => `درصد اعتبار بیشتر (۱ تا ${n(p)})`], ["maxGift", () => "بیشترین اعتبار هدیه در هر خرید (۱ تا ۳۰۰)"],
   ["minCredits", () => "کمترین خرید (۳۰ تا ۳٬۰۰۰ اعتبار)"], ["maxUses", () => "تعداد استفاده (۱ تا ۱۰٬۰۰۰)"]];
-const offerOf = (c: Code) => `${n(c.percent)}٪ اعتبار بیشتر، تا ${n(c.maxGift)} اعتبار · خرید از ${n(c.minCredits)} اعتبار · ${n(c.maxUses)} بار · تا پایان ${day(c.lastDay)}`;
+const offerOf = (c: Code) => `${n(c.percent)}٪ اعتبار بیشتر، تا ${n(c.maxGift)} اعتبار · خرید از ${n(c.minCredits)} اعتبار · ${n(c.maxUses)} بار · از ${day(tehranIso(Date.parse(c.startsAt)))} تا پایان ${day(c.lastDay)}`;
 
 export function AdminCodes() {
   const { can } = usePermissions(), { me } = useSession(), { confirm, dialog } = useConfirm();
   const [codes, setCodes] = useState<Code[] | null>(null), [limits, setLimits] = useState<{ maxPercent: number; costPerCredit: number } | null>(null), [error, setError] = useState<unknown>(null);
-  const [f, setF] = useState(EMPTY), [made, setMade] = useState("");
+  const [f, setF] = useState(EMPTY), [made, setMade] = useState(""), [round, setRound] = useState(0);
   const making = useAction(), act = useAction();
   const load = useCallback(() => { api<Code[]>("/api/admin/codes").then(setCodes).catch(setError); }, []);
   useEffect(() => { load(); api<typeof limits>("/api/admin/codes/limits").then(setLimits).catch(setError); }, [load]);
@@ -24,7 +24,7 @@ export function AdminCodes() {
   const make = () => void making.run(async () => {
     setMade("");
     const r = await api<{ code: string }>("/api/admin/codes", { method: "POST", json: { ...f, ...Object.fromEntries(NUMBERS.map(([k]) => [k, Number(f[k])])) } });
-    setF(EMPTY); setMade(r.code); load();
+    setF(EMPTY); setRound(round + 1); setMade(r.code); load();
   });
   const step = (c: Code, path: "start" | "stop") => void act.run(async () => {
     try { await api(`/api/admin/codes/${c.id}/${path}`, { method: "POST", json: {} }); } finally { load(); }
@@ -49,13 +49,13 @@ export function AdminCodes() {
         <label className="field"><span>نام</span><input required maxLength={60} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
         {NUMBERS.map(([k, label]) => <label className="field" key={k}><span>{label(limits?.maxPercent ?? 25)}</span>
           <input inputMode="numeric" required value={faDigits(f[k])} onChange={(e) => setF({ ...f, [k]: latinDigits(e.target.value).replace(/[^\d]/g, "") })} /></label>)}
-        <JalaliDateFilter label="از روز" value={f.from} onChange={(from) => setF((x) => ({ ...x, from }))} />
-        <JalaliDateFilter label="تا پایان روز" value={f.to} onChange={(to) => setF((x) => ({ ...x, to }))} />
+        <JalaliDateFilter key={`from${round}`} strict label="از روز" value={f.from} onChange={(from) => setF((x) => ({ ...x, from }))} />
+        <JalaliDateFilter key={`to${round}`} strict label="تا پایان روز" value={f.to} onChange={(to) => setF((x) => ({ ...x, to }))} />
       </div>
       {cost > 0 && <p role="status">بیشترین هزینه برای شرکت: <strong>{n(cost)} تومان</strong> <span className="muted small">(سهم کارشناس، اگر همهٔ هدیه‌ها گرفته و خرج شود)</span></p>}
       <ErrorNote error={making.error} />
       {made && <p className="note ok" role="status">کد <bdi className="mono">{made}</bdi> ساخته شد. حالا باید همکار دیگری شروعش کند.</p>}
-      <button className="btn btn-primary" disabled={making.busy}>ساخت کد</button>
+      <button className="btn btn-primary" disabled={making.busy || !f.from || !f.to}>ساخت کد</button>
     </form>}
     <ErrorNote error={act.error} />
     {codes && (codes.length ? <ul className="plain">{codes.map((c) => <li key={c.id} className="card onsite-row">

@@ -9,7 +9,7 @@ import { adminWithTotp } from "./helpers.js";
 import { changeNumber } from "../src/auth/number-change.js";
 import { setOwner } from "../src/cli/owner.js";
 import { giftFor, percentLimit } from "../src/codes/codes.js";
-import { balanceOf, holdForQuote, refundQuote } from "../src/credits/ledger.js";
+import { balanceOf, holdForQuote, lockUser, refundQuote, releaseQuote } from "../src/credits/ledger.js";
 import { type FakeGateway, fakeGateway, useGateway } from "../src/payments/gateway.js";
 import { settlePayment, sweepPending } from "../src/payments/settle.js";
 import { addDays, tehranAt, tehranIso } from "../src/reservations/office-days.js";
@@ -195,6 +195,44 @@ describe("gift codes", () => {
       assert.equal((await buy(both[0] === won ? b : a, 60, code.code)).status, 201, "not paid: free again");
     });
 
+    it("while the last use is only held the code isn't over, and its cost still counts it", async () => {
+      const code = await running({ maxUses: 1, maxGift: 10 }), c = await customerAgent(app);
+      const r = await buy(c, 60, code.code), row = await listed(code.id);
+      assert.deepEqual([row.state, row.left, row.used, row.maxCostToman], ["running", 0, 0, 10 * 7000 * 78 / 100]);
+      g.pay(authority(r)); await settlePayment(r.body.paymentId);
+      assert.deepEqual([(await listed(code.id)).state, (await listed(code.id)).maxCostToman], ["ended", 0]);
+    });
+    it("stopped while the purchase waits for its turn: no gift any more", async () => {
+      const code = await running(), c = await customerAgent(app);
+      let r!: ReturnType<typeof buy>;
+      await prisma.$transaction(async (tx) => {
+        await lockUser(tx, c.userId);
+        r = buy(c, 60, code.code); void r.then(() => {});
+        await new Promise((done) => setTimeout(done, 400));
+        await tx.giftCode.update({ where: { id: code.id }, data: { stoppedAt: new Date() } });
+      });
+      assert.deepEqual(said(await r), [409, "CODE_OVER"]);
+    });
+    it("a code whose first day is still to come doesn't use up tries", async () => {
+      const c = await customerAgent(app), later = await running({ from: addDays(today(), 2) }), now = await running();
+      for (let i = 0; i < 11; i++) assert.equal((await post(c.agent, "/api/customer/codes/check", { code: later.code })).status, 404);
+      assert.equal((await post(c.agent, "/api/customer/codes/check", { code: now.code })).status, 200);
+    });
+    it("the new number had this gift itself: each number keeps its own, and neither gets another", async () => {
+      const code = await running(), a = await customerAgent(app), to = nextMobile(), b = await customerAgent(app, to);
+      await paid(a, 60, code.code); await paid(b, 60, code.code);
+      assert.equal((await b.agent.delete("/api/customer/me").set("Origin", ORIGIN).send({ forfeit: true })).status, 204);
+      await changeNumber(a.userId, to, "none");
+      const moved = await customerAgent(app, to);
+      assert.deepEqual([moved.userId, said(await buy(moved, 60, code.code))], [a.userId, [409, "CODE_USED"]]);
+    });
+    it("a purchase that never happened forgets the number after two days; a paid one keeps it", async () => {
+      const code = await running(), a = await customerAgent(app), b = await customerAgent(app), kept = await paid(a, 60, code.code), lost = (await buy(b, 60, code.code)).body.paymentId;
+      await prisma.payment.updateMany({ where: { id: { in: [kept, lost] } }, data: { createdAt: new Date(Date.now() - 49 * 3_600_000) } });
+      await sweepPending(new Date());
+      const key = async (id: string) => (await prisma.payment.findUniqueOrThrow({ where: { id } })).phoneKey;
+      assert.deepEqual([!!await key(kept), await key(lost)], [true, null]);
+    });
     it("a code that isn't running is a wrong one; ten wrong ones an hour, and a right one doesn't count", async () => {
       const c = await customerAgent(app), code = await running(), waits = await make();
       const check = (v: unknown) => post(c.agent, "/api/customer/codes/check", { code: v });
@@ -210,7 +248,7 @@ describe("gift codes", () => {
 
   describe("afterwards", () => {
     async function refund(c: C, credits: number) {
-      const lot = await prisma.creditLot.findFirstOrThrow({ where: { userId: c.userId, source: "purchase" } });
+      const lot = await prisma.creditLot.findFirstOrThrow({ where: { userId: c.userId, source: "purchase" } }); // the one purchase
       const p = await post(billing.agent, "/api/admin/adjustments", { userId: c.userId, kind: "refund", credits, reason: "انصراف", sourceLotId: lot.id });
       return post(finance.agent, `/api/admin/adjustments/${p.body.id}/approve`);
     }
@@ -229,6 +267,22 @@ describe("gift codes", () => {
       await prisma.$transaction((tx) => holdForQuote(tx, c.userId, credits, q.id));
       return q.id;
     }
+    it("many small refunds take no more of the gift than one big one", async () => {
+      const c = await customerAgent(app); await paid(c, 30, (await running()).code);
+      for (let i = 0; i < 6; i++) assert.equal((await refund(c, 1)).status, 200);
+      assert.equal((await balanceOf(c.userId)).available, 34, "6 of 30 back is a fifth: 2 of the 6 gone");
+    });
+    it("a gift that is held for a job isn't forgotten: the refund waits", async () => {
+      const c = await customerAgent(app); await paid(c, 30, (await running()).code);
+      const first = await job(c, 30), second = await job(c, 6), end = (id: string) => prisma.$transaction(async (tx) => { await releaseQuote(tx, id); await tx.quote.update({ where: { id }, data: { status: "cancelled" } }); });
+      await end(first);
+      assert.deepEqual(said(await refund(c, 30)), [409, "GIFT_IN_JOB"]);
+      assert.equal((await balanceOf(c.userId)).cashable, 0, "nothing half done");
+      await end(second);
+      const waiting = await prisma.creditAdjustment.findFirstOrThrow({ where: { userId: c.userId, status: "prepared" } });
+      assert.equal((await post(finance.agent, `/api/admin/adjustments/${waiting.id}/approve`)).status, 200);
+      assert.deepEqual(await balanceOf(c.userId), { available: 30, cashable: 30, held: 0, heldForJobs: 0 });
+    });
     it("bought credits go first, so what can still be refunded still has its gift", async () => {
       const c = await customerAgent(app); await paid(c, 60, (await running()).code);
       await job(c, 40);

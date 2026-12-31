@@ -44,11 +44,11 @@ export async function runningCode(typed: unknown, userId: string): Promise<GiftC
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`code-tries:${userId}`}))`;
     if (await tx.auditLog.count({ where: { action: "code.wrong", actorId: userId, createdAt: { gt: new Date(now.getTime() - 3_600_000) } } }) >= TRIES_PER_HOUR) throw new HttpException("TOO_MANY_TRIES", 429);
     const c = code ? await tx.giftCode.findUnique({ where: { code } }) : null;
-    if (c?.startedAt && c.startsAt <= now) return c;
+    if (c?.startedAt) return c; // one that opens later is no guess: people press a link too early
     await tx.auditLog.create({ data: { action: "code.wrong", actorId: userId } });
     return null; // the refusal comes after the try is stored
   });
-  if (!c) throw new NotFoundException("CODE_UNKNOWN");
+  if (!c || c.startsAt > now) throw new NotFoundException("CODE_UNKNOWN");
   if (c.stoppedAt || c.endsAt <= now) throw new ConflictException("CODE_OVER");
   return c;
 }
@@ -62,7 +62,8 @@ export async function assertFree(db: Db, c: GiftCode, phoneKey: string): Promise
 
 /** The gift of this purchase, checked and held for the payment that is being made. */
 export async function takeCode(tx: Tx, c: GiftCode, phoneKey: string, credits: number, shown: unknown): Promise<number> {
-  await tx.$queryRaw`SELECT id FROM gift_code WHERE id = ${c.id} FOR UPDATE`;
+  const [now] = await tx.$queryRaw<{ over: boolean }[]>`SELECT ("stoppedAt" IS NOT NULL OR "endsAt" <= ${new Date()}) AS over FROM gift_code WHERE id = ${c.id} FOR UPDATE`;
+  if (now?.over !== false) throw new ConflictException("CODE_OVER"); // ended while this purchase waited for its turn
   await assertFree(tx, c, phoneKey);
   const gift = giftFor(c, credits), least = Math.max(c.minCredits, Math.ceil(100 / c.percent)); // below that the percent gives nothing
   if (credits < least) throw new ConflictException(`CODE_MIN:${least}`);

@@ -78,6 +78,14 @@ describe("the customer's code", () => {
     expect((await field()).value).toBe("");
     expect(screen.getByText("هدیهٔ کد").closest("li")).toHaveTextContent("+۱۲");
   });
+  it("a used code isn't kept for the next visit, nor one that was cleared by hand", async () => {
+    routes["POST /api/customer/codes/check"] = () => [409, { message: "CODE_USED" }]; sessionStorage.setItem("pp-gift-code", "NOWRUZ");
+    const a = show("/dashboard/my/credits");
+    expect(await screen.findByText("این کد را قبلاً استفاده کرده‌ای.")).toBeInTheDocument();
+    expect(sessionStorage.getItem("pp-gift-code")).toBeNull();
+    a.unmount(); show("/dashboard/my/credits");
+    expect((await field()).value).toBe("");
+  });
   it("a code can be taken off again", async () => {
     show("/dashboard/my/credits"); await apply();
     fireEvent.click(await screen.findByRole("button", { name: "برداشتن کد" }));
@@ -110,13 +118,16 @@ describe("«کدها»", () => {
     fireEvent.click(screen.getByRole("button", { name: "ساخت کد" }));
     await waitFor(() => expect(calls.find((c) => c.method === "POST")).toMatchObject({ url: "/api/admin/codes", body: { code: "nowruz", name: "نوروز ۱۴۰۶", percent: 20, maxGift: 100, minCredits: 60, maxUses: 50, from: "2027-01-02", to: "2027-01-10" } }));
     expect(await screen.findByText(/حالا باید همکار دیگری شروعش کند/)).toBeInTheDocument();
+    expect(screen.getByLabelText<HTMLInputElement>("از روز").value).toBe("");   // empty means empty: nothing shown that wouldn't be sent
+    set("از روز", "۱۴۰۵/۱۰/۱۲"); set("تا پایان روز", "۱۴۰۵/۱۰/۲۰"); set("تا پایان روز", "۱۴۰۵/۱۰/۳۹");
+    expect(screen.getByRole("button", { name: "ساخت کد" })).toBeDisabled();   // never the earlier day behind a wrong one
   });
   it("finance sees the whole offer once more before it starts, and has no form", async () => {
     actions = ["codes.view", "codes.start"];
     show("/dashboard/office/codes");
     fireEvent.click(await screen.findByRole("button", { name: "شروع کد" }));
     const d = await screen.findByRole("alertdialog");
-    for (const t of ["NOWRUZ", "۲۰٪", "۱۰۰", "۶۰", "۵۰", "۲۷٬۳۰۰٬۰۰۰", "بعد از شروع عوض نمی‌شود"]) expect(d).toHaveTextContent(t);
+    for (const t of ["NOWRUZ", "از ۱۴۰۵/۱۰/۱۲ تا پایان ۱۴۰۵/۱۰/۲۰", "۲۰٪", "۱۰۰", "۶۰", "۵۰", "۲۷٬۳۰۰٬۰۰۰", "بعد از شروع عوض نمی‌شود"]) expect(d).toHaveTextContent(t);
     expect(calls.some((c) => c.method === "POST")).toBe(false);
     fireEvent.click(within(d).getByRole("button", { name: "شروع کد" }));
     await waitFor(() => expect(calls.some((c) => c.url === "/api/admin/codes/k1/start")).toBe(true));

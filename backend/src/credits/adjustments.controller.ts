@@ -77,7 +77,7 @@ export class AdjustmentsController {
       if (won.count !== 1) throw new ConflictException("STATUS_CHANGED");
       if (a.userId && a.kind === "refund" && a.sourceLotId) {
         await takeBack(tx, { userId: a.userId, lotId: a.sourceLotId, credits: a.credits, actorId: me, note: "بازپرداخت به اعتبار" });
-        await takeGift(tx, { userId: a.userId, lotId: a.sourceLotId, credits: a.credits, actorId: me });
+        await takeGift(tx, { userId: a.userId, lotId: a.sourceLotId, actorId: me });
       }
       if (a.userId) await addLot(tx, { userId: a.userId, source: a.kind, credits: a.credits, tomanPerCredit: a.tomanPerCredit, adjustmentId: id, actorId: me, reason: "adjustment" });
     });

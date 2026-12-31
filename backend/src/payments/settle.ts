@@ -63,5 +63,7 @@ export async function sweepPending(now: Date, withFailed = true): Promise<number
   ] }, select: { id: true, status: true } });
   let paid = 0;
   for (const { id, status } of due) if ((await settlePayment(id, "expired", status !== "pending")) === "paid") paid++;
+  // a purchase that never happened doesn't keep the number's hash once nobody asks the gateway about it any more
+  await prisma.payment.updateMany({ where: { phoneKey: { not: null }, status: { in: ["created", "failed", "expired"] }, createdAt: { lte: new Date(now.getTime() - RECHECK_MS) } }, data: { phoneKey: null } });
   return paid;
 }

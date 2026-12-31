@@ -87,14 +87,14 @@ export function JalaliDateTime({ what, date, time, onChange, required, hint }: {
   </>;
 }
 
-/** A filter date typed in Jalali; reports the ISO date (or "" when cleared) only when the text is a real date. */
-export function JalaliDateFilter({ label, value, onChange }: { label: string; value: string; onChange: (iso: string) => void }) {
+/** A date typed in Jalali; reports the ISO date (or "" when cleared) only when the text is a real date. `strict`: a wrong text reports "" too, for forms where the date before it must not be sent. */
+export function JalaliDateFilter({ label, value, onChange, strict }: { label: string; value: string; onChange: (iso: string) => void; strict?: boolean }) {
   const [text, setText] = useState(() => (value ? isoToJalali(value) : ""));
   useEffect(() => { if (value !== (jalaliToIso(text) ?? "") && (value || text.trim() === "")) setText(value ? isoToJalali(value) : ""); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   const bad = text.trim() !== "" && jalaliToIso(text) === null;
   return <label className="field"><span>{label}</span>
     <input type="text" dir="ltr" inputMode="numeric" placeholder={latinDigits(exampleDate())} value={text} aria-invalid={bad || undefined}
-      onChange={(e) => { setText(e.target.value); const t = e.target.value.trim(); if (!t) onChange(""); else { const iso = jalaliToIso(t); if (iso) onChange(iso); } }} />
+      onChange={(e) => { setText(e.target.value); const t = e.target.value.trim(); if (!t) onChange(""); else { const iso = jalaliToIso(t); if (iso || strict) onChange(iso ?? ""); } }} />
     {bad && <span className="why bad-text">تاریخ را درست وارد کن؛ مثل {exampleDate()}.</span>}</label>;
 }
 

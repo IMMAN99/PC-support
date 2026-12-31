@@ -24,6 +24,7 @@ function day(b: Body_, field: "from" | "to"): string {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(`${v}T00:00:00Z`)) || new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) !== v) throw invalid(field);
   return v;
 }
+/** `used`: paid ones. A use that is only held may become free again, so it doesn't end the code. */
 const stateOf = (c: GiftCode, used: number, now: Date) => c.stoppedAt || c.endsAt <= now || (c.startedAt && used >= c.maxUses) ? "ended" : !c.startedAt ? "waiting" : c.startsAt > now ? "planned" : "running";
 
 /** «کدها»: growth makes a code, finance starts it. After the start it can only be ended. */
@@ -39,11 +40,11 @@ export class AdminCodesController {
     const now = new Date();
     return codes.map((c) => {
       const mine = uses.filter((u) => u.giftCodeId === c.id), taken = mine.reduce((n, u) => n + u._count, 0), paid = mine.find((u) => u.status === "paid");
-      const state = stateOf(c, taken, now), left = state === "ended" ? 0 : Math.max(0, c.maxUses - taken);
+      const used = paid?._count ?? 0, state = stateOf(c, used, now), left = state === "ended" ? 0 : Math.max(0, c.maxUses - taken);
       const { stoppedBy: _s, startedBy, ...shown } = c;
       return { ...shown, lastDay: tehranIso(new Date(c.endsAt.getTime() - 1)), madeByName: names.get(c.madeBy) ?? null, startedByName: startedBy ? names.get(startedBy) ?? null : null,
-        state, used: paid?._count ?? 0, left, givenCredits: paid?._sum.giftCredits ?? 0,
-        maxCostToman: Math.round(left * c.maxGift * toman * share / 100) }; // the company pays the technicians' share of every gift credit
+        state, used, left, givenCredits: paid?._sum.giftCredits ?? 0,
+        maxCostToman: state === "ended" ? 0 : Math.round(Math.max(0, c.maxUses - used) * c.maxGift * toman * share / 100) }; // the company pays the technicians' share of every gift credit
     });
   }
 

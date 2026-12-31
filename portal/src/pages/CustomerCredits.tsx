@@ -48,6 +48,7 @@ export function CustomerCredits() {
   const [code, setCode] = useState(() => params.get("code") ?? kept.get()), [offer, setOffer] = useState<Offer | null>(null);
   const check = (typed: string) => void checking.run(async () => {
     setOffer(null);
+    kept.set("");   // kept again only when it works
     const o = await api<Offer>("/api/customer/codes/check", { method: "POST", json: { code: typed } });
     setOffer(o); setCode(o.code); kept.set(o.code);
   });
