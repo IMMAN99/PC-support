@@ -6,6 +6,7 @@ import { prisma } from "../prisma.js";
 import { config } from "../config.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import { backToQueue } from "../requests/moves.js";
+import { keepResetWay } from "../auth/reset-way.js";
 import { missingInAccount } from "./account.js";
 import { holders, notify, tellMoved } from "../staff-messages/notify.js";
 
@@ -93,6 +94,7 @@ export async function moveApplication(applicationId: string, to: ApplicationStat
       if (missing.length) throw new ConflictException({ message: "ACCOUNT_INCOMPLETE", missing });
       // somebody who became office staff meanwhile keeps that account
       if (!(await tx.user.updateMany({ where: { id: app.userId, role: { in: ["customer", "technician"] } }, data: { role: "technician" } })).count) throw new ConflictException("STAFF_ACCOUNT");
+      await keepResetWay(tx, app.userId);
     }
     if (to === "suspended" || to === "revoked") await releaseHeldWork(tx, app.userId, actor.id, to);
     await tx.auditLog.create({

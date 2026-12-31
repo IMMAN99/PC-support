@@ -77,6 +77,7 @@ export async function walletOf(db: Tx | typeof prisma, technicianId: string, now
 
 /** Money from work still between the company and this person: a wallet that isn't at zero, or a payout on its way. Without the account nobody would know whose it is. */
 export async function workMoneyOpen(db: Tx | typeof prisma, userId: string): Promise<boolean> {
+  if (!await db.techWalletEntry.findFirst({ where: { technicianId: userId }, select: { id: true } })) return false; // nearly everybody: asked with every request (auth/proofs.ts)
   return !!await db.techPayout.count({ where: { technicianId: userId, status: { in: ["requested", "prepared", "approved"] } } }) || (await walletOf(db, userId)).total !== 0;
 }
 

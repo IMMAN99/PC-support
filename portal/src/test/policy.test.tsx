@@ -151,7 +151,7 @@ describe("adding an admin", () => {
     expect(text).not.toBe(errorText("NO_SUCH_CODE", 409));
     expect(text).not.toContain(code);
   });
-  it.each([[true, "حساب مشتری، درخواست‌ها و اعتبارش می‌ماند"], [false, "شمارهٔ تأییدشده ندارد"]])("removing somebody (confirmed number: %s): the question says what happens to the account", async (phoneConfirmed, text) => {
+  it.each([[true, "هنوز می‌تواند آن را برداشت کند"], [false, "شمارهٔ تأییدشده ندارد"]])("removing somebody (confirmed number: %s): the question says what happens to the account", async (phoneConfirmed, text) => {
     staffRows = [{ id: "s1", name: "پشتیبان سه", email: "s1@example.test", twoFactorEnabled: true, banned: false, createdAt: "2026-12-01T00:00:00Z", phoneConfirmed }];
     await open();
     fireEvent.click(await screen.findByRole("button", { name: "برداشتن دسترسی" }));

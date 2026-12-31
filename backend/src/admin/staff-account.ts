@@ -1,5 +1,6 @@
 import { ConflictException, NotFoundException } from "@nestjs/common";
 import { missingInAccount, PENDING } from "../applications/account.js";
+import { keepResetWay } from "../auth/reset-way.js";
 import type { Prisma } from "../generated/prisma/client.js";
 import type { ApplicationStatus } from "../generated/prisma/enums.js";
 import { prisma } from "../prisma.js";
@@ -46,10 +47,7 @@ export async function becomeStaff(userId: string, actorId: string): Promise<{ id
     if (application && PENDING.includes(application.status)) throw new ConflictException("APPLICATION_WAITS");
     const missing = await missingInAccount(userId, tx);
     if (missing.length) throw new ConflictException({ message: "ACCOUNT_INCOMPLETE", missing });
-    // a password set by a reset as a customer: the way of that reset is no second proof for a worker (proofs.ts), as if they had been one then
-    const last = await tx.auditLog.findFirst({ where: { target: userId, action: { in: ["account.password_reset", "account.password_changed"] } }, orderBy: { createdAt: "desc" }, select: { action: true, details: true } });
-    const way = last?.action === "account.password_reset" ? (last.details as { way?: string } | null)?.way : null;
-    if (way && ["sms", "email", "app"].includes(way)) await tx.user.update({ where: { id: userId }, data: { lastResetWay: way } });
+    await keepResetWay(tx, userId);
     await tx.customerProfile.createMany({ data: { userId }, skipDuplicates: true });
     await dropAccess(tx, userId);
     await endEntries(tx, userId);

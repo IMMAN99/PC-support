@@ -7,6 +7,8 @@ export interface Me {
   more?: boolean; setup?: boolean;
   /** «ورود و امنیت»: a customer may have no password; the SMS second step a customer switched on; the email is their own and confirmed. */
   hasPassword?: boolean; smsStep?: boolean; emailConfirmed?: boolean;
+  /** A customer who worked in the office before and whose work money is still open. */
+  workWallet?: boolean;
   /** No name given yet: the number stands in for it. */
   nameNeeded?: boolean;
   username: string | null; displayUsername: string | null; phoneNumber: string | null;

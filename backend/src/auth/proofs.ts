@@ -1,11 +1,12 @@
 import { prisma } from "../prisma.js";
+import { workMoneyOpen } from "../wallet/wallet.js";
 
 /** What a sign-in can prove (claude/Poshtiban_PC_One_Account_Login_Design.md §4). "link": the mail that confirms a new technician's address.
  *  "recovered": the email code was the second step of the first sign-in after a reset; only login.ts writes it. */
 export const PROOFS = ["password", "app", "backup", "sms", "email", "link", "recovered"] as const;
 export type Proof = (typeof PROOFS)[number];
 export type Account = {
-  /** Has, or had, access to work pages: staff, and technicians from approval on. An applicant isn't one yet. */
+  /** Has, or had, access to work pages: staff, technicians from approval on, and former staff while money from the work is open. An applicant isn't one yet. */
   worker: boolean; owner: boolean; app: boolean; phone: boolean; email: boolean;
   /** A customer switched the SMS second step on. */
   smsOn: boolean;
@@ -55,7 +56,7 @@ export async function accountOf(userId: string): Promise<Account | null> {
   if (!u) return null;
   const staff = u.role === "admin";
   return {
-    worker: staff || (u.role === "technician" && WORKED.includes(application?.status ?? "")), owner: staff && u.isOwner, app: !!u.twoFactorEnabled,
+    worker: staff || (u.role === "technician" ? WORKED.includes(application?.status ?? "") : await workMoneyOpen(prisma, userId)), owner: staff && u.isOwner, app: !!u.twoFactorEnabled,
     phone: !!u.phoneNumber && !!u.phoneNumberVerified, email: u.emailVerified && !u.email.endsWith("@customer.invalid"), smsOn: u.smsSecondStep, resetWay: u.lastResetWay as Account["resetWay"],
   };
 }

@@ -1,6 +1,6 @@
 import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Link, matchPath, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router";
-import { type Group, type Item, mayOpen, mayWork, menuFor } from "./menu";
+import { formerWallet, type Group, type Item, mayOpen, mayWork, menuFor } from "./menu";
 import { newPath } from "./paths";
 import { homeFor, usePermissions, useSession } from "./session";
 import { landingFor } from "./roleHome";
@@ -64,7 +64,7 @@ function Require({ role, children }: { role: "admin" | "technician" | "customer"
   if (me?.setup) return <Navigate to="/setup" replace />;
   if (!me || me.more) return <Navigate to={`/login?next=${encodeURIComponent(at.pathname + at.search)}`} replace />;   // more: signed in, but a proof is missing
   if (me.nameNeeded) return <Navigate to={`/welcome?next=${encodeURIComponent(at.pathname + at.search)}`} replace />;
-  if (role === "customer") return <>{children}</>;
+  if (role === "customer" || formerWallet(at.pathname, me)) return <>{children}</>;
   if (me.role !== role || (role === "technician" && !mayWork(at.pathname, me.applicationStatus))) return <NoAccess />;
   if (me.numberNeeded) return <Navigate to="/dashboard/my/info" replace />; // the server refuses the rest until the number is confirmed
   if (role === "admin") {

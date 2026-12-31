@@ -7,6 +7,7 @@ import { RULES } from "../policy/rules.js";
 import { readSkip } from "../policy/skip.js";
 import { CAN_WORK } from "../auth/can-work.js";
 import { prisma } from "../prisma.js";
+import { workMoneyOpen } from "../wallet/wallet.js";
 import type { RequestActor } from "../requests/moves.js";
 
 type WorkUser = { id: string; role?: string | null; banned?: boolean | null };
@@ -35,7 +36,7 @@ export class TechWorkGuard implements CanActivate {
   }
 }
 
-/** The wallet stays open to a technician whose work was stopped, so they can take out what they earned; nothing else does. */
+/** The wallet stays open to a technician whose work was stopped, and to former staff while money is open, so they can take out what they earned; nothing else does. */
 @Injectable()
 export class TechWalletGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -44,6 +45,7 @@ export class TechWalletGuard implements CanActivate {
       const app = await prisma.technicianApplication.findUnique({ where: { userId: user.id }, select: { status: true } });
       if (app?.status === "suspended" || app?.status === "revoked") return true;
     }
+    if (user.role === "customer" && await workMoneyOpen(prisma, user.id)) return true;
     await canDoTechWork(user);
     return true;
   }

@@ -35,6 +35,7 @@ const OWN = ["درخواست‌های من", "اعتبار من", "اطلاعا�
 describe("the menu shows only what the person may open", () => {
   it.each([
     ["a customer", customer, OWN], ["an applicant", { ...customer, applicationStatus: "submitted" }, [...OWN, "درخواست همکاری"]],
+    ["a former staff member with money left", { ...customer, workWallet: true }, [...OWN, "کیف پول من"]],
     ["an approved technician", tech, [...OWN, "صف درخواست‌ها", "کیف پول من", "مرخصی", "وضعیت همکاری"]],
     ["a stopped technician", { ...tech, applicationStatus: "suspended" }, [...OWN, "وضعیت همکاری", "کیف پول من"]],
   ])("%s", async (_n, me, want) => {
@@ -103,6 +104,12 @@ describe("a page opens only for those who may", () => {
     if (opens) await waitFor(() => expect(urls.some((u) => u.startsWith("/api/technician/") || u.startsWith("/api/leave"))).toBe(true));
     else expect(await screen.findByRole("heading", { name: NO })).toBeInTheDocument();
     if (opens) expect(screen.queryByText(NO)).toBeNull();
+  });
+  it.each([[true, "wallet", true], [true, "leave", false], [false, "wallet", false]])("a customer with work money (%s) at /dashboard/tech/%s: opens %s", async (workWallet, page, opens) => {
+    serve({ ...customer, workWallet });
+    show(`/dashboard/tech/${page}`);
+    if (opens) await waitFor(() => expect(urls).toContain("/api/technician/wallet"));
+    else expect(await screen.findByRole("heading", { name: NO })).toBeInTheDocument();
   });
   it("still loading: neither the page nor the refusal", async () => {
     serve(staff, "wait");
