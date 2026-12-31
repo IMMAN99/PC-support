@@ -654,6 +654,8 @@ model CreditLot {
   expiresAt      DateTime
   paymentId      String?       @unique
   adjustmentId   String?       @unique
+  /// The purchase this gift came with (gift codes).
+  giftPaymentId  String?       @unique
   createdAt      DateTime      @default(now())
   user           User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   entries        LedgerEntry[]
@@ -699,11 +701,41 @@ model Payment {
   createdAt     DateTime      @default(now())
   verifiedAt    DateTime?
   plan          PlanKind?
+  giftCodeId    String?
+  /// Extra credits promised when the payment was made; 0 when this number had the gift already.
+  giftCredits   Int           @default(0)
+  /// onceKey of the mobile number, only with a code. One paid gift per code and number: a partial unique index in the migration.
+  phoneKey      String?
   user          User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  giftCode      GiftCode?     @relation(fields: [giftCodeId], references: [id], onDelete: Restrict)
 
+  @@index([giftCodeId, status])
+  @@index([phoneKey])
   @@index([userId, status])
   @@index([status, createdAt])
   @@map("payment")
+}
+
+/// Extra credits for the same price (src/codes/codes.ts). After startedAt only stoppedAt changes. Ranges are checked in the migration.
+model GiftCode {
+  id         String    @id @default(uuid())
+  code       String    @unique
+  name       String
+  percent    Int
+  maxGift    Int
+  minCredits Int
+  startsAt   DateTime
+  endsAt     DateTime
+  maxUses    Int
+  madeBy     String
+  madeAt     DateTime  @default(now())
+  startedBy  String?
+  startedAt  DateTime?
+  stoppedBy  String?
+  stoppedAt  DateTime?
+  payments   Payment[]
+
+  @@map("gift_code")
 }
 
 model CreditAdjustment {

@@ -52,9 +52,9 @@ export async function balanceOf(userId: string, db: Tx | typeof prisma = prisma)
 }
 
 export async function addLot(tx: Tx, l: { userId: string; source: LotSource; credits: number; tomanPerCredit: number; paymentId?: string;
-  adjustmentId?: string; actorId?: string; reason: LedgerReason; expiresAt?: Date; quoteId?: string }): Promise<CreditLot> {
+  adjustmentId?: string; actorId?: string; reason: LedgerReason; expiresAt?: Date; quoteId?: string; giftPaymentId?: string }): Promise<CreditLot> {
   const lot = await tx.creditLot.create({ data: { userId: l.userId, source: l.source, credits: l.credits, tomanPerCredit: l.tomanPerCredit,
-    expiresAt: l.expiresAt ?? new Date(Date.now() + YEAR_MS), paymentId: l.paymentId, adjustmentId: l.adjustmentId } });
+    expiresAt: l.expiresAt ?? new Date(Date.now() + YEAR_MS), paymentId: l.paymentId, adjustmentId: l.adjustmentId, giftPaymentId: l.giftPaymentId } });
   await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: lot.id, change: l.credits, reason: l.reason, actorId: l.actorId, quoteId: l.quoteId } });
   return lot;
 }
@@ -65,6 +65,14 @@ export async function takeBack(tx: Tx, l: { userId: string; lotId: string; credi
   const [left] = await remaining(tx, { id: l.lotId, userId: l.userId });
   if (!left || left.left < l.credits) throw new ConflictException("LOT_ALREADY_SPENT");
   await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: l.lotId, change: -l.credits, reason: "adjustment", actorId: l.actorId, note: l.note } });
+}
+
+/** `credits` of a purchase go back to the customer as money: the same part of the gift that came with it goes, as far as it is still there. */
+export async function takeGift(tx: Tx, l: { userId: string; lotId: string; credits: number; actorId: string }): Promise<void> {
+  const bought = await tx.creditLot.findUniqueOrThrow({ where: { id: l.lotId }, select: { credits: true, paymentId: true } });
+  const [gift] = bought.paymentId ? await remaining(tx, { giftPaymentId: bought.paymentId, userId: l.userId }) : [];
+  if (!gift) return;
+  await tx.ledgerEntry.create({ data: { userId: l.userId, lotId: gift.lot.id, change: -Math.min(gift.left, Math.ceil(gift.lot.credits * l.credits / bought.credits)), reason: "adjustment", actorId: l.actorId, note: "هدیهٔ خریدی که برگشت" } });
 }
 
 /** Holds `credits` of cashable credit for a cash-out, oldest expiry first; the cash-out pays what was paid for those lots. */

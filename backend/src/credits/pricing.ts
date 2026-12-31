@@ -10,6 +10,7 @@ export const assertShown = (shown: unknown, amountToman: number) => { if (shown 
 /** Server-side copy of the site's PRICING (assets/js/site/app.js); test/pricing.test.ts fails if the two drift. */
 export const PACKS = [60, 300, 900] as const;
 const VOLUME_DISCOUNT = [{ from: 900, off: 10 }, { from: 300, off: 5 }]; // largest first, as on the site
+export const MAX_VOLUME_OFF = VOLUME_DISCOUNT[0].off;
 const MIN = 30, MAX = 3000;
 /** Monthly plans (business plan, PR #39; site `plans` in app.js). devices = registered computers per plan. */
 export const PLANS = { home: { credits: 300, off: 5, devices: 2 }, office: { credits: 900, off: 10, devices: 10 } } as const;

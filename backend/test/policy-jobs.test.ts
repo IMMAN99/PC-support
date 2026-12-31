@@ -37,6 +37,7 @@ describe("jobs by department", () => {
     assert.deepEqual(pairsHeld(["cashouts.prepare", "payouts.approve"]), []);
     for (const pair of [["adjustments.prepare", "adjustments.approve"], ["cashouts.approve", "cashouts.mark_paid"], ["manager:finance"]]) assert.ok(pairsHeld(pair).length, pair.join());
     assert.equal(pairsHeld(["manager:finance"]).length, 5);
+    assert.deepEqual(pairsHeld(["codes.prepare", "codes.start"]), ["codes.prepare + codes.start"]);
     assert.deepEqual(pairsHeld(["manager:hr"]), []);
   });
 });

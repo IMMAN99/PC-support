@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { lockNumber } from "../codes/codes.js";
 import { config } from "../config.js";
 import { activeMonth } from "../plans/plans.js";
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from "@nestjs/common";
@@ -36,6 +37,9 @@ export async function moveOnceKeys(tx: Tx, from: string, to: string): Promise<vo
   const old = onceKey(from), phone = onceKey(to);
   for (const k of [old, phone].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`welcome:${k}`}))`;
   if (!await tx.quote.count({ where: { phone, ...WELCOME_USED } })) await tx.quote.updateMany({ where: { phone: old }, data: { phone } });
+  for (const k of [old, phone].sort()) await lockNumber(tx, k);
+  await tx.$executeRaw`UPDATE payment p SET "phoneKey" = ${phone} WHERE p."phoneKey" = ${old}
+    AND NOT EXISTS (SELECT 1 FROM payment o WHERE o."phoneKey" = ${phone} AND o."giftCodeId" = p."giftCodeId" AND o.status = 'paid' AND o."giftCredits" > 0)`;
   if (!await tx.freeCheck.count({ where: { phone, byPlan: false } })) await tx.freeCheck.updateMany({ where: { phone: old, byPlan: false }, data: { phone } });
 }
 
