@@ -67,7 +67,7 @@ export class SecurityController {
     assertFreshSignIn(s);
     const u = await prisma.user.findUniqueOrThrow({ where: { id: s.user.id }, select: { id: true, role: true, email: true, phoneNumber: true } });
     // an application that waits for an answer needs it as well
-    if (u.role !== "customer" || await prisma.technicianApplication.count({ where: { userId: u.id, status: { in: PENDING } } })) throw new ForbiddenException("WORK_EMAIL_STAYS");
+    if (u.role !== "customer" || (await accountOf(u.id))?.worker || await prisma.technicianApplication.count({ where: { userId: u.id, status: { in: PENDING } } })) throw new ForbiddenException("WORK_EMAIL_STAYS");
     const from = realEmail(u.email);
     if (!from || !u.phoneNumber) throw new ConflictException("NO_EMAIL");
     // guarded on what was read: a number change at the same moment writes another placeholder, and office staff keep theirs

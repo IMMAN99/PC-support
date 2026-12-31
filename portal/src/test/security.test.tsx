@@ -69,6 +69,17 @@ describe("«ورود و امنیت»", () => {
     expect(sent("POST", "/api/account/sms-step")).toEqual([{ on: true, password: "pw" }, { on: false }]);
   });
 
+  it("former staff with work money left: the second step is on like a worker's, without a switch, and the email can't be removed", async () => {
+    me = { ...CUSTOMER, hasPassword: true, email: "w@example.test", emailConfirmed: true, workWallet: true };
+    show("/dashboard/my/info"); const c = await card();
+    expect(c.getByText("روشن: بعد از رمز، کد پیامکی.")).toBeInTheDocument();
+    click("ویرایش مرحلهٔ دوم ورود");
+    expect(screen.queryByRole("button", { name: "کد پیامکی را روشن کن" })).toBeNull();
+    click("ویرایش ایمیل");
+    expect(await screen.findByLabelText("ایمیل جدید")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "حذف ایمیل" })).toBeNull();
+  });
+
   it("an applicant isn't offered the SMS switch", async () => {
     me = { ...TECH, applicationStatus: "submitted" };
     show("/dashboard/my/info"); await card();

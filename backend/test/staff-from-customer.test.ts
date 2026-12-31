@@ -3,7 +3,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { type Agent, approvedTechnician, completeDraft, createRequest, customerAgent, lastOutbox, loginPost, makeApp, makeInside, nextMobile, ORIGIN, PASSWORD, prisma, prove, request, resetAll, signIn, signInFull, signUpTechnician, submittedTechnician, usernameFor, withHumanCheck } from "./helpers.js";
-import { giveLot, staff } from "./money-helpers.js";
+import { giveLot, staff, VALID_SHEBA } from "./money-helpers.js";
 import { setOwner } from "../src/cli/owner.js";
 import { changeNumber } from "../src/auth/number-change.js";
 import { config } from "../src/config.js";
@@ -23,6 +23,14 @@ describe("a customer becomes office staff, and back", () => {
     await prisma.user.update({ where: { id: c.userId }, data: { name: "سارا احمدی", email, emailVerified: true, username, displayUsername: username } });
     assert.equal((await c.agent.post("/api/account/password").set("Origin", ORIGIN).send({ password: PASSWORD })).status, 204);
     return { ...c, email };
+  }
+
+  async function smsReset(c: { email: string; phone: string }, next: string) {
+    const a = request.agent(app.getHttpServer()), at = (step: string, body: object) => withHumanCheck(a.post(`/api/auth/reset/${step}`)).set("Origin", ORIGIN).send(body);
+    await prisma.devOutbox.deleteMany({ where: { recipient: c.phone } });
+    await at("start", { name: c.email }); await at("send", { way: "sms" });
+    assert.equal((await at("prove", { way: "sms", value: (await lastOutbox(c.phone, "sms")).body.match(/\d{6}/)![0] })).status, 200);
+    assert.equal((await at("finish", { password: next })).status, 200);
   }
 
   before(async () => {
@@ -237,7 +245,7 @@ describe("a customer becomes office staff, and back", () => {
     const c = await hired();
     await prisma.techWalletEntry.create({ data: { technicianId: c.userId, change, reason: "job_earning" } });
     assert.equal((await remove(md, c.userId)).status, 204);
-    const { agent } = await signIn(app, c.email), d = await agent.delete("/api/customer/me").set("Origin", ORIGIN).send({ forfeit: true });
+    const { agent } = await signInFull(app, c.email), d = await agent.delete("/api/customer/me").set("Origin", ORIGIN).send({ forfeit: true });
     assert.deepEqual([d.status, d.body.message], [409, "WORK_MONEY_OPEN"]);
     await prisma.customerProfile.update({ where: { userId: c.userId }, data: { lastActiveAt: new Date(Date.now() - (config.customerRetentionDays + 5) * 86_400_000) } });
     await eraseInactiveCustomers();
@@ -246,13 +254,66 @@ describe("a customer becomes office staff, and back", () => {
     assert.equal((await agent.delete("/api/customer/me").set("Origin", ORIGIN).send({ forfeit: true })).status, 204, "settled");
   });
 
+  it("a former staff member takes out what they earned, with two proofs like a worker; at zero they are an ordinary customer", async () => {
+    const c = await hired(), wallet = "/api/technician/wallet";
+    await prisma.techWalletEntry.create({ data: { technicianId: c.userId, change: 600_000, reason: "job_earning" } });
+    await remove(md, c.userId);
+    const half = await signIn(app, c.email);
+    assert.equal(half.body.done, false, "a password alone opens nothing while there is money");
+    assert.equal((await half.agent.get(wallet)).status, 401);
+    const { agent } = await signInFull(app, c.email);
+    assert.deepEqual([(await agent.get("/api/me")).body.role, (await agent.get("/api/me")).body.workWallet], ["customer", true]);
+    assert.equal((await agent.get(wallet)).body.available, 600_000);
+    for (const path of ["/api/queue", "/api/admin/requests", "/api/technician/account"]) assert.equal((await agent.get(path)).status, 403, path);
+    await prisma.user.update({ where: { id: c.userId }, data: { payoutSheba: VALID_SHEBA, payoutShebaHolder: "سارا احمدی", payoutShebaChangedAt: new Date(Date.now() - 30 * 86_400_000) } });
+    const w = await agent.post(`${wallet}/withdrawals`).set("Origin", ORIGIN).send({ amountToman: 600_000 });
+    assert.equal(w.status, 201);
+    assert.equal((await agent.get(wallet)).status, 200, "the wallet is at zero, but the money is still on its way");
+    await prisma.techPayout.update({ where: { id: w.body.id }, data: { status: "paid" } });
+    assert.deepEqual([(await agent.get(wallet)).status, (await agent.get("/api/me")).body.workWallet], [403, false]);
+    assert.equal((await signIn(app, c.email)).body.done, true, "one proof is enough again");
+    const other = await customerAgent(app);
+    assert.deepEqual([(await other.agent.get(wallet)).status, (await other.agent.get("/api/me")).body.workWallet], [403, false]);
+  });
+
+  it("the password was reset by SMS before the money came: the SMS code is no second proof for the wallet", async () => {
+    const c = await hired(), next = "Another-Pass-2026!y";
+    await remove(md, c.userId);
+    await smsReset(c, next);
+    assert.equal((await signIn(app, c.email, next)).body.done, true, "nothing to protect yet: an ordinary customer");
+    await prisma.techWalletEntry.create({ data: { technicianId: c.userId, change: 900_000, reason: "job_earning" } });
+    assert.deepEqual((await signIn(app, c.email, next)).body.ways, ["email"]);
+  });
+
+  it("while money is open: the email stays, the sign-in ends after a day, the desk can help, and less than the minimum can be taken out whole", async () => {
+    const c = await hired();
+    await prisma.techWalletEntry.create({ data: { technicianId: c.userId, change: 300_000, reason: "job_earning" } });
+    await remove(md, c.userId);
+    const { agent } = await signInFull(app, c.email), wallet = "/api/technician/wallet";
+    const mail = await agent.delete("/api/account/email").set("Origin", ORIGIN);
+    assert.deepEqual([mail.status, mail.body.message], [403, "WORK_EMAIL_STAYS"]);
+    const rows: { technicianId: string; former: boolean }[] = (await md.get("/api/admin/wallets")).body;
+    assert.equal(rows.find((r) => r.technicianId === c.userId)?.former, true);
+    assert.equal((await md.post(`/api/admin/people/${c.userId}/recover`).set("Origin", ORIGIN).send({ reason: "at the desk" })).status, 201);
+    await prisma.user.update({ where: { id: c.userId }, data: { payoutSheba: VALID_SHEBA, payoutShebaHolder: "سارا احمدی", payoutShebaChangedAt: new Date(Date.now() - 30 * 86_400_000) } });
+    assert.equal((await agent.get(wallet)).body.minWithdrawalToman, 300_000);
+    const take = (amountToman: number) => agent.post(`${wallet}/withdrawals`).set("Origin", ORIGIN).send({ amountToman });
+    assert.equal((await take(200_000)).status, 400);
+    assert.equal((await take(300_000)).status, 201);
+    await prisma.session.updateMany({ where: { userId: c.userId }, data: { createdAt: new Date(Date.now() - 25 * 3_600_000) } });
+    assert.equal((await agent.get("/api/me")).status, 401);
+  });
+
+  it("a customer who reset the password by SMS and becomes a technician: the first work sign-in asks for an email code", async () => {
+    const t = await submittedTechnician(app, "sfc-reset-tech@example.test");
+    await smsReset({ email: "sfc-reset-tech@example.test", phone: (await user(t.userId)).phoneNumber! }, PASSWORD);
+    for (const step of ["open", "approve"]) assert.ok((await md.post(`/api/admin/applications/${t.applicationId}/${step}`).set("Origin", ORIGIN)).status < 300, step);
+    assert.deepEqual((await signIn(app, "sfc-reset-tech@example.test")).body.ways, ["email"]);
+  });
+
   it("a password reset by SMS doesn't make the SMS code a second proof of the new staff account", async () => {
-    const c = await complete(), next = "Another-Pass-2026!x", a = request.agent(app.getHttpServer());
-    const at = (step: string, body: object) => withHumanCheck(a.post(`/api/auth/reset/${step}`)).set("Origin", ORIGIN).send(body);
-    await prisma.devOutbox.deleteMany({ where: { recipient: c.phone } });
-    await at("start", { name: c.email }); await at("send", { way: "sms" });
-    assert.equal((await at("prove", { way: "sms", value: (await lastOutbox(c.phone, "sms")).body.match(/\d{6}/)![0] })).status, 200);
-    assert.equal((await at("finish", { password: next })).status, 200);
+    const c = await complete(), next = "Another-Pass-2026!x";
+    await smsReset(c, next);
     assert.equal((await add(md, { email: c.email })).status, 201);
     const s = await signIn(app, c.email, next);
     assert.deepEqual([s.body.done, s.body.ways], [false, ["email"]]);

@@ -27,6 +27,7 @@ export class MeController {
       // more: a proof is still missing (the portal asks for it); setup: a worker who has no second way yet
       more: own && (!account || !isFull(account, proofs)), setup: own && !!account && setupOnly(account, proofs),
       hasPassword: password, smsStep: !!account?.smsOn, emailConfirmed: !!account?.email, // «ورود و امنیت»; a customer's email may be a placeholder
+      workWallet: u.role === "customer" && !!account?.worker, // former staff whose work money is still open
       nameNeeded: own && u.role === "customer" && !!row && row.name === row.phoneNumber, // no name given yet: the number stands in for it
       id: u.id, email: u.email, name: u.name, role: u.role, isSenior: !!u.isSenior, twoFactorEnabled: !!u.twoFactorEnabled,
       isOwner: !!row?.isOwner, username: row?.username ?? null, displayUsername: row?.displayUsername ?? null, phoneNumber: row?.phoneNumber ?? null, applicationStatus: application?.status ?? null,

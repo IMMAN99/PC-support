@@ -97,7 +97,7 @@ describe("staff wallets and payout steps", () => {
     const ids = (w.body as { technicianId: string }[]).map((x) => x.technicianId);
     assert.ok(ids.indexOf(t2.userId) < ids.indexOf(t1.userId), "owed first");
     const t2row = w.body.find((x: { technicianId: string }) => x.technicianId === t2.userId);
-    assert.deepEqual(t2row, { technicianId: t2.userId, name: t2row.name, available: -300000, waiting: 0, owed: 300000 });
+    assert.deepEqual(t2row, { technicianId: t2.userId, name: t2row.name, available: -300000, waiting: 0, owed: 300000, former: false });
     const one = await support.agent.get(`/api/admin/wallets/${t1.userId}`);
     assert.equal(one.status, 200);
     assert.ok(Array.isArray(one.body.lines) && !JSON.stringify(one.body).includes(VALID_SHEBA));

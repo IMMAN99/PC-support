@@ -27,10 +27,13 @@ export function mayOpen(pathname: string, can: Can): boolean {
   return (NEEDS.get(page) ?? []).some(can) || (page === "requests" && !!id && can("requests.work"));
 }
 
+const WALLET_PAGE = /^\/dashboard\/tech\/wallet\/?$/i;
+/** Former staff with work money left: their wallet, and no other work page. */
+export const formerWallet = (pathname: string, me: Me): boolean => !!me.workWallet && WALLET_PAGE.test(pathname);
 const STOPPED = ["suspended", "revoked"];
 /** A technician's work pages (ApprovedTechnicianGuard on the server). `/dashboard/tech` itself leads those who aren't approved to their application; the wallet stays for work that was stopped. */
 export const mayWork = (pathname: string, status?: string | null): boolean =>
-  status === "approved" || /^\/dashboard\/tech\/?$/i.test(pathname) || (/^\/dashboard\/tech\/wallet\/?$/i.test(pathname) && STOPPED.includes(status ?? ""));
+  status === "approved" || /^\/dashboard\/tech\/?$/i.test(pathname) || (WALLET_PAGE.test(pathname) && STOPPED.includes(status ?? ""));
 
 const APPLY: Item = ["/dashboard/apply", "درخواست همکاری", true], STATE: Item = ["/dashboard/apply", "وضعیت همکاری", true], WALLET: Item = ["/dashboard/tech/wallet", "کیف پول من"];
 /** Everything this person may open, and nothing else: the side menu and the phone menu. */
@@ -40,6 +43,7 @@ export function menuFor(me: Me, can: Can): Group[] {
   if (me.role === "technician" && me.applicationStatus === "approved") return [own, { name: "کار", items: [["/dashboard/tech", "صف درخواست‌ها", true], WALLET, ["/dashboard/tech/leave", "مرخصی"], STATE] }];
   // work stopped by the office: what was earned can still be taken out
   if (me.role === "technician" && STOPPED.includes(me.applicationStatus ?? "")) return [own, { name: "کار", items: [STATE, WALLET] }];
+  if (me.workWallet) own.items.push(WALLET);
   if (me.role === "technician" || me.applicationStatus) own.items.push(APPLY);
   return [own];
 }
