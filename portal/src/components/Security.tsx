@@ -127,7 +127,7 @@ function EmailSection({ open, onOpen, onClose, needed }: Edit) {
           <AccountError error={act.error} />
           <div className="row"><button className="btn-ghost" disabled={act.busy}>ارسال کد</button>
             {!needed && <button type="button" className="btn-ghost" onClick={onClose}>انصراف</button>}
-            {email && me?.role === "customer" && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void remove()}>حذف ایمیل</button>}</div>
+            {email && me?.role === "customer" && !me.workWallet && <button type="button" className="btn-danger-link" disabled={act.busy} onClick={() => void remove()}>حذف ایمیل</button>}</div>
         </form>
       ) : (
         <form onSubmit={confirm}>
@@ -153,7 +153,7 @@ function StepSection({ open, onOpen, onClose }: Edit) {
   const [password, setPassword] = useState(""), [smsPassword, setSmsPassword] = useState("");
   const act = useAction();
   if (!me) return null;
-  const worker = me.role === "admin" || (me.role === "technician" && ["approved", "suspended", "revoked"].includes(me.applicationStatus ?? ""));
+  const worker = me.role === "admin" || !!me.workWallet || (me.role === "technician" && ["approved", "suspended", "revoked"].includes(me.applicationStatus ?? ""));
   const sms = worker ? !me.isOwner && !!me.phoneNumber : !!me.smsStep, on = [me.twoFactorEnabled && "برنامهٔ کدساز", sms && "کد پیامکی"].filter(Boolean).join(" یا ");
   const switchSms = (e?: FormEvent) => { e?.preventDefault(); void act.run(async () => {
     await api("/api/account/sms-step", { method: "POST", json: me.smsStep ? { on: false } : { on: true, password: smsPassword } });
@@ -175,7 +175,7 @@ function StepSection({ open, onOpen, onClose }: Edit) {
             <input type="password" dir="ltr" autoComplete="current-password" required maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <button className="btn-ghost" disabled={act.busy}>برنامهٔ کدساز را خاموش کن</button>
         </form>}
-        {me.role === "customer" && !me.smsStep && <form onSubmit={switchSms}>
+        {me.role === "customer" && !worker && !me.smsStep && <form onSubmit={switchSms}>
           <label className="field"><span>برای روشن کردن کد پیامکی، رمزت را بنویس</span>
             <input type="password" dir="ltr" autoComplete="current-password" required maxLength={128} value={smsPassword} onChange={(e) => setSmsPassword(e.target.value)} /></label>
           <button className="btn-ghost" disabled={act.busy}>کد پیامکی را روشن کن</button>
@@ -183,7 +183,7 @@ function StepSection({ open, onOpen, onClose }: Edit) {
         <AccountError error={act.error} />
         <div className="row mt-12">
           {!me.twoFactorEnabled && <Link className="btn btn-ghost" to="/setup">برنامهٔ کدساز را فعال می‌کنم</Link>}
-          {me.role === "customer" && me.smsStep && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => switchSms()}>کد پیامکی را خاموش کن</button>}
+          {me.role === "customer" && !worker && me.smsStep && <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => switchSms()}>کد پیامکی را خاموش کن</button>}
           <button type="button" className="btn-ghost" onClick={onClose}>بستن</button>
         </div>
       </>}

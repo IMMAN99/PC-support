@@ -6,6 +6,7 @@ import { checkCodeLimit, recordCodeSent } from "../customers/code-limit.js";
 import type { SignInTry } from "../generated/prisma/client.js";
 import { prisma } from "../prisma.js";
 import { useAppCode } from "./app-code.js";
+import { leftOffice } from "./reset-way.js";
 import { humanCheck, ipOf, mailCode, MOBILE_RE, textCode, useCode } from "./codes.js";
 import { lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
 import { realEmail, tellPasswordChanged } from "./number-change.js";
@@ -103,7 +104,7 @@ export const passwordReset = () => ({
         if (kept) await tx.account.update({ where: { id: kept.id }, data: { password: hash } });
         else await tx.account.create({ data: { id: randomUUID(), accountId: userId, providerId: "credential", userId, password: hash } });
         await tx.session.deleteMany({ where: { userId } });
-        const u = await tx.user.update({ where: { id: userId }, data: { lastResetWay: a.owner || way === "person" || !(a.worker || a.app) ? null : way, // only where proofs.ts asks for it
+        const u = await tx.user.update({ where: { id: userId }, data: { lastResetWay: a.owner || way === "person" || !(a.worker || a.app || await leftOffice(tx, userId)) ? null : way, // only where proofs.ts asks for it
           ...(given.includes("email") ? { emailVerified: true } : {}) }, select: { emailVerified: true, phoneNumberVerified: true } });
         await tx.auditLog.create({ data: { action: "account.password_reset", actorId: userId, target: userId, details: { way }, ip: ipOf(ctx.headers) } });
         return u.emailVerified && !!u.phoneNumberVerified;

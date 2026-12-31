@@ -6,3 +6,6 @@ export async function keepResetWay(tx: Prisma.TransactionClient, userId: string)
   const way = last?.action === "account.password_reset" ? (last.details as { way?: string } | null)?.way : null;
   if (way && ["sms", "email", "app"].includes(way)) await tx.user.update({ where: { id: userId }, data: { lastResetWay: way } });
 }
+
+/** Worked in the office before: a wallet can open for them again (proofs.ts), so the way of a reset is remembered for that time too. */
+export const leftOffice = async (tx: Prisma.TransactionClient, userId: string): Promise<boolean> => !!await tx.auditLog.count({ where: { target: userId, action: "admin.removed" } });

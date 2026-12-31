@@ -19,6 +19,8 @@ export function AdminAdmins() {
   const [f, setF] = useState({ name: "", who: "" });
   const [done, setDone] = useState<{ name: string; existing: boolean; who: string } | null>(null);
   const [added, setAdded] = useState(0);   // the access card asks for the list again after somebody new
+  const [former, setFormer] = useState<{ id: string; name: string }[]>([]);   // left the office with work money open: they sign in like a worker, so the desk helps them too
+  useEffect(() => { if (can("accounts.recover")) api<{ technicianId: string; name: string | null; former: boolean }[]>("/api/admin/wallets").then((w) => setFormer(w.filter((x) => x.former).map((x) => ({ id: x.technicianId, name: x.name ?? "" })))).catch(() => {}); }, [added, can("accounts.recover")]);
   const load = useCallback(() => api<AdminRow[]>("/api/admin/admins").then(setRows).catch(act.setError), []);
   useEffect(() => { void load(); }, [load]);
   async function add(e: FormEvent) {
@@ -28,7 +30,7 @@ export function AdminAdmins() {
     await adding.run(async () => { setDone({ ...await api<{ name: string; existing: boolean }>("/api/admin/admins", { method: "POST", json }), who }); setF({ name: "", who: "" }); setAdded((n) => n + 1); await load(); });
   }
   const missing = adding.error instanceof ApiError && adding.error.code === "ACCOUNT_INCOMPLETE" ? (adding.error.body as { missing?: string[] }).missing ?? [] : [];
-  const atDesk = rows.filter((r) => !r.banned && !r.isOwner && r.id !== me?.id && (!r.isAdmin || me?.isOwner)).map((r) => ({ id: r.id, name: r.name }));
+  const atDesk = rows.filter((r) => !r.banned && !r.isOwner && r.id !== me?.id && (!r.isAdmin || me?.isOwner)).map((r) => ({ id: r.id, name: r.name })).concat(former);
   return (
     <main className="wide">
       <h1>مدیرها</h1>

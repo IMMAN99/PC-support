@@ -114,7 +114,7 @@ export const login = () => ({
       if ((await prisma.signInTry.deleteMany({ where: { id: row.id, proofs: row.proofs } })).count !== 1) throw over("login"); // one try, one session
       // the first full sign-in ends the rule of a reset; what counted under it keeps counting for this sign-in
       const kept = n.done && a.resetWay && parse(proofs).includes("email") ? add(proofs, "recovered") : proofs;
-      if (n.done && a.resetWay) await prisma.user.updateMany({ where: { id: userId, lastResetWay: a.resetWay }, data: { lastResetWay: null } });
+      if (n.done && a.resetWay && (a.worker || a.app)) await prisma.user.updateMany({ where: { id: userId, lastResetWay: a.resetWay }, data: { lastResetWay: null } });
       const session = await ctx.context.internalAdapter.createSession(userId, false, { proofs: kept }, true);
       if (await stale()) { await prisma.session.deleteMany({ where: { id: session.id } }); throw over("login"); }
       const full = await ctx.context.internalAdapter.findUserById(userId);

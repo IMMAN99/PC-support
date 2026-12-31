@@ -10,7 +10,7 @@ import { skipOf } from "../policy/skip.js";
 import { holders, notify } from "../staff-messages/notify.js";
 import { prisma } from "../prisma.js";
 import { endPayout, walletView } from "./technician-wallet.controller.js";
-import { walletOf } from "./wallet.js";
+import { walletOf, workMoneyOpen } from "./wallet.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
 const STATUSES: PayoutStatus[] = ["requested", "prepared", "approved", "paid", "rejected", "cancelled"];
@@ -23,10 +23,11 @@ export class AdminWalletsController {
   @Can("wallets.view")
   async list() {
     const ids = (await prisma.techWalletEntry.groupBy({ by: ["technicianId"] })).map((g) => g.technicianId);
-    const name = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+    const name = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, role: true } })).map((u) => [u.id, u]));
     const rows = await Promise.all(ids.map(async (id) => {
       const w = await walletOf(prisma, id);
-      return { technicianId: id, name: name.get(id) ?? null, available: w.available, waiting: w.waiting, owed: Math.max(0, -w.available) };
+      return { technicianId: id, name: name.get(id)?.name ?? null, available: w.available, waiting: w.waiting, owed: Math.max(0, -w.available),
+        former: name.get(id)?.role === "customer" && await workMoneyOpen(prisma, id) }; // left the office; the portal offers help at the desk
     }));
     return rows.sort((a, b) => b.owed - a.owed || b.available - a.available);
   }

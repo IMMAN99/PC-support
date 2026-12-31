@@ -282,7 +282,8 @@ export const auth = betterAuth({
         }
         // Staff sessions end STAFF_SESSION_MAX_MS after sign-in even when used every day (customers keep the 7-day rolling session).
         const s = (returned as { session?: { id?: string; createdAt?: Date | string; impersonatedBy?: string | null } } | null)?.session;
-        if (u && s?.id && (u as { role?: string | null }).role !== "customer" && s.createdAt && Date.now() - new Date(s.createdAt).getTime() > STAFF_SESSION_MAX_MS) {
+        if (u?.id && s?.id && s.createdAt && Date.now() - new Date(s.createdAt).getTime() > STAFF_SESSION_MAX_MS
+          && ((u as { role?: string | null }).role !== "customer" || (await accountOf(u.id))?.worker)) {
           await prisma.session.deleteMany({ where: { id: s.id } });
           return ctx.json(null);
         }

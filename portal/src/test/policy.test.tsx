@@ -15,6 +15,7 @@ const ALL = ["requests.view_all", "requests.work", "requests.assign", "requests.
 /** What the server says to «افزودن مدیر». */
 let answer: [number, unknown] = [201, {}];
 let staffRows: object[] = [];
+let wallets: object[] = [];
 let calls: { url: string; method: string; body?: unknown }[] = [];
 function serve(perms: { admin: boolean; jobs: string[]; actions: string[] }) {
   calls = [];
@@ -26,6 +27,7 @@ function serve(perms: { admin: boolean; jobs: string[]; actions: string[] }) {
     if (u.endsWith("/api/me")) return json(ME);
     if (u.endsWith("/api/me/permissions")) return json(perms);
     if (u.endsWith("/api/presence/me")) return json({ available: false, onLeaveUntil: null });
+    if (u.endsWith("/api/admin/wallets")) return json(wallets);
     if (u.endsWith("/api/admin/admins")) return method === "POST" ? json(answer[1], answer[0]) : json(staffRows);
     return json([]);
   }) as unknown as typeof fetch;
@@ -142,6 +144,15 @@ describe("adding an admin", () => {
     send("09123456789");
     await within(card).findByRole("status");
     expect(within(card).queryByRole("alert")).toBeNull();
+  });
+  it("former staff with work money left can be helped at the desk here", async () => {
+    wallets = [{ technicianId: "f1", name: "همکار سابق", former: true }, { technicianId: "t1", name: "کارشناس", former: false }];
+    serve({ admin: true, jobs: [], actions: [...ALL, "accounts.recover"] });
+    show("/dashboard/office/admins");
+    const card = (await screen.findByRole("heading", { name: "کد بازیابی حضوری" })).closest("form")!;
+    expect(card).toHaveTextContent("همکار سابق");
+    expect(card).not.toHaveTextContent("کارشناس");
+    wallets = [];
   });
   it.each(["INVALID_INPUT", "NO_SUCH_NUMBER", "NAME_NEEDED", "TECHNICIAN_ACCOUNT", "APPLICATION_WAITS", "ALREADY_STAFF", "ACCOUNT_BLOCKED"])("%s has a text of its own, inside the form", async (code) => {
     const { card, send } = await open();

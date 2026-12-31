@@ -43,15 +43,19 @@ export async function walletView(technicianId: string, now = new Date()) {
   };
 }
 
+/** Who left takes out the whole rest, however little: nothing more comes to reach the minimum with. */
+const minimumFor = async (user: { id: string; role?: string | null }, min: number) => (user.role === "customer" ? Math.max(1, Math.min(min, (await walletOf(prisma, user.id)).available)) : min);
+
 @Controller("technician/wallet")
 @UseGuards(TechWalletGuard)
 export class TechnicianWalletController {
   @Get()
   async mine(@Session() s: UserSession) {
     const u = await prisma.user.findUniqueOrThrow({ where: { id: s.user.id }, select: { payoutSheba: true, payoutShebaHolder: true, payoutShebaChangedAt: true } });
+    const view = await walletView(s.user.id);
     const p = await prisma.techPayout.findFirst({ where: { technicianId: s.user.id, status: { in: [...OPEN] } } });
     return {
-      ...await walletView(s.user.id),
+      ...view, minWithdrawalToman: await minimumFor(s.user as never, view.minWithdrawalToman),
       sheba: u.payoutSheba ? { last4: shebaLast4(u.payoutSheba), holder: u.payoutShebaHolder, changedAt: u.payoutShebaChangedAt } : null,
       payout: p ? { id: p.id, amountToman: p.amountToman, status: p.status, createdAt: p.createdAt } : null,
     };
@@ -80,7 +84,7 @@ export class TechnicianWalletController {
     const me = s.user.id;
     const amount = b?.amountToman;
     const set = await readSettings();
-    if (!Number.isInteger(amount) || (amount as number) < (set["pay.min_withdrawal_toman"] as number) || (amount as number) > 2_000_000_000) throw new BadRequestException("BELOW_MINIMUM");
+    if (!Number.isInteger(amount) || (amount as number) < await minimumFor(s.user as never, set["pay.min_withdrawal_toman"] as number) || (amount as number) > 2_000_000_000) throw new BadRequestException("BELOW_MINIMUM");
     try {
       const p = await prisma.$transaction(async (tx) => {
         await lockWallet(tx, me);
