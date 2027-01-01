@@ -41,7 +41,7 @@ const APPLY: Item = ["/dashboard/apply", "درخواست همکاری", true], S
 export function menuFor(me: Me, can: Can): Group[] {
   const own: Group = { name: "حساب من", items: [["/dashboard/my", "درخواست‌های من", true], ["/dashboard/my/credits", "اعتبار من"], ["/dashboard/my/info", "اطلاعات من"]] };
   if (me.role === "admin") return [own, ...OFFICE.map(([name, pages]) => ({ name, items: pages.filter(([, , needs]) => needs.some(can)).map(([p, text]): Item => [at(p), text, p === ""]) })).filter((g) => g.items.length)];
-  if (me.role === "technician" && me.applicationStatus === "approved") return [own, { name: "کار", items: [["/dashboard/tech", "صف درخواست‌ها", true], WALLET, ["/dashboard/tech/leave", "مرخصی"], STATE] }];
+  if (me.role === "technician" && me.applicationStatus === "approved") return [own, { name: "کار", items: [["/dashboard/tech", "صف درخواست‌ها", true], WALLET, ...(me.inside ? [] : [["/dashboard/tech/messages", "پیام‌های دفتر"] as Item]), ["/dashboard/tech/leave", "مرخصی"], STATE] }];
   // work stopped by the office: what was earned can still be taken out
   if (me.role === "technician" && STOPPED.includes(me.applicationStatus ?? "")) return [own, { name: "کار", items: [STATE, WALLET] }];
   if (me.workWallet) own.items.push(WALLET);

@@ -32,6 +32,7 @@ export const MESSAGE_TEXT: Record<string, string | ((m: Message) => string)> = {
   adjustment_approve: "اصلاح اعتبار منتظر تأیید است",
   code_start: "کد هدیهٔ تازه منتظر شروع است",
   dispute_decide: "اعتراض مشتری منتظر تصمیم است",
+  team_message: "پیام تازه از دفتر", team_reply: "پیام تازه از کارشناس",
   owner_skipped: "یک مالک قانون ایمنی را رد کرد",
   leave_asked: "درخواست مرخصی منتظر تصمیم است",
 };
@@ -102,8 +103,10 @@ export function MessageBell() {
   useEffect(() => {
     const t = setInterval(() => void ask(), 20_000);
     const back = () => { if (document.visibilityState === "visible") void ask(); };
+    const read = () => void ask(); // an open chat has just been read (TeamChat.tsx)
     document.addEventListener("visibilitychange", back);
-    return () => { clearInterval(t); document.removeEventListener("visibilitychange", back); };
+    window.addEventListener("chat-read", read);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", back); window.removeEventListener("chat-read", read); };
   }, [ask]);
   const { pathname } = useLocation();
   useEffect(() => { void ask(); }, [ask, pathname]); // what was just done on a page may have finished a message's work

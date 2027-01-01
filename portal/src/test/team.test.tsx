@@ -7,13 +7,13 @@ import { SessionProvider } from "../session";
 const ME = { id: "o1", email: "o@example.test", name: "مدیر", role: "admin", isSenior: false, twoFactorEnabled: true, username: "o", displayUsername: "o", phoneNumber: "09120000000", applicationStatus: null };
 const TECH = { ...ME, id: "t1", name: "سارا", role: "technician", applicationStatus: "approved" };
 const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
-const person = (id: string, name: string, o: object = {}) => ({ id, name, staff: false, isSenior: false, state: "offline", leaveUntil: null, job: null, freeSince: null, lastSeenAt: null, notTaken: 0, daysOff: [5], dayOff: false, hasPhone: true, ...o });
+const person = (id: string, name: string, o: object = {}) => ({ id, name, staff: false, isSenior: false, state: "offline", leaveUntil: null, job: null, freeSince: null, lastSeenAt: null, notTaken: 0, daysOff: [5], dayOff: false, hasPhone: true, unread: 0, ...o });
 const TEAM = { waiting: { count: 3, oldestAt: ago(75) }, free: 1, people: [
   person("t1", "سارا محمدی", { isSenior: true, state: "busy", job: { id: "r1", code: "PC-AAAAAA", since: ago(20) }, lastSeenAt: ago(0) }),
-  person("t2", "علی رضایی", { state: "available", freeSince: ago(12), lastSeenAt: ago(0), notTaken: 2 }),
+  person("t2", "علی رضایی", { state: "available", freeSince: ago(12), lastSeenAt: ago(0), notTaken: 2, unread: 3 }),
   person("s1", "همکار دفتر", { staff: true, state: "away", daysOff: null, hasPhone: false }),
   person("t3", "رضا", { state: "day_off", dayOff: true }),
-] };
+], stopped: [{ id: "t9", name: "کارشناس پیشین", unread: 0 }] };
 type Call = { at: string; body: unknown };
 let me: object, actions: string[], routes: Record<string, () => [number, unknown]>, calls: Call[];
 const called = (at: string) => calls.filter((c) => c.at === at);
@@ -88,6 +88,13 @@ describe("the team page", () => {
     fireEvent.click(screen.getByLabelText("پنجشنبه"));
     fireEvent.click(screen.getByRole("button", { name: "ذخیرهٔ روزهای تعطیل" }));
     await waitFor(() => expect(called("PUT /api/admin/team/t2/days-off")[0]?.body).toEqual({ days: [5, 4] }));
+  });
+  it("«پیام» opens the technician's chat and says how many are new; not for office staff; a stopped one's chat is still there", async () => {
+    show();
+    const link = within(await row("علی رضایی")).getByRole("link", { name: "پیام علی رضایی (۳ تازه)" });
+    expect(link).toHaveAttribute("href", "/dashboard/office/team/t2");
+    expect(within(await row("همکار دفتر")).queryByRole("link", { name: /^پیام/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "کارشناس پیشین" })).toHaveAttribute("href", "/dashboard/office/team/t9");
   });
   it("asks again every 15 seconds while the page is seen", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

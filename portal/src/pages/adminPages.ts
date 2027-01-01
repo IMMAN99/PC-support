@@ -5,6 +5,7 @@ export { AdminReview } from "./AdminReview";
 export { AdminAdmins } from "./AdminAdmins";
 export { AdminAudit } from "./AdminAudit";
 export { AdminRequests } from "./AdminRequests";
+export { AdminTeamChat } from "./TeamChats";
 export { AdminTeam } from "./AdminTeam";
 export { AdminWork } from "./AdminWork";
 export { AdminChangeRequest, AdminChangeRequests } from "./AdminChangeRequests";

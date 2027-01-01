@@ -36,7 +36,7 @@ describe("the menu shows only what the person may open", () => {
   it.each([
     ["a customer", customer, OWN], ["an applicant", { ...customer, applicationStatus: "submitted" }, [...OWN, "درخواست همکاری"]],
     ["a former staff member with money left", { ...customer, workWallet: true }, [...OWN, "کیف پول من"]],
-    ["an approved technician", tech, [...OWN, "صف درخواست‌ها", "کیف پول من", "مرخصی", "وضعیت همکاری"]],
+    ["an approved technician", tech, [...OWN, "صف درخواست‌ها", "کیف پول من", "پیام‌های دفتر", "مرخصی", "وضعیت همکاری"]],
     ["a stopped technician", { ...tech, applicationStatus: "suspended" }, [...OWN, "وضعیت همکاری", "کیف پول من"]],
   ])("%s", async (_n, me, want) => {
     serve(me);

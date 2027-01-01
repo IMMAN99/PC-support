@@ -728,3 +728,15 @@ li:last-child > .process-row { border-bottom: 0; }
 .geo button .ic { width: 20px; height: 20px; }
 .geo .geo-me { position: absolute; bottom: 10px; inset-inline-start: 10px; padding-inline: 14px; border-radius: 999px; }
 .geo-zoom { position: absolute; bottom: 10px; inset-inline-end: 10px; display: grid; gap: 8px; }
+
+/* ---------- the chat between the office and a technician (TeamChat.tsx) ---------- */
+.chat-list { position: relative; max-height: max(240px, min(56dvh, 560px)); overflow-y: auto; margin: 0 -8px 14px; padding: 4px 8px; border-radius: 12px; }
+.chat-list ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.chat-list li { justify-self: end; max-width: min(85%, 460px); padding: 8px 14px; border-radius: 16px; background: var(--blue2); border: 1px solid var(--line); }
+.chat-list li[data-mine="true"] { justify-self: start; background: var(--peach); }
+.chat-list li p { margin: 2px 0; }
+.chat-list li .user-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-list small { display: block; font-size: 12px; color: var(--muted); }
+.chat-list .chat-ask { margin: 6px 0; }
+.chat-list .chat-ask a { display: inline-flex; align-items: center; min-height: 44px; }
+.chat-older { display: flex; margin: 0 auto 12px; }

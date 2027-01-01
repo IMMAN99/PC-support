@@ -8,8 +8,8 @@ import { useExpiredSession } from "../search/useExpiredSession";
 import { usePermissions, useSession } from "../session";
 
 interface Person { id: string; name: string; staff: boolean; isSenior: boolean; state: string; leaveUntil: string | null; job: { id: string; code: string; since: string | null } | null;
-  freeSince: string | null; lastSeenAt: string | null; notTaken: number; daysOff: number[] | null; dayOff: boolean; hasPhone: boolean }
-interface Team { waiting: { count: number; oldestAt: string | null }; free: number; people: Person[] }
+  freeSince: string | null; lastSeenAt: string | null; notTaken: number; daysOff: number[] | null; dayOff: boolean; hasPhone: boolean; unread: number }
+interface Team { waiting: { count: number; oldestAt: string | null }; free: number; people: Person[]; stopped?: { id: string; name: string; unread: number }[] }
 interface Waiting { id: string; code: string; type: string; category: string }
 
 const ORDER = ["available", "busy", "away", "on_leave", "day_off", "offline"];
@@ -62,7 +62,7 @@ export function AdminTeam() {
     ? <span>{can("requests.view_all") ? <Link to={`/dashboard/office/requests/${p.job.id}`} className="mono">{p.job.code}</Link> : <span className="mono">{p.job.code}</span>}{p.job.since && <span className="muted small"> · {faAge(minutes(p.job.since))}</span>}</span>
     : p.freeSince ? <span>{minutes(p.freeSince) ? `آزاد از ${faRelative(p.freeSince)}` : "تازه آزاد شده"}</span> : <span>—</span>;
   const row = (p: Person) => {
-    const name = faDigits(p.name), of = <span className="sr-only"> {name}</span>, shown = panel?.id === p.id ? panel.kind : null;
+    const name = faDigits(p.name), of = <>{" "}<span className="sr-only">{name}</span></>, shown = panel?.id === p.id ? panel.kind : null;
     return <Fragment key={p.id}>
       <tr>
         <td data-label="نام"><span><strong>{name}</strong>{p.isSenior && <> <span className="badge">ارشد</span></>}{p.staff && <> <span className="badge">دفتر</span></>}</span></td>
@@ -72,6 +72,7 @@ export function AdminTeam() {
         <td data-label="آخرین حضور"><span>{p.lastSeenAt ? faRelative(p.lastSeenAt) : "—"}</span></td>
         <td data-label="امروز برنداشته"><span>{faDigits(p.notTaken)}</span></td>
         <td data-label="" className="pv-actions"><div>
+          {!p.staff && !me?.inside && <Link to={`/dashboard/office/team/${p.id}`} className="btn btn-ghost">پیام{of}{p.unread > 0 && <>{" "}<span className="small">({faDigits(p.unread)} تازه)</span></>}</Link>}
           {p.hasPhone && p.id !== me?.id && (phone?.id === p.id ? <a href={`tel:${phone.number}`} className="btn btn-ghost mono" dir="ltr" ref={focusOnShow}>{faDigits(phone.number)}</a>
             : <button type="button" className="btn-ghost" disabled={act.busy} onClick={() => void showPhone(p.id)}>تماس{of}</button>)}
           {assigns && p.state !== "busy" && <button type="button" className="btn-ghost" aria-expanded={shown === "assign"} disabled={act.busy} onClick={() => open(p.id, "assign")}>واگذاری{of}</button>}
@@ -111,6 +112,8 @@ export function AdminTeam() {
           <thead><tr><th>نام</th><th>وضعیت</th><th>الان</th><th>آخرین حضور</th><th>امروز برنداشته</th><th><span className="sr-only">کارها</span></th></tr></thead>
           <tbody>{sorted(team.people).map(row)}</tbody>
         </table></div>}
+        {!!team.stopped?.length && !me?.inside && <section className="card"><h2>پیام‌های کارشناس‌هایی که همکاری‌شان متوقف شده</h2>
+          <ul className="plain">{team.stopped.map((p) => <li key={p.id} className="row"><Link to={`/dashboard/office/team/${p.id}`} className="btn btn-ghost">{faDigits(p.name)}</Link>{p.unread > 0 && <span className="muted small">{faDigits(p.unread)} تازه</span>}</li>)}</ul></section>}
         <p className="muted small">«امروز برنداشته» یعنی خبر درخواست وقتی رسید که آزاد بود، ولی درخواست پنج دقیقه در صف ماند. فقط یک عدد است، نه جریمه.</p>
       </>}
     </main>

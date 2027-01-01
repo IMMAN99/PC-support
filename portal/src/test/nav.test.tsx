@@ -33,7 +33,7 @@ describe("TopBar", () => {
     expect((await screen.findAllByText("سارا محمدی")).some((e) => e.classList.contains("top-name"))).toBe(true);
     expect(document.querySelector(".brand")!.textContent).toMatch(/پشتیبان پی‌سی/);
     expect(document.querySelector(".who")!.textContent).toMatch(/داشبورد\s*·\s*سارا محمدی/);
-    expect(menuTexts()).toEqual(["درخواست‌های من", "اعتبار من", "اطلاعات من", "صف درخواست‌ها", "کیف پول من", "مرخصی", "وضعیت همکاری", "خروج"]);
+    expect(menuTexts()).toEqual(["درخواست‌های من", "اعتبار من", "اطلاعات من", "صف درخواست‌ها", "کیف پول من", "پیام‌های دفتر", "مرخصی", "وضعیت همکاری", "خروج"]);
   });
 
   it("gives a pending technician their own pages and the application, no work page", async () => {

@@ -2,6 +2,7 @@
 export { Apply } from "./Apply";
 export { Availability, TechnicianHome } from "./TechnicianHome";
 export { TechnicianWallet } from "./TechnicianWallet";
+export { OfficeMessages } from "./TeamChats";
 export { Leave } from "./Leave";
 export { Account } from "./Account";
 export { RequestDetail } from "../components/RequestDetail";
