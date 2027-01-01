@@ -12,7 +12,7 @@ export const ACTIONS = [
   "leave.view", "leave.decide",
   "change_requests.view", "change_requests.decide",
   "audit.read", "search.stats", "outbox.read",
-  "stats.view", "onsite.view", "onsite.assign", "onsite.schedule", "reservations.handle",
+  "stats.view", "onsite.view", "onsite.assign", "onsite.schedule", "reservations.handle", "team.contact",
   "payments.view", "balances.view", "adjustments.prepare", "adjustments.approve",
   "cashouts.view", "cashouts.prepare", "cashouts.approve", "cashouts.mark_paid",
   "prices.edit", "disputes.view", "disputes.decide", "jobs.view", "debts.view", "debts.record", "subscriptions.view",

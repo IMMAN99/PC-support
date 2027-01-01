@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { CR_STATUS, CUSTOMER_STATUS, errorText, LEAVE_STATUS, REQUEST_STATUS, STATUS } from "../fa";
+import { CR_STATUS, CUSTOMER_STATUS, errorText, LEAVE_STATUS, REQUEST_STATUS, STATUS, TEAM_STATE } from "../fa";
 import { ApiError, exampleDate, faDigits, isoToJalali, jalaliDateTimeToIso, jalaliToIso, latinDigits } from "../api";
 
 export function ErrorNote({ error, texts }: { error: unknown; texts?: Record<string, string> }) {
@@ -34,6 +34,9 @@ export function Icon({ name }: { name: IconName }) {
 export function Card({ title, icon, children }: { title?: ReactNode; icon?: IconName; children: ReactNode }) {
   return <section className="card">{title && <h2>{icon && <Icon name={icon} />}{title}</h2>}{children}</section>;
 }
+
+/** `ref` for what takes the place of a pressed button, so the keyboard isn't lost with it. Outside components: the same function each time, so it runs once. */
+export const focusOnShow = (el: HTMLElement | null) => el?.focus();
 
 /** Empty list: an icon, one line of what is missing, and optionally the next step (a button or link). */
 export function EmptyState({ icon = "inbox", title, children }: { icon?: IconName; title: string; children?: ReactNode }) {
@@ -116,6 +119,7 @@ const STATUS_DOMAINS: Record<string, { label: Record<string, string>; tone: Reco
   customer: { label: CUSTOMER_STATUS, tone: { new: "new", assigned: "work", in_progress: "work", waiting_customer: "wait", appointment_scheduled: "appt", awaiting_choice: "wait", resolved: "ok", cancelled: "cancel", escalated: "bad" } },
   application: { label: STATUS, tone: { contact_unverified: "cancel", draft: "cancel", submitted: "new", under_review: "work", info_requested: "wait", approved: "ok", rejected: "bad", suspended: "bad", revoked: "bad", withdrawn: "cancel" } },
   leave: { label: LEAVE_STATUS, tone: { pending: "wait", approved: "ok", rejected: "bad", cancelled: "cancel" } },
+  team: { label: TEAM_STATE, tone: { available: "ok", busy: "work", away: "wait", on_leave: "appt", day_off: "cancel", offline: "cancel" } },
   change: { label: CR_STATUS, tone: { open: "new", approved: "ok", rejected: "bad", withdrawn: "cancel" } },
 };
 export function StatusBadge({ domain, status, label }: { domain: keyof typeof STATUS_DOMAINS; status: string; label?: ReactNode }) {

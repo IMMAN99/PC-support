@@ -288,6 +288,8 @@ const ERRORS: Record<string, string> = {
 };
 
 export const LEAVE_STATUS: Record<string, string> = { pending: "در انتظار تأیید", approved: "تأیید شد", rejected: "رد شد", cancelled: "لغو شد" };
+/** The team page (backend/src/team). */
+export const TEAM_STATE: Record<string, string> = { available: "در دسترس", busy: "مشغول", away: "در دسترس نیست", on_leave: "در مرخصی", day_off: "روز تعطیل", offline: "آفلاین" };
 /** NOT_CANCELLABLE is shared with the customer's cancel; on the leave page it means this. */
 export const LEAVE_ERRORS: Record<string, string> = { NOT_CANCELLABLE: "این مرخصی دیگر لغو نمی‌شود." };
 
@@ -396,7 +398,7 @@ export const AUDIT_ACTIONS = [
   "owner.entered", "owner.inside_action", "owner.left",
   "request.address_corrected", "request.back_online", "request.cancelled", "request.closed_unanswered", "request.created", "request.handed_over", "request.home_accepted", "request.home_declined", "request.home_offered", "request.personal_data_erased", "request.place_chosen", "request.time_lost", "request.unassigned", "request.viewed", "request.visit_stuck", "seed.demo", "sms.daily_cap_reached",
   "control_exception", "staff.job_granted", "staff.job_removed",
-  "technician.profile_updated", "retention.ran", "technician.sign_up_existing", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
+  "technician.days_off_set", "technician.phone_viewed", "technician.profile_updated", "retention.ran", "technician.sign_up_existing", "technician.senior_removed", "technician.senior_set", "technician.signed_up",
 ];
 /** DES-03 (draft wording): readable names for the log. An action not listed here is shown as its key. */
 export const AUDIT_LABEL: Record<string, string> = {
@@ -427,7 +429,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   "leave.end_rejected": "پایان زودتر مرخصی رد شد", "leave.end_requested": "پایان زودتر مرخصی خواسته شد", "leave.rejected": "مرخصی رد شد", "leave.requested": "مرخصی خواسته شد",
   "owner.entered": "مالک وارد حساب شد", "owner.inside_action": "کار مالک داخل حساب", "owner.left": "مالک از حساب برگشت",
   "request.created": "درخواست مشتری ثبت شد", "request.viewed": "درخواست مشتری دیده شد", "seed.demo": "داده‌های نمونه ساخته شد",
-  "technician.profile_updated": "پروفایل کارشناس عوض شد", "technician.senior_removed": "سطح ارشد برداشته شد", "technician.senior_set": "کارشناس ارشد شد",
+  "technician.days_off_set": "روزهای تعطیل کارشناس عوض شد", "technician.phone_viewed": "شمارهٔ همکار دیده شد", "technician.profile_updated": "پروفایل کارشناس عوض شد", "technician.senior_removed": "سطح ارشد برداشته شد", "technician.senior_set": "کارشناس ارشد شد",
   "technician.signed_up": "کارشناس ثبت‌نام کرد", "technician.sign_up_existing": "ثبت‌نام با ایمیلی که حساب دارد", "retention.ran": "پاک‌سازی روزانه انجام شد",
 };
 export const AUDIT_GROUP_LABEL: Record<string, string> = {

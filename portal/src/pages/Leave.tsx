@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, exampleDate, faDate, faDigits, faTime, jalaliToIso, latinDigits, leaveEndMs } from "../api";
 import { LEAVE_ERRORS, LEAVE_STATUS } from "../fa";
+import { DaysOff } from "../components/DaysOff";
 import { Card, ErrorNote, useAction, StatusBadge } from "../components/ui";
 
 interface LeaveItem { id: string; startsAt: string; hours: number; reason: string | null; status: string; decisionReason: string | null; createdAt: string;
@@ -18,7 +19,9 @@ export function Leave() {
   const [bad, setBad] = useState(false);
   const [ending, setEnding] = useState<string | null>(null); // the leave whose end-request form is open
   const [endReason, setEndReason] = useState("");
+  const [days, setDays] = useState<number[] | null>(null);
   const act = useAction();
+  useEffect(() => { api<{ days?: number[] }>("/api/technician/days-off").then((r) => setDays(r?.days ?? null)).catch(act.setError); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const load = useCallback(() => api<LeaveItem[]>("/api/technician/leave").then(setItems).catch((e) => act.setError(e)), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, [load]);
 
@@ -62,6 +65,10 @@ export function Leave() {
           {done && <p className="note ok" role="status">درخواستت ثبت شد؛ منتظر تأیید مدیر باش.</p>}
         </form>
       </Card>
+      {days && <Card title="روزهای تعطیل" icon="calendar">
+        <p className="muted small">در این روزها پیامک درخواست تازه نمی‌گیری. بقیهٔ پیام‌ها می‌رسند و اگر خواستی می‌توانی کار کنی.</p>
+        <DaysOff url="/api/technician/days-off" days={days} />
+      </Card>}
       <Card title="درخواست‌های من" icon="list">
         {items && (items.length === 0 ? <p className="muted">هنوز درخواستی نداده‌ای.</p> : (
           <ul>{items.map((l) => (

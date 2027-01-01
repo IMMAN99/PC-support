@@ -98,6 +98,7 @@ model TechnicianProfile {
   preferredHours  String?
   languages       String[] @default([])
   bio             String?
+  daysOff         Int[]    @default([5]) // weekdays without an SMS about new requests: 0 Sunday … 5 Friday, 6 Saturday
   updatedAt       DateTime @updatedAt
 
   @@map("technician_profile")
@@ -429,6 +430,7 @@ model StaffMessage {
   smsAt      DateTime? // covered by an SMS
   smsTries   Int       @default(0)
   smsRetryAt DateTime?
+  notTakenAt DateTime? // request_new: when this alert came, if the person was free and the request still waited five minutes later (team/not-taken.ts)
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, kind, target])
@@ -455,6 +457,8 @@ model TechnicianPresence {
   userId     String   @id
   available  Boolean  @default(false)
   lastSeenAt DateTime @default(now())
+  /// While available: since when without a break, or since their last job ended. Null: not known.
+  freeSince  DateTime?
 
   @@map("technician_presence")
 }

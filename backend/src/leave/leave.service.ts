@@ -36,11 +36,17 @@ export const toView = (l: LeaveRequest) => ({
 
 /** Approved leave that covers `now` (start counts, end does not); `until` is the latest end of the leave covering `now`. */
 export async function activeLeave(technicianId: string, now = new Date()): Promise<{ until: Date } | null> {
+  const until = (await activeLeaves([technicianId], now)).get(technicianId);
+  return until ? { until } : null;
+}
+/** The same for several people at once: who is on leave, and until when. */
+export async function activeLeaves(ids: string[], now = new Date()): Promise<Map<string, Date>> {
   const rows = await prisma.leaveRequest.findMany({
-    where: { technicianId, status: "approved", startsAt: { lte: now, gt: new Date(now.getTime() - MAX_HOURS * HOUR) } },
+    where: { technicianId: { in: ids }, status: "approved", startsAt: { lte: now, gt: new Date(now.getTime() - MAX_HOURS * HOUR) } },
   });
-  const ends = rows.map(endOf).filter((e) => e.getTime() > now.getTime());
-  return ends.length ? { until: new Date(Math.max(...ends.map((e) => e.getTime()))) } : null;
+  const until = new Map<string, Date>();
+  for (const l of rows) { const end = endOf(l); if (end > now && end > (until.get(l.technicianId) ?? now)) until.set(l.technicianId, end); }
+  return until;
 }
 
 export const listFor = async (technicianId: string) =>

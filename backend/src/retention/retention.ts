@@ -82,7 +82,7 @@ export async function cancelOpenRequestsOf(tx: Prisma.TransactionClient, custome
   let n = 0;
   // price rows before request rows, the one lock order (releaseHeldWork, a customer accepting a price)
   await tx.$queryRaw`SELECT q.id FROM quote q JOIN service_request r ON r.id = q."requestId" WHERE r."customerId" = ${customerId} AND q.status IN ('asked', 'sent', 'accepted') ORDER BY q.id FOR UPDATE OF q`;
-  for (const r of await tx.serviceRequest.findMany({ where: { customerId, status: { in: OPEN } } })) {
+  for (const r of await tx.serviceRequest.findMany({ where: { customerId, status: { in: OPEN } }, orderBy: { assigneeId: "asc" } })) { // two customers leaving at once free their technicians in the same order
     const { count } = await tx.serviceRequest.updateMany({ where: { id: r.id, status: r.status }, data: { status: "cancelled", closedAt: now, urgentUntil: null } });
     if (count !== 1) continue;
     await releaseLiveQuotes(tx, r.id, ["job", "visit_fee", "urgent_fee"]);

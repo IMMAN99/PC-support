@@ -34,7 +34,7 @@ const Apply = technician("Apply"), Availability = technician("Availability"), Te
 
 const admin = group(() => import("./pages/adminPages"));
 const AdminHome = admin("AdminHome"), AdminApplications = admin("AdminApplications"), AdminReview = admin("AdminReview"),
-  AdminAdmins = admin("AdminAdmins"), AdminAudit = admin("AdminAudit"), AdminRequests = admin("AdminRequests"), AdminWork = admin("AdminWork"),
+  AdminAdmins = admin("AdminAdmins"), AdminAudit = admin("AdminAudit"), AdminRequests = admin("AdminRequests"), AdminTeam = admin("AdminTeam"), AdminWork = admin("AdminWork"),
   AdminChangeRequest = admin("AdminChangeRequest"), AdminChangeRequests = admin("AdminChangeRequests"), AdminLeave = admin("AdminLeave"),
   AdminStats = admin("AdminStats"), AdminOnsite = admin("AdminOnsite"), AdminReservations = admin("AdminReservations"), AdminPayments = admin("AdminPayments"), AdminCredits = admin("AdminCredits"),
   AdminAdjustments = admin("AdminAdjustments"), AdminCashouts = admin("AdminCashouts"), AdminServices = admin("AdminServices"), AdminDisputes = admin("AdminDisputes"),
@@ -82,7 +82,7 @@ const ROUTE_TITLES: [string, string][] = [
   ["/dashboard/apply", "درخواست همکاری"], ["/dashboard/tech", "صف درخواست‌ها"], ["/dashboard/tech/requests/:id", "درخواست"],
   ["/dashboard/tech/wallet", "کیف پول من"], ["/dashboard/tech/leave", "مرخصی"], ["/dashboard/office/start", "در حال بارگذاری"], ["/dashboard/office", "نمای کلی"], ["/dashboard/office/applications", "درخواست‌های همکاری"],
   ["/dashboard/office/applications/:id", "بررسی درخواست همکاری"], ["/dashboard/office/admins", "مدیرها"], ["/dashboard/office/audit", "گزارش فعالیت"], ["/dashboard/office/outbox", "پیام‌های آزمایشی"],
-  ["/dashboard/office/requests", "درخواست‌های مشتری"], ["/dashboard/office/requests/:id", "درخواست مشتری"], ["/dashboard/office/work", "کار فنی"], ["/dashboard/office/work/wallet", "کیف پول من"], ["/dashboard/office/change-requests", "درخواست‌های اصلاح"],
+  ["/dashboard/office/requests", "درخواست‌های مشتری"], ["/dashboard/office/requests/:id", "درخواست مشتری"], ["/dashboard/office/team", "تیم"], ["/dashboard/office/work", "کار فنی"], ["/dashboard/office/work/wallet", "کیف پول من"], ["/dashboard/office/change-requests", "درخواست‌های اصلاح"],
   ["/dashboard/office/change-requests/:id", "بررسی درخواست اصلاح"], ["/dashboard/office/leave", "مرخصی‌ها"], ["/dashboard/office/onsite", "ویزیت‌های حضوری"], ["/dashboard/office/reservations", "نوبت‌ها"], ["/dashboard/office/stats", "آمار درخواست‌ها"], ["/dashboard/office/payments", "پرداخت‌ها"], ["/dashboard/office/credits", "اعتبار مشتری‌ها"], ["/dashboard/office/adjustments", "اصلاح‌های اعتبار"], ["/dashboard/office/cashouts", "برداشت‌ها"], ["/dashboard/office/prices", "خدمات و قیمت اعتبار"], ["/dashboard/office/disputes", "اعتراض‌ها"], ["/dashboard/office/jobs", "کارهای پرداخت‌شده"], ["/dashboard/office/debts", "کیف پول کارشناس‌ها"], ["/dashboard/office/payouts", "برداشت کارشناس‌ها"], ["/dashboard/office/subscriptions", "اشتراک‌ها"], ["/dashboard/office/codes", "کدها"],
   ["/dashboard/my", "درخواست‌های من"], ["/dashboard/my/new", "درخواست جدید"], ["/dashboard/my/requests/:code", "پیگیری درخواست"], ["/dashboard/my/credits", "اعتبار من"], ["/dashboard/my/info", "اطلاعات من"],
 ];
@@ -268,6 +268,7 @@ export function App() {
         {AdminOutbox && <Route path="/dashboard/office/outbox" element={<Require role="admin"><AdminOutbox /></Require>} />}
         <Route path="/dashboard/office/requests" element={<Require role="admin"><AdminRequests /></Require>} />
         <Route path="/dashboard/office/requests/:id" element={<Require role="admin"><RequestDetail role="admin" /></Require>} />
+        <Route path="/dashboard/office/team" element={<Require role="admin"><AdminTeam /></Require>} />
         <Route path="/dashboard/office/work" element={<Require role="admin"><AdminWork /></Require>} />
         <Route path="/dashboard/office/work/wallet" element={<Require role="admin"><TechnicianWallet /></Require>} />
         <Route path="/dashboard/office/change-requests" element={<Require role="admin"><AdminChangeRequests /></Require>} />

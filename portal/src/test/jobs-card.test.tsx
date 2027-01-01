@@ -44,7 +44,7 @@ describe("the list here and the server's", () => {
 describe("«دسترسی‌ها»", () => {
   it("shows what the person has, with counts, and saves the change next to what was shown", async () => {
     serve(); await open();
-    expect([...document.querySelectorAll("summary")].map((s) => s.textContent)).toEqual(["منابع انسانی۱ از ۸", "درخواست و پشتیبانی۰ از ۷", "مالی۰ از ۱۹", "رشد۰ از ۲", "فنی۰ از ۴"]);
+    expect([...document.querySelectorAll("summary")].map((s) => s.textContent)).toEqual(["منابع انسانی۱ از ۸", "درخواست و پشتیبانی۰ از ۸", "مالی۰ از ۱۹", "رشد۰ از ۲", "فنی۰ از ۴"]);
     fireEvent.click(box(HR, "دیدن درخواست‌های اصلاح"));
     fireEvent.click(box("رشد", "دیدن آمار درخواست‌ها"));
     save();

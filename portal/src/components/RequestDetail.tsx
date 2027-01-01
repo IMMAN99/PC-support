@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { usePermissions, useSession } from "../session";
 import { api, exampleDate, faDate, faDigits, jalaliDateTimeToIso } from "../api";
 import { APPOINTMENT, CONTACT, EVENT_NOTES, REQUEST_STATUS, REQUEST_TOOL, REQUEST_TYPE, SAMPLE_LABEL } from "../fa";
-import { Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction, useConfirm } from "./ui";
+import { focusOnShow, Card, ErrorNote, Icon, JalaliDateTime, StatusBadge, useAction, useConfirm } from "./ui";
 import { HandoverForm } from "./HandoverForm";
 import { RouteMenu } from "./RouteMenu";
 import { VisitChanges } from "./VisitChanges";
@@ -32,7 +32,6 @@ const PANELS: Record<Panel, { title: string; label: string; confirm: string; req
   appointment_scheduled: { title: "نوبت حضوری", label: "یادداشت (اختیاری)", confirm: "ثبت نوبت حضوری", required: false },
 };
 
-const focusOnShow = (el: HTMLElement | null) => el?.focus();   // the pressed button is gone; keep the keyboard on the number
 
 /** Request detail for the assignee (role "technician") or an admin. The server checks both cases. */
 export function RequestDetail({ role }: { role: "technician" | "admin" }) {

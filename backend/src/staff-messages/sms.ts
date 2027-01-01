@@ -3,7 +3,7 @@ import { sendStaffNotice, SmsError } from "../messaging/messaging.js";
 import { prisma } from "../prisma.js";
 import { tehranAt, tehranIso } from "../reservations/office-days.js";
 import { waitingFor } from "./kinds.js";
-import { couldTakeNow, holders, notify } from "./notify.js";
+import { couldTakeNow, holders, notify, withoutDayOff } from "./notify.js";
 
 const MIN = 60_000;
 const OPEN_FOR = 2 * MIN, READ_WITHIN = 5 * MIN, GAP = 15 * MIN, RETRY = 5 * MIN;
@@ -45,8 +45,8 @@ async function tell(userId: string, now: Date, send: typeof sendStaffNotice): Pr
 
     const today = tehranIso(now), quiet = now < tehranAt(today, 8) || now >= tehranAt(today, 21), panel = u.staffPanel;
     const lastOf = { urgent: panel?.lastUrgentSmsAt, office: panel?.lastOfficeSmsAt } as Record<string, Date | null | undefined>;
-    // written when they were free: by now they may have taken another job or switched to away
-    const free = !fresh.some((m) => m.kind === "request_new") || (await couldTakeNow(tx, [userId])).length > 0;
+    // written when they were free: by now they may have taken another job or switched to away, or their day off has begun
+    const free = !fresh.some((m) => m.kind === "request_new") || (await withoutDayOff(tx, await couldTakeNow(tx, [userId]), now)).length > 0;
     const due = fresh.filter((m) => (m.rush || !quiet) && (free || m.kind !== "request_new")
       && (!since(panel?.lastSeenAt, OPEN_FOR) || !since(m.createdAt, READ_WITHIN))
       && (!since(panel?.lastSmsAt, GAP) || (m.rush && !since(lastOf[m.rush], GAP))));

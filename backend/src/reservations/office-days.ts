@@ -24,6 +24,8 @@ const wall = (d: Date) => new Date(d.getTime() + TEHRAN_MS);
 const minutes = (d: Date) => wall(d).getUTCHours() * 60 + wall(d).getUTCMinutes();
 
 export const tehranIso = (d: Date): string => wall(d).toISOString().slice(0, 10);
+/** 0 Sunday … 5 Friday, 6 Saturday. */
+export const tehranWeekday = (d: Date): number => wall(d).getUTCDay();
 /** The moment it is `hour` (9.5 = 09:30) in Tehran on that day. */
 export const tehranAt = (iso: string, hour: number): Date => new Date(Date.parse(`${iso}T00:00:00Z`) + hour * 3_600_000 - TEHRAN_MS);
 export const addDays = (iso: string, n: number): string => new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
