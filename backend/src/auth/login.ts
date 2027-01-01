@@ -10,6 +10,7 @@ import { customerEmail, humanCheck, ipOf, mailCode, MOBILE_RE, textCode, useCode
 import { failureCount, lockedNow, lockKey, LOGIN, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { type Account, accountOf, add, next, parse, type Proof, setupOnly } from "./proofs.js";
+import { rootOf } from "./linked.js";
 import { begin, byName, clean, current, err, forget, over } from "./sign-in-try.js";
 
 /** One login for everybody (claude/Poshtiban_PC_One_Account_Login_Design.md §4): a name, then one proof after the other until proofs.ts says it is enough.
@@ -89,6 +90,9 @@ export const login = () => ({
       const row = await current(ctx, "login"), ip = ipOf(ctx.headers);
       const { way, value } = (ctx.body ?? {}) as { way?: Proof; value?: unknown };
       if (!way || typeof value !== "string" || !value || value.length > 256 || !(await waysOf(row)).includes(way)) throw err("BAD_REQUEST", "WAY_NOT_OFFERED");
+      // no name: it goes on from a sign-in this browser has (loginStart); signed out meanwhile, there is nothing to go on from
+      const from = row.name ? null : (await getSessionFromCtx(ctx))?.session;
+      if (!row.name && from?.userId !== row.userId) throw over("login");
       const user = row.userId ? await prisma.user.findUnique({ where: { id: row.userId }, select: WHO }) : await named(row.name);
       const hash = user ? await hashOf(user.id) : null; // a reset while this runs must not leave a sign-in made with the old password
       const kind = way === "password" ? LOGIN : SECOND_STEP, key = lockKey(way === "password" ? "login" : "second", user?.id ?? row.name);
@@ -115,11 +119,11 @@ export const login = () => ({
       // the first full sign-in ends the rule of a reset; what counted under it keeps counting for this sign-in
       const kept = n.done && a.resetWay && parse(proofs).includes("email") ? add(proofs, "recovered") : proofs;
       if (n.done && a.resetWay && (a.worker || a.app)) await prisma.user.updateMany({ where: { id: userId, lastResetWay: a.resetWay }, data: { lastResetWay: null } });
-      const session = await ctx.context.internalAdapter.createSession(userId, false, { proofs: kept }, true);
-      if (await stale()) { await prisma.session.deleteMany({ where: { id: session.id } }); throw over("login"); }
+      const session = await ctx.context.internalAdapter.createSession(userId, false, { proofs: kept, fromSessionId: from ? rootOf(from) : null }, true);
+      if (await stale() || (from && !await prisma.session.count({ where: { id: from.id } }))) { await prisma.session.deleteMany({ where: { id: session.id } }); throw over("login"); }
       const full = await ctx.context.internalAdapter.findUserById(userId);
       await setSessionCookie(ctx, { session, user: full! });
-      // the smaller sign-in it went on from stays: on the website it is the same session (portal-link), and the person is still signed in there
+      // the smaller sign-in it went on from stays: on the website it is the same session (portal-link), and the person is still signed in there; signing out of one ends both (linked.ts)
       forget(ctx, "login");
       return ctx.json({ done: true });
     }),

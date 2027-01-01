@@ -183,7 +183,7 @@ describe("one login for everybody (auth/login.ts)", () => {
     const early = await signIn(app, usernameFor(mail).toUpperCase());
     assert.deepEqual(early.body, { done: true });
     for (const act of ["open", "approve"]) await admin.post(`/api/admin/applications/${t.applicationId}/${act}`).set("Origin", ORIGIN);
-    assert.equal((await early.agent.get("/api/technician/debt")).body.message, "MORE_PROOF", "approval asks the open sign-ins for the second proof");
+    assert.equal((await early.agent.get("/api/technician/debt")).status, 401, "approval ends the open sign-ins");
     const s = await signInFull(app, mail);
     assert.deepEqual(s.body, { done: true });
     assert.notEqual((await s.agent.get("/api/technician/debt")).body.message, "MORE_PROOF");

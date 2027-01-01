@@ -17,7 +17,10 @@ export interface Me {
   /** An owner is inside this account until then (components/Inside.tsx); the rest of `me` is the person whose account it is. */
   inside?: { until: string } | null;
 }
-interface SessionState { me: Me | null; loading: boolean; refresh: () => Promise<Me | null>; signOut: () => Promise<void> }
+interface SessionState { me: Me | null; loading: boolean;
+  /** Somebody came from the website and its sign-in didn't get through: is it the person who is signed in here (components/AskAccount.tsx)? sure: yes. */
+  unsure: boolean; sure: () => void;
+  refresh: () => Promise<Me | null>; signOut: () => Promise<void> }
 
 /** Search text stays per tab only while signed in (spec Part S §9). */
 export function clearSearchKeys() {
@@ -31,8 +34,11 @@ export function clearSearchKeys() {
 
 /** Website → portal without a second SMS code (backend: portal-link.controller.ts). The website's links end in #from-site: this tab keeps a secret and
  *  asks the website's address who is signed in there; the answer comes back as #signin=<ticket>.<secret>. A ticket without this tab's own secret is
- *  thrown away: somebody else prepared that link, and it would open their account. Whatever fails, the normal sign-in follows. */
-const ARRIVING = "pp-arriving";
+ *  thrown away: somebody else prepared that link, and it would open their account. Whatever fails, the normal sign-in follows, or the question
+ *  whose account it is when a customer is signed in here; kept in the tab, so loading the page again is no answer. */
+const ARRIVING = "pp-arriving", UNSURE = "pp-unsure";
+const isUnsure = () => { try { return !!sessionStorage.getItem(UNSURE); } catch { return false; } };
+const markUnsure = (on: boolean) => { try { if (on) sessionStorage.setItem(UNSURE, "1"); else sessionStorage.removeItem(UNSURE); } catch { /* storage unavailable: asked once */ } };
 export const leave = { to: (url: string) => window.location.replace(url) };   // an object, so the tests can watch it
 
 /** Whose account an owner is inside, for every tab of this browser (also after its session is over). */
@@ -41,6 +47,10 @@ export const insideOf = () => { try { return localStorage.getItem(INSIDE); } cat
 export function markInside(id: string | null) {
   try { if (id) localStorage.setItem(INSIDE, id); else localStorage.removeItem(INSIDE); } catch { /* storage unavailable: this tab still has the bar */ }
 }
+/** Who is signed in, for every tab of this browser: a tab still open as somebody else loads again. */
+const WHO = "pp-who";
+const whoIs = () => { try { return localStorage.getItem(WHO); } catch { return null; } };
+const markWho = (id: string) => { try { localStorage.setItem(WHO, id); } catch { /* storage unavailable: other tabs notice at their next call */ } };
 let going: Promise<void> | null = null;   // shared: a press, the clock and a refused call may come together
 /** Back to the owner's own account, with a full load so nothing of the other person stays. */
 export const goBack = (): Promise<void> => going ??= (async () => {
@@ -53,43 +63,50 @@ export const goBack = (): Promise<void> => going ??= (async () => {
   leave.to(back ? "/" : "/login?over=1");
 })().finally(() => { going = null; });
 
-let arriving: Promise<void> | null = null;   // shared: React runs the first effect twice in development
-function arrive(): Promise<void> | null {
+/** True: somebody came from the website, and its sign-in didn't get through. */
+let arriving: Promise<boolean> | null = null;   // shared: React runs the first effect twice in development
+function arrive(): Promise<boolean> | null {
   const [, ticket, secret] = /^#signin=([\w-]+)\.([\w-]+)$/.exec(window.location.hash) ?? [];
-  const fromSite = window.location.hash === "#from-site";
-  if (!ticket && !fromSite) return arriving;
+  const fromSite = window.location.hash === "#from-site", none = window.location.hash === "#signin=none";
+  if (!ticket && !fromSite && !none) return arriving;
   const here = window.location.pathname + window.location.search;
   window.history.replaceState(window.history.state, "", here);
   if (insideOf()) return null;   // inside another account the website's sign-in changes nothing
   return arriving = (async () => {
     try {
+      if (none) { sessionStorage.removeItem(ARRIVING); return true; }
       if (ticket) {
         const mine = sessionStorage.getItem(ARRIVING);
         sessionStorage.removeItem(ARRIVING);
-        if (mine === secret) await api("/api/auth/one-time-token/verify", { method: "POST", json: { token: ticket } });
-        return;
+        if (mine !== secret) return true;
+        await api("/api/auth/one-time-token/verify", { method: "POST", json: { token: ticket } });
+        return false;
       }
       const role = await api<Me>("/api/me").then((m) => (m.inside ? null : m.role), (e: unknown) => (e instanceof ApiError && e.status === 401 ? "customer" : null));
-      if (role !== "customer") return;   // staff keep their own sign-in; no clear answer: nothing is tried
+      if (role !== "customer") return false;   // staff keep their own sign-in; no clear answer: nothing is tried
       const state = crypto.randomUUID();
       sessionStorage.setItem(ARRIVING, state);
       leave.to(`/api/portal-link/start?${new URLSearchParams({ to: here, state })}`);
-      await new Promise(() => {});   // the page is leaving
-    } catch { /* storage off, or an old or used ticket */ }
+      return await new Promise<boolean>(() => {});   // the page is leaving
+    } catch { return true; /* storage off, or an old or used ticket */ }
   })().finally(() => { arriving = null; });
 }
 
-const Ctx = createContext<SessionState>({ me: null, loading: true, refresh: async () => null, signOut: async () => {} });
+const Ctx = createContext<SessionState>({ me: null, loading: true, unsure: false, sure: () => {}, refresh: async () => null, signOut: async () => {} });
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unsure, setUnsure] = useState(isUnsure);
+  const ask = useCallback((on: boolean) => { markUnsure(on); setUnsure(on); }, []);
+  const sure = useCallback(() => ask(false), [ask]);
   const refresh = useCallback(async () => {
     let away = false;   // the page is leaving: no sign-in page in between
     try {
       const m = await api<Me>("/api/me");
       setMe(m);
       markInside(m.inside ? m.id : null);
+      markWho(m.id);
       return m;
     } catch (e) {
       const over = e instanceof ApiError && e.status === 401;
@@ -97,12 +114,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!over) console.error(e);
       if (!over && insideOf()) return null;   // no clear answer: the page and the way back stay (InsideBar)
       setMe(null);
+      if (over) sure();   // nobody is signed in here: nothing to ask
       clearSearchKeys(); // no session: no search text left behind (a 401 mid-search ends here)
       return null;
     } finally {
       if (!away) setLoading(false);
     }
-  }, []);
+  }, [sure]);
   const signOut = useCallback(async () => {
     if (me?.inside) return goBack().catch(() => {});
     clearSearchKeys();
@@ -110,18 +128,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (me?.role !== "customer") await api("/api/presence/heartbeat", { method: "POST", json: { available: false } }).catch(() => {});
     await api("/api/auth/sign-out", { method: "POST", json: {} }).catch(() => {});
     setMe(null);
-  }, [me?.role, me?.inside]);
-  // Another tab went into an account or came back, or the browser's Back shows an old page: this tab must not go on as somebody else.
-  const own = me?.inside ? me.id : null;
+    sure();
+  }, [me?.role, me?.inside, sure]);
+  // Another tab went into an account or came back, or signed in as somebody else, or the browser's Back shows an old page: this tab must not go on as somebody else.
+  const own = me?.inside ? me.id : null, id = me?.id;
   useEffect(() => {
-    const look = () => { if (insideOf() !== own) { clearSearchKeys(); leave.to("/"); } };
-    const onStorage = (e: StorageEvent) => { if (e.key === INSIDE) look(); };
+    const look = () => { if (insideOf() !== own || (id && whoIs() && whoIs() !== id)) { clearSearchKeys(); leave.to("/"); } };
+    const onStorage = (e: StorageEvent) => { if (e.key === INSIDE || e.key === WHO) look(); };
     const onShow = (e: PageTransitionEvent) => { if (e.persisted) look(); };
     window.addEventListener("storage", onStorage);
     window.addEventListener("pageshow", onShow);
     return () => { window.removeEventListener("storage", onStorage); window.removeEventListener("pageshow", onShow); };
-  }, [own]);
-  useEffect(() => { const first = arrive(); void (first ? first.then(refresh) : refresh()); }, [refresh]);
+  }, [own, id]);
+  useEffect(() => { const first = arrive(); void (first ? first.then((failed) => { ask(failed); return refresh(); }) : refresh()); }, [refresh, ask]);
   const staff = me?.role === "admin" && !me.more ? me.id : null;
   const [perms, setPerms] = useState<Access | null>(null);
   const [failed, setFailed] = useState(false);
@@ -136,7 +155,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [staff, me?.numberNeeded]); // confirming the number opens the work
-  return <Ctx.Provider value={{ me, loading, refresh, signOut }}>
+  return <Ctx.Provider value={{ me, loading, unsure, sure, refresh, signOut }}>
     <PermCtx.Provider value={{ perms, failed }}>{children}</PermCtx.Provider>
   </Ctx.Provider>;
 }
