@@ -45,12 +45,13 @@ describe("map lookups are limited per address (each one is a paid call)", () => 
   });
 });
 
-describe("the open page of a request isn't counted against the shared address", () => {
+describe("the open page of a request has a wide limit of its own", () => {
   let app: INestApplication;
   before(async () => { app = await makeApp(); });
   after(async () => { await app.close(); });
   it("many customers behind one address: more than the general limit of 120 a minute", async () => {
     const c = await customerAgent(app), r = await createRequest(app, {}, c), got = new Set<number>();
+    assert.equal((await c.agent.get(`/api/customer/requests/${r.code}`)).headers["x-ratelimit-limit"], "1200");
     for (let i = 0; i < 125; i++) got.add((await c.agent.get(`/api/customer/requests/${r.code}`)).status);
     assert.deepEqual([...got], [200]);
   });

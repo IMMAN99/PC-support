@@ -63,10 +63,16 @@ export function JobMoney({ code, onsite, running, handedOver, money, reload }:
   const [reason, setReason] = useState("");
   const [known, setKnown] = useState<boolean | null>(null);
   const [unticked, setUnticked] = useState<string[]>([]);
+  // A price that comes by itself beside others, or with another amount, waits for its own tick: a press must never accept what the customer hasn't read.
+  const sentNow = money.quotes.filter((q) => q.kind === "job" && q.status === "sent"), [seen, setSeen] = useState(sentNow), [late, setLate] = useState<string[]>([]);
+  if (sentNow.length !== seen.length || sentNow.some((q, i) => q.id !== seen[i].id || q.listCredits !== seen[i].listCredits)) {
+    const fresh = seen.length ? sentNow.filter((q) => !seen.some((s) => s.id === q.id && s.listCredits === q.listCredits)).map((q) => q.id) : [];
+    setSeen(sentNow); setLate(sentNow.length ? [...late, ...fresh] : []); setUnticked([...unticked, ...fresh]);
+  }
   const call = (path: string, json: Record<string, unknown>) => act.run(async () => {
     try { await api(`/api/customer/requests/${code}/${path}`, { method: "POST", json }); }
     catch (e) { if (e instanceof ApiError && /^(PRICE|TOTAL|QUOTE)_CHANGED/.test(e.code)) await reload(); throw e; } // the new amount shows, and the next press sends it
-    setDisputing(null); setReason(""); setUnticked([]); setAdding(false); await reload();
+    setDisputing(null); setReason(""); setUnticked(late); setAdding(false); await reload();
   });
   const sendDispute = (e: FormEvent, id: string) => { e.preventDefault(); void call(`quotes/${id}/dispute`, { reason: reason.trim() }); };
   const fee = money.quotes.filter((q) => q.kind === "visit_fee").at(-1);
@@ -100,7 +106,7 @@ export function JobMoney({ code, onsite, running, handedOver, money, reload }:
       </div>}
       {offers.length > 0 && <div className="service-offers">
         <ul className="plain">{offers.map((q) => <li key={q.id} className="service-row">
-          {offers.length > 1 ? <label className="check"><input type="checkbox" checked={ids.includes(q.id)}
+          {offers.length > 1 || late.includes(q.id) ? <label className="check"><input type="checkbox" checked={ids.includes(q.id)}
             onChange={(e) => setUnticked((x) => e.target.checked ? x.filter((id) => id !== q.id) : [...x, q.id])} /><span><strong>{name(q)}</strong></span></label> : <strong>{name(q)}</strong>}
           <span className="nw">{n(q.listCredits)} اعتبار</span>
           {q.priceItemName && q.reason && <p className="small">{q.reason}</p>}

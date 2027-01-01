@@ -30,11 +30,15 @@ export function CustomerRequest() {
   const [moving, setMoving] = useState(false);
   const act = useAction();
   const { confirm, dialog } = useConfirm();
-  const round = useRef(0);
-  // the server takes this as the customer looking at the page, unless the tab is hidden; an answer from before a newer question is dropped
+  const asked = useRef(0), shown = useRef(0), busy = useRef(0);
+  // the server takes this as the customer looking at the page, unless the tab is hidden; an answer older than the one on the screen is dropped
   const ask = useCallback(async () => {
-    const mine = ++round.current, x = await api<Detail>(`/api/customer/requests/${code}${document.hidden ? "?hidden=1" : ""}`);
-    if (mine === round.current) setD(x);
+    const mine = ++asked.current;
+    busy.current++;
+    try {
+      const x = await api<Detail>(`/api/customer/requests/${code}${document.hidden ? "?hidden=1" : ""}`, { signal: AbortSignal.timeout(60_000) }); // a lost answer must not stop the asking
+      if (mine > shown.current) { shown.current = mine; setD(x); }
+    } finally { busy.current--; }
   }, [code]);
   const load = useCallback(() => ask().catch(setLoadError), [ask]);
   useEffect(() => { void load(); }, [load]);
@@ -42,7 +46,7 @@ export function CustomerRequest() {
   const open = !!d && OPEN_STATUSES.includes(d.status);
   useEffect(() => {
     if (!open) return;
-    const look = () => { if (!document.hidden) void ask().catch(() => {}); };
+    const look = () => { if (!document.hidden && !busy.current) void ask().catch(() => {}); };
     const t = setInterval(look, 15_000);
     document.addEventListener("visibilitychange", look);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", look); };

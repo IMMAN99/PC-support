@@ -35,7 +35,7 @@ describe("messages to customers about prices", () => {
     await prisma.serviceRequest.update({ where: { id: r.id }, data: { customerSeenAt: after_(NIGHT, 10 * MIN) } });
     assert.deepEqual(await sweepCustomerSms(after_(NIGHT, 13 * MIN)), NONE);
     await price(r.id, after_(NIGHT, 20 * MIN));
-    assert.deepEqual(await sweepCustomerSms(after_(NIGHT, 22 * MIN)), { ...NONE, ready: 1 });
+    assert.deepEqual(await sweepCustomerSms(after_(NIGHT, 32 * MIN)), { ...NONE, ready: 1 });
   });
 
   it("a price seen on the page sends nothing now, and one reminder a day later, only from 9 to 21", async () => {
@@ -88,21 +88,68 @@ describe("messages to customers about prices", () => {
     assert.deepEqual(await sweepCustomerSms(after_(NOON, HOUR + MIN)), NONE);
   });
 
-  it("a refused SMS is tried again, a doubtful one isn't, and neither stops the others", async () => {
-    const r = await request(), other = await request({ status: "assigned", assigneeId: "t", claimedAt: NOON });
-    await price(r.id, NOON);
-    const log = console.error, lines: string[] = []; console.error = (...a: unknown[]) => { lines.push(a.join(" ")); };
+  it("a refused SMS is tried once more after five minutes, then no more; a doubtful one isn't; neither stops the others", async () => {
+    const r = await request(), doubt = await request(), other = await request({ status: "assigned", assigneeId: "t", claimedAt: NOON });
+    const late = await request(), claimed = await request({ status: "assigned", assigneeId: "t2", claimedAt: NOON });
+    await price(r.id, NOON); await price(doubt.id, NOON); await price(late.id, after_(NOON, -25 * HOUR));
+    const log = console.error, lines: string[] = [], tried: string[] = []; console.error = (...a: unknown[]) => { lines.push(a.join(" ")); };
+    const code = (k: string) => async (_to: string, c: string) => { tried.push(`${k} ${c}`); if (c === other.code) return true; throw new SmsError(c === doubt.code); };
     try {
-      const fail = (doubtful: boolean) => ({ ready: async () => { throw new SmsError(doubtful); } });
-      assert.deepEqual(await sweepCustomerSms(after_(NOON, 2 * MIN), fail(false)), { ...NONE, taken: 1 });
-      assert.equal((await fresh(r.id)).priceSmsAt, null);
-      assert.ok((await fresh(other.id)).takenSmsAt);
-      assert.deepEqual(await sweepCustomerSms(after_(NOON, 3 * MIN), fail(true)), NONE);
-      assert.ok((await fresh(r.id)).priceSmsAt);
-      assert.deepEqual(await sweepCustomerSms(after_(NOON, 4 * MIN)), NONE);
+      for (let m = 2; m < 24 * 60; m += 1) await sweepCustomerSms(after_(NOON, m * MIN), { ready: code("ready"), reminder: code("reminder"), taken: code("taken") });
+      const times = (c: string) => tried.filter((t) => t.endsWith(c)).length;
+      assert.deepEqual([times(r.code), times(doubt.code), times(late.code), times(claimed.code), times(other.code)], [2, 1, 2, 2, 1]);
       assert.ok(lines.every((l) => l.includes("CS-") && !l.includes(r.customerPhone!)), lines.join("\n")); // the code, never the number
-      assert.equal(lines.length, 2);
     } finally { console.error = log; }
+    const again = await request(), when: number[] = []; console.error = () => {};
+    await price(again.id, NOON);
+    try { for (let m = 2; m < 12; m++) await sweepCustomerSms(after_(NOON, m * MIN), { ready: async (_to, c) => { if (c !== again.code) return true; when.push(m); if (when.length === 1) throw new SmsError(false); return true; } }); } finally { console.error = log; }
+    assert.deepEqual(when, [2, 7]);
+  });
+
+  it("taken back before the second try: nothing", async () => {
+    const r = await request(), q = await price(r.id, NOON), log = console.error; let tries = 0; console.error = () => {};
+    const send = { ready: async () => { tries++; throw new SmsError(false); } };
+    try {
+      await sweepCustomerSms(after_(NOON, 2 * MIN), send);
+      await prisma.quote.update({ where: { id: q.id }, data: { status: "cancelled" } });
+      await sweepCustomerSms(after_(NOON, 8 * MIN), send);
+    } finally { console.error = log; }
+    assert.equal(tries, 1);
+  });
+
+  it("taken back and sent again and again: at least half an hour between two, and the last one is told after it", async () => {
+    const r = await request();
+    for (let m = 0; m < 30; m += 3) {
+      const q = await price(r.id, after_(NOON, m * MIN));
+      for (const x of [1, 2]) await sweepCustomerSms(after_(NOON, (m + x) * MIN));
+      if (m < 27) await prisma.quote.update({ where: { id: q.id }, data: { status: "cancelled" } });
+    }
+    assert.equal((await bodies(r.customerPhone, READY)).length, 1);
+    await sweepCustomerSms(after_(NOON, 31 * MIN));
+    assert.equal((await bodies(r.customerPhone, READY)).length, 1);
+    await sweepCustomerSms(after_(NOON, 32 * MIN));
+    assert.equal((await bodies(r.customerPhone, READY)).length, 2);
+  });
+
+  it("nothing to a blocked customer, nor about a visit that was taken", async () => {
+    const user = (id: string, data: object) => prisma.user.create({ data: { id: `${id}-${process.pid}`, name: id, email: `${id}@sms.test`, role: "customer", phoneNumber: `0938${String(process.pid % 1000).padStart(3, "0")}000${id.length}`, ...data } });
+    const blocked = await user("blocked", { banned: true }), over = await user("over", { banned: true, banExpires: after_(NOON, -HOUR) });
+    for (const customerId of [blocked.id, over.id]) await price((await request({ customerId, customerPhone: null })).id, NOON);
+    await request({ customerId: blocked.id, status: "assigned", assigneeId: "t", claimedAt: NOON });
+    await request({ type: "onsite", status: "assigned", assigneeId: "t2", claimedAt: NOON });
+    assert.deepEqual(await sweepCustomerSms(after_(NOON, 2 * MIN)), { ...NONE, ready: 1 });
+    assert.equal((await bodies(over.phoneNumber, READY)).length, 1);
+  });
+
+  it("the request's updatedAt stays, and a provider that hangs doesn't hold the round up", async () => {
+    const rows = await Promise.all(Array.from({ length: 150 }, () => request()));
+    for (const r of rows) await price(r.id, NOON);
+    let now = 0, most = 0;
+    const slow = { ready: async () => { most = Math.max(most, ++now); await new Promise((ok) => setTimeout(ok, 20)); now--; return true; } };
+    assert.equal((await sweepCustomerSms(after_(NOON, 2 * MIN), slow)).ready, 100); // 100 a round at 10 seconds each, ten at a time: under two minutes
+    assert.equal(most, 10);
+    assert.equal((await sweepCustomerSms(after_(NOON, 3 * MIN), slow)).ready, 50);
+    for (const r of rows.slice(0, 5)) assert.deepEqual((await fresh(r.id)).updatedAt, r.updatedAt);
   });
 });
 
@@ -122,7 +169,10 @@ describe("the customer's page: who counts as having seen it", () => {
     const res = await c.agent.get(url);
     assert.equal(res.headers["set-cookie"], undefined); // asking every 15 seconds leaves the browser's sign-in as it is
     assert.ok(await seenAt());
-    assert.ok(!("customerSeenAt" in (await cast.t1.agent.get(`/api/requests/${r.id}`)).body)); // not for the technician's eyes
+    for (const who of [cast.t1, cast.md]) { // not for the technician's eyes, nor the office's
+      const body = (await who.agent.get(`/api/requests/${r.id}`)).body;
+      for (const k of ["customerSeenAt", "priceSmsAt", "priceRemindedAt", "takenSmsAt", "smsFailedAt"]) assert.ok(!(k in body), k);
+    }
     assert.deepEqual((await fresh(r.id)).updatedAt, before); // looking is no change of the request
     await prisma.serviceRequest.update({ where: { id: r.id }, data: { customerSeenAt: null } });
     await makeInside(c.userId, cast.md.id);

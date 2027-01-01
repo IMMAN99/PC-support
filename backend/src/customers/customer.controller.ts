@@ -4,7 +4,7 @@ import { isHome, jobMoneyOpen, lockLiveQuotes, quotesOf, releaseLiveQuotes, visi
 import { workMoneyOpen } from "../wallet/wallet.js";
 import { insideNow } from "../auth/acting.js";
 import { readSettings } from "../policy/load.js";
-import { SkipThrottle } from "@nestjs/throttler";
+import { Throttle } from "@nestjs/throttler";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { writeAudit } from "../audit/audit.js";
@@ -186,9 +186,9 @@ export class CustomerController {
   }
 
   /** The open page asks every 15 seconds, which is also how the server knows it is open (jobs/customer-sms.ts); `hidden`: the tab isn't in view.
-   *  Not counted against the shared address, like the messages of a worker. */
+   *  A wide limit of its own: 300 open pages behind one address (an office, a mobile carrier). */
   @Get("requests/:code")
-  @SkipThrottle()
+  @Throttle({ default: { limit: 1200, ttl: 60_000 } })
   async detail(@Param("code") code: string, @Session() s: UserSession, @Query("hidden") hidden?: string) {
     const r = await myRequest(s.user.id, code);
     // before the prices are read, so one that comes a moment later doesn't count as seen; updatedAt stays, nothing about the request changed
