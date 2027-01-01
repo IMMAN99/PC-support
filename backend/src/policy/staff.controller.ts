@@ -11,6 +11,7 @@ import { decide } from "./engine.js";
 import { isGrant, isManager, pairsHeld, tidy } from "./jobs.js";
 import { ACCESS, loadEnv, loadPerson, readSettings, setSetting, SETTING_KEYS, type SettingKey } from "./load.js";
 import { ACTIONS, RULES } from "./rules.js";
+import { changeSetting, onSettingsPage, settingsPage } from "./settings-page.js";
 import { settle, skipOf } from "./skip.js";
 
 type AdminReq = Request & { session: { user: { id: string } } };
@@ -86,14 +87,21 @@ export class StaffController {
   @Can("settings.edit")
   settings() { return readSettings(); }
 
+  /** «تنظیمات» */
+  @Get("settings/details")
+  @Can("settings.edit")
+  details() { return settingsPage(); }
+
   @Put("settings/:key")
   @Can("settings.edit")
   @HttpCode(204)
-  async setSetting(@Param("key") key: string, @Body() body: { value?: unknown; reason?: unknown }, @Req() req: AdminReq) {
+  async setSetting(@Param("key") key: string, @Body() body: { value?: unknown; was?: unknown; reason?: unknown }, @Req() req: AdminReq) {
     if (!Object.hasOwn(SETTING_KEYS, key)) throw new NotFoundException();
     if (key === "office.closed_days") return setClosedDays(body.value, req.session.user.id); // marks the reservations of that time too
     const reason = typeof body.reason === "string" ? body.reason.trim() : "";
-    if (key === "credits.toman" && (reason.length < 3 || reason.length > 500)) throw new BadRequestException("REASON_REQUIRED"); // every price follows it
+    const onPage = onSettingsPage(key);
+    if ((onPage || key === "credits.toman") && (reason.length < 3 || reason.length > 500)) throw new BadRequestException("REASON_REQUIRED"); // work, pay or prices follow it
+    if (onPage) return changeSetting(key as SettingKey, body.value, body.was, req.session.user.id, reason);
     await setSetting(key as SettingKey, body.value, req.session.user.id, undefined, key === "credits.toman" ? reason : undefined);
   }
 

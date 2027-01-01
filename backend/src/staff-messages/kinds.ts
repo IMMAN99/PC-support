@@ -65,6 +65,7 @@ export const KINDS = {
   dispute_decide: { needs: "disputes.decide", link: page("/dashboard/office/disputes"),
     waits: async (db, t) => ids(await db.dispute.findMany({ where: { id: { in: t }, status: "open" }, select: { id: true } })) },
   owner_skipped: { needs: "audit.read", link: page("/dashboard/office/audit") },
+  setting_changed: { needs: "settings.edit", link: (key) => `/dashboard/office/settings#${key}` },
   leave_asked: { needs: "leave.decide", link: page("/dashboard/office/leave"),
     waits: async (db, t) => ids((await db.leaveRequest.findMany({ where: { id: { in: t } } }))
       .filter((l) => l.status === "pending" || (!!l.endRequestedAt && !l.endDecision && endOf(l) > new Date()))) },

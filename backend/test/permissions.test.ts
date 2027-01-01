@@ -216,6 +216,7 @@ const MATRIX: Record<string, Cells> = {
   "GET /api/admin/staff":                                ADMIN_ONLY(200),
   "PUT /api/admin/staff/:userId/jobs":                  ADMIN_ONLY(400), // the probe body has no jobs
   "GET /api/admin/settings":                             ADMIN_ONLY(200),
+  "GET /api/admin/settings/details":                     ADMIN_ONLY(200),
   "PUT /api/admin/settings/:key":                        ADMIN_ONLY(404), // the probe key "terms" is not a setting
   "POST /api/account/password":                          row(401, 400, 400, 403, 400), // the probe body has no password
   "POST /api/account/sms-step":                          row(401, 400, 400, 403, 400), // nor "on"
@@ -239,6 +240,7 @@ const EXTRA: Record<string, [number, number]> = {
   "GET /api/admin/staff":                                   [403, 403],
   "PUT /api/admin/staff/:userId/jobs":                     [403, 403],
   "GET /api/admin/settings":                                [403, 403],
+  "GET /api/admin/settings/details":                        [403, 403],
   "PUT /api/admin/settings/:key":                           [403, 403],
   "GET /api/policies":                                      [200, 200],
   "GET /api/policies/:key":                                 [200, 200],
