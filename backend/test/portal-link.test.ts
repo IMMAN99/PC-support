@@ -73,7 +73,7 @@ describe("one-time link: a customer signed in on the website arrives signed in a
   it("a banned customer gets no ticket, and an old one doesn't open anything", async () => {
     const c = await customerAgent(app), portal = fresh(), { ticket } = await page(c.agent);
     await prisma.user.update({ where: { id: c.userId }, data: { banned: true } });
-    await spend(portal, ticket!);   // the library answers 200, but the ban check ends the session before anything is read
+    assert.equal((await spend(portal, ticket!)).status, 403);
     assert.equal((await portal.get("/api/me")).status, 401);
     assert.equal((await page(c.agent)).ticket, null);
   });
@@ -150,6 +150,30 @@ describe("one-time link: a customer signed in on the website arrives signed in a
     assert.equal(await a.go(c.agent), 200);
     assert.deepEqual(await who(a.portal), [c.userId, false]);
     assert.equal(await prisma.session.count({ where: { id: was.id } }), 0);
+  });
+  it("signing out while the portal is finishing the sign-in, or while the same person arrives again: nothing stays open", async () => {
+    const a = await withStep(), b = await withStep(), half = fresh();
+    await spend(half, (await page(b.agent)).ticket!);
+    await half.post("/api/auth/login/start").set("Origin", ORIGIN).send({});
+    const { ticket } = await page(a.agent), site = async (userId: string) => (await prisma.session.findFirstOrThrow({ where: { userId, fromSessionId: null } })).id;
+    const slow = [await site(a.userId), await site(b.userId)];
+    // the website's own session takes a moment to go, so the other call falls in the middle
+    await prisma.$executeRawUnsafe(`CREATE FUNCTION test_slow() RETURNS trigger AS $$ BEGIN PERFORM pg_sleep(1.5); RETURN OLD; END $$ LANGUAGE plpgsql`);
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER test_slow BEFORE DELETE ON "session" FOR EACH ROW WHEN (OLD.id IN ('${slow.join("','")}')) EXECUTE FUNCTION test_slow()`);
+    try {
+      const going = Promise.all([out(a.agent), out(b.agent)]);
+      await new Promise((r) => setTimeout(r, 500));
+      await Promise.all([spend(a.portal, ticket!), prove(half, "password", PASSWORD)]);
+      assert.deepEqual((await going).map((r) => r.status), [200, 200]);
+    } finally { await prisma.$executeRawUnsafe(`DROP FUNCTION test_slow() CASCADE`); }
+    for (const agent of [a.portal, b.portal, half]) assert.equal(await who(agent), 401);
+    assert.equal(await prisma.session.count({ where: { userId: { in: [a.userId, b.userId] } } }), 0);
+  });
+  it("a blocked person's ticket doesn't end somebody else's sign-in", async () => {
+    const a = await withStep(), c = await customerAgent(app), { ticket } = await page(c.agent);
+    await prisma.user.update({ where: { id: c.userId }, data: { banned: true } });
+    assert.equal((await spend(a.portal, ticket!)).status, 403);
+    assert.deepEqual(await who(a.portal), [a.userId, false]);
   });
   it("a ticket that doesn't work changes nothing", async () => {
     const a = await withStep();

@@ -5,10 +5,10 @@ import { App } from "../App";
 import { leave, SessionProvider } from "../session";
 
 const user = (role: string) => ({ id: role, email: "x@example.test", name: "سارا", role, isSenior: false, twoFactorEnabled: true, applicationStatus: "approved" });
-let me: ReturnType<typeof user> | null, good: boolean, spent: unknown[], left: URL[], broken: boolean;
+let me: ReturnType<typeof user> | null, good: boolean, spent: unknown[], left: URL[], broken: boolean, hiccup: number;
 
 beforeEach(() => {
-  me = null; good = true; spent = []; left = []; broken = false; sessionStorage.clear(); localStorage.clear();
+  me = null; good = true; spent = []; left = []; broken = false; hiccup = 0; sessionStorage.clear(); localStorage.clear();
   vi.spyOn(leave, "to").mockImplementation((u) => { left.push(new URL(u, "http://portal.test")); });
   globalThis.fetch = vi.fn(async (u: string, init?: RequestInit) => {
     const url = String(u);
@@ -17,6 +17,7 @@ beforeEach(() => {
       if (good) me = user("customer");
       return new Response("{}", { status: good ? 200 : 400 });
     }
+    if (url === "/api/me" && hiccup > 0) { hiccup--; return new Response("{}", { status: 502 }); }
     if (url === "/api/me" && broken) return new Response("{}", { status: 429 });
     if (url === "/api/me") return new Response(JSON.stringify(me ?? {}), { status: me ? 200 : 401 });
     if (url === "/api/auth/sign-out") { me = null; return new Response("{}", { status: 200 }); }
@@ -104,6 +105,12 @@ describe("the link didn't work and a customer is signed in here: whose account i
     expect(credits()).toBeNull();
     expect(spent.length).toBe(tries);
     expect(address()).toBe("/dashboard/my/credits?need=30");
+  });
+  it("the first answer about who is signed in fails: asks too, the next one opens no page by itself", async () => {
+    me = user("customer"); hiccup = 1;
+    arrive("/dashboard/my/credits#from-site");
+    await asks();
+    expect(credits()).toBeNull();
   });
   it("continue: the page asked for", async () => {
     me = user("customer");

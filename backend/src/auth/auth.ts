@@ -18,7 +18,7 @@ import { hashPassword, verifyPassword } from "./password.js";
 import { isFresh } from "./fresh.js";
 import { forgetOwner, inside, isBlocked, ownerOf, STAFF_SESSION_MAX_MS } from "./inside.js";
 import { type LockKind, LOGIN, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
-import { arriveWith, linkedTo } from "./linked.js";
+import { arriveWith, endLinked } from "./linked.js";
 import { login } from "./login.js";
 import { passwordReset } from "./reset.js";
 import { accountOf, add, isFull, parse, type Proof, setupOnly } from "./proofs.js";
@@ -165,7 +165,7 @@ export const auth = betterAuth({
         }
         // a customer's one-time link never replaces a staff sign-in in this browser
         if (session && session.user.role !== "customer" && ctx.path === "/one-time-token/verify") throw new APIError("FORBIDDEN", { message: "STAFF_SIGNED_IN" });
-        if (session && ctx.path === "/sign-out") await prisma.session.deleteMany({ where: { ...linkedTo(session.session), id: { not: session.session.id } } }); // its own one: the library
+        if (session && ctx.path === "/sign-out") await endLinked(session.session);
         if (session && PASSWORD_PATHS.includes(ctx.path) && ctx.body) {   // a wrong password here counts like one at sign-in
           const key = lockKey("login", session.user.id);
           if (await lockedNow(LOGIN, key, ipOf(ctx.headers))) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
@@ -277,6 +277,7 @@ export const auth = betterAuth({
       const returned = ctx.context.returned;
       if (ctx.path === "/one-time-token/verify" && !(returned instanceof Error)) {
         const arrived = returned as Parameters<typeof setSessionCookie>[1], had = await getSessionFromHeaders(ctx.headers);
+        if (isBlocked(arrived.user as Parameters<typeof isBlocked>[0])) throw new APIError("FORBIDDEN", { message: "Not available" }); // before anybody else's sign-in ends for it
         if (!await arriveWith(arrived.session, had?.session)) await setSessionCookie(ctx, arrived);
         forgetOwner(ctx);
         return ctx.json({ status: true });

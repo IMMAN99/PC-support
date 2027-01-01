@@ -82,8 +82,9 @@ function arrive(): Promise<boolean> | null {
         await api("/api/auth/one-time-token/verify", { method: "POST", json: { token: ticket } });
         return false;
       }
-      const role = await api<Me>("/api/me").then((m) => (m.inside ? null : m.role), (e: unknown) => (e instanceof ApiError && e.status === 401 ? "customer" : null));
-      if (role !== "customer") return false;   // staff keep their own sign-in; no clear answer: nothing is tried
+      const role = await api<Me>("/api/me").then((m) => (m.inside ? "inside" : m.role), (e: unknown) => (e instanceof ApiError && e.status === 401 ? "customer" : null));
+      if (role === null) return true;   // no clear answer: nothing is tried, and nobody goes on silently
+      if (role !== "customer") return false;   // staff keep their own sign-in
       const state = crypto.randomUUID();
       sessionStorage.setItem(ARRIVING, state);
       leave.to(`/api/portal-link/start?${new URLSearchParams({ to: here, state })}`);
