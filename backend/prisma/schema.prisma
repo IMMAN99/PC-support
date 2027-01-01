@@ -234,6 +234,7 @@ model ServiceRequest {
   events               RequestEvent[]
   quotes               Quote[]
   freeCheck            FreeCheck?
+  teamMessages         TeamMessage[]
 
   @@unique([customerId, clientKey])
   @@index([status, createdAt])
@@ -302,6 +303,9 @@ model User {
   disputes          Dispute[]
   staffMessages     StaffMessage[]
   staffPanel        StaffPanel?
+  teamMessages      TeamMessage[]     @relation("teamThread")
+  teamWritten       TeamMessage[]     @relation("teamAuthor")
+  teamThread        TeamThread?
 
   phoneNumber         String?
   phoneNumberVerified Boolean?
@@ -438,6 +442,39 @@ model StaffMessage {
   @@index([createdAt])
   @@index([target])
   @@map("staff_message")
+}
+
+/// The chat between the office and one technician (src/team/chat.ts). Nobody edits or deletes a message; kept 12 months. Never in the activity log.
+model TeamMessage {
+  id           Int             @id @default(autoincrement())
+  technicianId String
+  technician   User            @relation("teamThread", fields: [technicianId], references: [id], onDelete: Cascade)
+  authorId     String?
+  author       User?           @relation("teamAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  fromOffice   Boolean
+  body         String
+  requestId    String?
+  request      ServiceRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  clientKey    String // one per message the page writes: a double press sends once
+  createdAt    DateTime        @default(now())
+  seenAt       DateTime? // by the other side; for the office by anyone of it
+
+  @@unique([technicianId, authorId, clientKey])
+  @@index([technicianId, id])
+  @@index([authorId, createdAt])
+  @@index([requestId])
+  @@index([createdAt])
+  @@map("team_message")
+}
+
+/// When each side's open page last asked for the thread: no bell for what is being read.
+model TeamThread {
+  technicianId     String    @id
+  technician       User      @relation(fields: [technicianId], references: [id], onDelete: Cascade)
+  technicianOpenAt DateTime?
+  officeOpenAt     DateTime?
+
+  @@map("team_thread")
 }
 
 /// When a worker's panel last asked for messages, and their last SMS.

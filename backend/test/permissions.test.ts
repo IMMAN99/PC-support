@@ -212,6 +212,11 @@ const MATRIX: Record<string, Cells> = {
   "GET /api/admin/team":                                ADMIN_ONLY(200),
   "POST /api/admin/team/:userId/phone":                 ADMIN_ONLY(404),
   "PUT /api/admin/team/:userId/days-off":               ADMIN_ONLY(404),
+  "GET /api/admin/team/:userId/messages":              ADMIN_ONLY(404),
+  "POST /api/admin/team/:userId/messages":             ADMIN_ONLY(404),
+  "GET /api/admin/team/:userId/requests":              ADMIN_ONLY(404),
+  "GET /api/technician/messages":                      row(401, 403, 200, 403, 403),
+  "POST /api/technician/messages":                     row(401, 403, 400, 403, 403),
   "GET /api/technician/days-off":                       row(401, 403, 200, 403, 403),
   "PUT /api/technician/days-off":                       row(401, 403, 400, 403, 403), // the probe body has no days
   "POST /api/admin/requests/:id/assign":                 ADMIN_ONLY(400),
@@ -434,6 +439,11 @@ const EXTRA: Record<string, [number, number]> = {
   "GET /api/admin/team":                                     [403, 403],
   "POST /api/admin/team/:userId/phone":                      [403, 403],
   "PUT /api/admin/team/:userId/days-off":                    [403, 403],
+  "GET /api/admin/team/:userId/messages":                    [403, 403],
+  "POST /api/admin/team/:userId/messages":                   [403, 403],
+  "GET /api/admin/team/:userId/requests":                    [403, 403],
+  "GET /api/technician/messages":                            [403, 403],
+  "POST /api/technician/messages":                           [403, 403],
   "GET /api/technician/days-off":                            [403, 403],
   "PUT /api/technician/days-off":                            [403, 403],
   "POST /api/admin/requests/:id/cancel":                    [403, 403],
@@ -579,6 +589,11 @@ const INSIDE: Record<string, "open" | "closed"> = {
   "POST /api/admin/requests/:id/unassign":                "open",
   "POST /api/admin/team/:userId/phone":                   "open",
   "PUT /api/admin/team/:userId/days-off":                 "open",
+  "GET /api/admin/team/:userId/messages":                 "closed",
+  "POST /api/admin/team/:userId/messages":                "closed",
+  "GET /api/admin/team/:userId/requests":                 "closed",
+  "GET /api/technician/messages":                         "closed",
+  "POST /api/technician/messages":                        "closed",
   "PUT /api/technician/days-off":                         "open",
   "POST /api/admin/requests/:id/cancel":                  "open",
   "POST /api/admin/requests/:id/online":                  "open",
@@ -789,7 +804,7 @@ describe("permission matrix", () => {
     });
 
     it("a new route needs a row here", () => {
-      assert.deepEqual(Object.keys(INSIDE).sort(), Object.keys(MATRIX).filter((r) => !r.startsWith("GET ") || r === "GET /api/messages").sort());
+      assert.deepEqual(Object.keys(INSIDE).sort(), Object.keys(MATRIX).filter((r) => !r.startsWith("GET ") || ["GET /api/messages", "GET /api/technician/messages", "GET /api/admin/team/:userId/messages", "GET /api/admin/team/:userId/requests"].includes(r)).sort());
     });
 
     for (const [route, access] of Object.entries(INSIDE)) {

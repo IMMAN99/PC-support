@@ -49,24 +49,29 @@ export class TeamController {
   async team() {
     const now = new Date(), people = await members(), ids = people.map((p) => p.id), fresh = (t?: Date | null) => !!t && now.getTime() - t.getTime() <= config.presenceFreshSeconds * 1000;
     const midnight = tehranAt(tehranIso(now), 0), queue = { status: { in: ["new" as const, "escalated" as const] }, isSample: false };
-    const [presences, jobs, leaves, profiles, missed, waiting] = await Promise.all([
+    const [presences, jobs, leaves, profiles, missed, waiting, unseen, stopped] = await Promise.all([
       prisma.technicianPresence.findMany({ where: { userId: { in: ids } } }),
       prisma.serviceRequest.findMany({ where: { assigneeId: { in: ids }, status: { in: ACTIVE } }, select: { id: true, code: true, claimedAt: true, assigneeId: true } }),
       activeLeaves(ids, now),
       prisma.technicianProfile.findMany({ where: { userId: { in: ids } }, select: { userId: true, daysOff: true } }),
       prisma.staffMessage.groupBy({ by: ["userId"], where: { userId: { in: ids }, kind: "request_new", createdAt: { gte: midnight }, notTakenAt: { gte: midnight } }, _count: true }),
       prisma.serviceRequest.aggregate({ where: queue, _count: true, _min: { createdAt: true } }),
+      prisma.teamMessage.groupBy({ by: ["technicianId"], where: { fromOffice: false, seenAt: null }, _count: true }),
+      prisma.technicianApplication.findMany({ where: { status: { in: ["suspended", "revoked"] } }, select: { userId: true } }),
     ]);
+    const unread = (id: string) => unseen.find((m) => m.technicianId === id)?._count ?? 0;
+    // work stopped, and a chat that is still kept: the office can go on reading it
+    const past = await prisma.user.findMany({ where: { id: { in: stopped.map((a) => a.userId), notIn: ids }, teamMessages: { some: {} } }, select: { id: true, name: true }, orderBy: { name: "asc" } });
     const rows = people.map((u) => {
       const p = presences.find((x) => x.userId === u.id), job = jobs.find((j) => j.assigneeId === u.id), leaveUntil = leaves.get(u.id) ?? null;
       const daysOff = u.role === "technician" ? profiles.find((x) => x.userId === u.id)?.daysOff ?? [] : null, dayOff = !!daysOff?.includes(tehranWeekday(now));
       const available = !!p?.available && fresh(p.lastSeenAt), seen = [p?.lastSeenAt, u.staffPanel?.lastSeenAt].filter((t) => !!t).sort((a, b) => b!.getTime() - a!.getTime())[0] ?? null;
       const state: State = leaveUntil ? "on_leave" : job ? "busy" : available ? "available" : dayOff ? "day_off" : fresh(seen) ? "away" : "offline";
       return { id: u.id, name: u.name, staff: u.role === "admin", isSenior: u.isSenior === true, state, leaveUntil, job: job ? { id: job.id, code: job.code, since: job.claimedAt } : null,
-        freeSince: state === "available" ? p!.freeSince : null, lastSeenAt: seen, notTaken: missed.find((m) => m.userId === u.id)?._count ?? 0, daysOff, dayOff, hasPhone: !!u.phoneNumber };
+        freeSince: state === "available" ? p!.freeSince : null, lastSeenAt: seen, notTaken: missed.find((m) => m.userId === u.id)?._count ?? 0, daysOff, dayOff, hasPhone: !!u.phoneNumber, unread: unread(u.id) };
     });
     const free = await couldTakeNow(prisma, rows.filter((r) => r.state === "available").map((r) => r.id)); // not over the debt limit, as the website counts
-    return { waiting: { count: waiting._count, oldestAt: waiting._min.createdAt }, free: free.length, people: rows };
+    return { waiting: { count: waiting._count, oldestAt: waiting._min.createdAt }, free: free.length, people: rows, stopped: past.map((u) => ({ ...u, unread: unread(u.id) })) };
   }
 
   /** The number, only when asked for; each view is recorded, or there is no number. */

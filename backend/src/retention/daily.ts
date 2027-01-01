@@ -3,7 +3,7 @@ import { expireDue } from "../credits/ledger.js";
 import { sweepPending } from "../payments/settle.js";
 import { sendPlanReminders } from "../plans/reminders.js";
 import { prisma } from "../prisma.js";
-import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditDetails, eraseOldAuditIps, eraseOldGuideQuestions, eraseOldRequests, eraseOldStaffMessages, eraseStaleApplicants, pruneExpiredAuth, runRetention, sweepOrphanFiles } from "./retention.js";
+import { eraseAbandonedApplications, eraseInactiveCustomers, eraseOldAuditDetails, eraseOldAuditIps, eraseOldGuideQuestions, eraseOldRequests, eraseOldStaffMessages, eraseOldTeamMessages, eraseStaleApplicants, pruneExpiredAuth, runRetention, sweepOrphanFiles } from "./retention.js";
 
 const MAX_GAP_DAYS = 30;
 
@@ -22,8 +22,8 @@ export async function runDaily(now = new Date(), clockIsRight = false): Promise<
   await expireDue(now);
   await sweepPending(now);
   await sendPlanReminders(now);
-  const [docs, requests, customers, ips, abandoned, auth, orphans, auditDetails, applicants, messages, questions] = await Promise.all([runRetention(now), eraseOldRequests(now),
-    eraseInactiveCustomers(now), eraseOldAuditIps(now), eraseAbandonedApplications(now), pruneExpiredAuth(now), sweepOrphanFiles(now), eraseOldAuditDetails(now), eraseStaleApplicants(now), eraseOldStaffMessages(now), eraseOldGuideQuestions(now)]);
+  const [docs, requests, customers, ips, abandoned, auth, orphans, auditDetails, applicants, messages, questions, chats] = await Promise.all([runRetention(now), eraseOldRequests(now),
+    eraseInactiveCustomers(now), eraseOldAuditIps(now), eraseAbandonedApplications(now), pruneExpiredAuth(now), sweepOrphanFiles(now), eraseOldAuditDetails(now), eraseStaleApplicants(now), eraseOldStaffMessages(now), eraseOldGuideQuestions(now), eraseOldTeamMessages(now)]);
   await writeAudit({ action: "retention.ran" });
-  return `${docs} document(s) deleted, ${requests} request(s) anonymised, ${customers} customer account(s) deleted, ${ips} audit IP(s) cleared, ${abandoned} abandoned-application document(s) deleted, ${auth.sessions} session(s) and ${auth.verifications} code(s) removed, ${orphans} orphan file(s) removed, ${auditDetails} audit detail(s) emptied, ${applicants} stale applicant(s) erased, ${messages} old message(s) to workers deleted, ${questions} guide question(s) deleted.`;
+  return `${docs} document(s) deleted, ${requests} request(s) anonymised, ${customers} customer account(s) deleted, ${ips} audit IP(s) cleared, ${abandoned} abandoned-application document(s) deleted, ${auth.sessions} session(s) and ${auth.verifications} code(s) removed, ${orphans} orphan file(s) removed, ${auditDetails} audit detail(s) emptied, ${applicants} stale applicant(s) erased, ${messages} old message(s) to workers deleted, ${questions} guide question(s) deleted, ${chats} chat message(s) deleted.`;
 }

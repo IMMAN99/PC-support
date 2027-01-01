@@ -48,7 +48,7 @@ async function tell(userId: string, now: Date, send: typeof sendStaffNotice): Pr
     // written when they were free: by now they may have taken another job or switched to away, or their day off has begun
     const free = !fresh.some((m) => m.kind === "request_new") || (await withoutDayOff(tx, await couldTakeNow(tx, [userId]), now)).length > 0;
     const due = fresh.filter((m) => (m.rush || !quiet) && (free || m.kind !== "request_new")
-      && (!since(panel?.lastSeenAt, OPEN_FOR) || !since(m.createdAt, READ_WITHIN))
+      && (!since(panel?.lastSeenAt, OPEN_FOR) || !since(m.createdAt, READ_WITHIN) || !!m.smsRetryAt) // its own waiting time is over (fresh, above)
       && (!since(panel?.lastSmsAt, GAP) || (m.rush && !since(lastOf[m.rush], GAP))));
     if (!due.length) return null;
 

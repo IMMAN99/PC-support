@@ -258,3 +258,8 @@ export async function eraseOldStaffMessages(now = new Date()): Promise<number> {
 export async function eraseOldGuideQuestions(now = new Date()): Promise<number> {
   return (await prisma.guideQuestion.deleteMany({ where: { day: { lt: new Date(now.getTime() - config.guideQuestionRetentionDays * 86_400_000) } } })).count;
 }
+
+/** The chat between the office and the technicians: 12 months. */
+export async function eraseOldTeamMessages(now = new Date()): Promise<number> {
+  return (await prisma.teamMessage.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - config.teamMessageRetentionDays * 86_400_000) } } })).count;
+}

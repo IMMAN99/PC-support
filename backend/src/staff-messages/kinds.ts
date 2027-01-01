@@ -34,6 +34,16 @@ const cashout = (status: "requested" | "prepared" | "approved", needs: Action): 
 const payout = (status: "requested" | "prepared" | "approved", needs: Action): Rule =>
   ({ needs, link: page("/dashboard/office/payouts"), waits: async (db, t) => ids(await db.techPayout.findMany({ where: { id: { in: t }, status }, select: { id: true } })) });
 
+/** An open chat page asks every 5 seconds; two missed in a row: it is closed. */
+const CHAT_OPEN = 12_000;
+/** Threads with something this side hasn't seen, unless it is reading there right now. */
+const unseen = (fromOffice: boolean) => async (db: Db, targets: string[], who: Reader) => {
+  const mine = fromOffice ? targets.filter((t) => t === who.id && !who.staff) : targets, since = { gt: new Date(Date.now() - CHAT_OPEN) };
+  const open = await db.teamThread.findMany({ where: { technicianId: { in: mine }, ...(fromOffice ? { technicianOpenAt: since } : { officeOpenAt: since }) }, select: { technicianId: true } });
+  const rows = await db.teamMessage.findMany({ where: { technicianId: { in: mine, notIn: open.map((t) => t.technicianId) }, fromOffice, seenAt: null }, distinct: ["technicianId"], select: { technicianId: true } });
+  return rows.map((r) => r.technicianId);
+};
+
 /** Every kind of message to a worker (claude/Poshtiban_PC_Staff_Notifications_Design.md); the portal holds the words (MessageBell.tsx). */
 export const KINDS = {
   request_new: { waits: requests((who) => (who.senior ? WAITING : { status: "new" })), link: queuePage },
@@ -64,6 +74,8 @@ export const KINDS = {
     waits: async (db, t) => ids(await db.giftCode.findMany({ where: { id: { in: t }, startedAt: null, stoppedAt: null, endsAt: { gt: new Date() } }, select: { id: true } })) },
   dispute_decide: { needs: "disputes.decide", link: page("/dashboard/office/disputes"),
     waits: async (db, t) => ids(await db.dispute.findMany({ where: { id: { in: t }, status: "open" }, select: { id: true } })) },
+  team_message: { waits: unseen(true), link: page("/dashboard/tech/messages") },
+  team_reply: { needs: "team.contact", waits: unseen(false), link: (t) => `/dashboard/office/team/${t}` },
   owner_skipped: { needs: "audit.read", link: page("/dashboard/office/audit") },
   leave_asked: { needs: "leave.decide", link: page("/dashboard/office/leave"),
     waits: async (db, t) => ids((await db.leaveRequest.findMany({ where: { id: { in: t } } }))

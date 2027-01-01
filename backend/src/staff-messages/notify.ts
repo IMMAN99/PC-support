@@ -9,7 +9,7 @@ import { tehranWeekday } from "../reservations/office-days.js";
 import { overDebtLimit } from "../wallet/wallet.js";
 import { type Db, type Kind, staffPeople } from "./kinds.js";
 
-type Options = { by?: string | null; code?: string; count?: number; sms?: boolean; rush?: "urgent" | "office" | null };
+type Options = { by?: string | null; code?: string; count?: number; sms?: boolean; rush?: "urgent" | "office" | null; /** No SMS before then; while an earlier one still waits for its SMS, its time stays. */ smsAfter?: Date };
 
 /**
  * A message to each of these workers, inside the transaction of the change it is about, so a change that fails leaves none.
@@ -21,11 +21,12 @@ export async function notify(tx: Db, kind: Kind, target: string, to: readonly st
   const now = new Date();
   // the join leaves out an account that was deleted meanwhile
   await tx.$executeRaw`
-    INSERT INTO staff_message (id, "userId", kind, target, code, count, rush, sms, "createdAt")
-    SELECT v.id, v."userId", ${kind}, ${target}, ${o.code ?? null}, ${o.count ?? null}::int, ${o.rush ?? null}, ${o.sms ?? true}, ${now}
+    INSERT INTO staff_message (id, "userId", kind, target, code, count, rush, sms, "smsRetryAt", "createdAt")
+    SELECT v.id, v."userId", ${kind}, ${target}, ${o.code ?? null}, ${o.count ?? null}::int, ${o.rush ?? null}, ${o.sms ?? true}, ${o.smsAfter ?? null}::timestamp, ${now}
     FROM (VALUES ${Prisma.join(people.map((p) => Prisma.sql`(${randomUUID()}, ${p})`))}) AS v (id, "userId") JOIN "user" u ON u.id = v."userId" ORDER BY v."userId"
     ON CONFLICT ("userId", kind, target) DO UPDATE SET code = EXCLUDED.code, count = EXCLUDED.count, rush = EXCLUDED.rush, sms = EXCLUDED.sms, "createdAt" = EXCLUDED."createdAt",
-      "readAt" = NULL, "smsAt" = NULL, "smsTries" = 0, "smsRetryAt" = NULL`;
+      "readAt" = NULL, "smsAt" = NULL, "smsTries" = 0,
+      "smsRetryAt" = CASE WHEN EXCLUDED."smsRetryAt" IS NOT NULL AND staff_message."readAt" IS NULL AND staff_message."smsAt" IS NULL THEN LEAST(staff_message."smsRetryAt", EXCLUDED."smsRetryAt") ELSE EXCLUDED."smsRetryAt" END`;
 }
 
 /** Staff who may do `action` on `record`, without `except`: those who have the job by name; a department manager only when nobody has it, an admin only when no manager can. */
