@@ -2715,8 +2715,12 @@
         if (!(el instanceof Element) || !el.matches(':focus-visible') || getComputedStyle(el).position === 'fixed') return;
         const r = el.getBoundingClientRect(), hdr = layerTop() || el.closest('#mainHeader') ? null : document.getElementById('mainHeader');
         const top = hdr && /^(sticky|fixed)$/.test(getComputedStyle(hdr).position) ? hdr.getBoundingClientRect().bottom : 0;
-        if (r.top - 4 < top || r.bottom + 4 > document.documentElement.clientHeight)
-          el.scrollIntoView({ block: r.bottom + 4 > document.documentElement.clientHeight ? 'end' : 'start', behavior: ppReduced() ? 'instant' : 'smooth' });
+        const vh = document.documentElement.clientHeight, low = r.bottom + 8 > vh;
+        const block = !low && r.top - 4 >= top ? 'nearest' : low && r.height + 40 <= vh - top ? 'end' : 'start';   // (almost) as tall as the view: its start, or the header covers it
+        // rows that scroll sideways on phones: a control half out of its row is left there by the browser too
+        const row = el.parentElement?.closest('.pp-seg, #pricePlans')?.getBoundingClientRect();
+        const inline = row && (r.left - 4 < Math.max(0, row.left) || r.right + 4 > Math.min(document.documentElement.clientWidth, row.right)) ? 'center' : 'nearest';
+        if (block !== 'nearest' || inline !== 'nearest') el.scrollIntoView({ block, inline, behavior: ppReduced() ? 'instant' : 'smooth' });
       });
     }
 
