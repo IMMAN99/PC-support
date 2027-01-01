@@ -192,7 +192,7 @@ describe("one login page", () => {
   });
 
   it("only pages of our own portal are accepted as the next one", () => {
-    for (const bad of [null, "", "//evil.example/x", "/\\evil.example", "https://evil.example", "javascript:alert(1)", "customer", "/login?next=/login", "/signin", "/\t/evil.example", "//", "/\\"]) expect(nextPage(bad), String(bad)).toBeNull();
+    for (const bad of [null, "", "//evil.example/x", "/\\evil.example", "https://evil.example", "javascript:alert(1)", "customer", "/login?next=/login", "/signin", "/\t/evil.example", "//", "/\\", "/.//evil.example/a", "/x/..//evil.example"]) expect(nextPage(bad), String(bad)).toBeNull();
     expect(nextPage("/dashboard/my/credits?plan=home")).toBe("/dashboard/my/credits?plan=home");
     expect(nextPage("/dashboard/office/requests/5")).toBe("/dashboard/office/requests/5");
   });

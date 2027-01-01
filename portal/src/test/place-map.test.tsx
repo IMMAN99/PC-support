@@ -134,7 +134,7 @@ it("an answer for an older pin is ignored, also when the next move comes before 
   const real = globalThis.fetch; let late!: (r: Response) => void;
   globalThis.fetch = vi.fn((url: string, init?: RequestInit) => String(url).includes("lat=35.7&") ? new Promise<Response>((r) => { late = r; }) : real(url, init)) as unknown as typeof fetch;
   moved(35.7, 51.4);
-  await waitFor(() => expect(late).toBeTruthy(), { timeout: 2000 });
+  await waitFor(() => expect(late).toBeTruthy(), { timeout: 8000 });
   answer = { address: null, neighbourhood: null };
   moved(35.73, 51.42);
   await act(async () => { late(new Response(JSON.stringify({ address: "نشانی کهنه", neighbourhood: "کهنه" }), { status: 200 })); });
@@ -142,11 +142,11 @@ it("an answer for an older pin is ignored, also when the next move comes before 
   // two moves in one go, right after the map wrote the fields
   answer = { address: "تهران، خیابان اول", neighbourhood: "ونک" };
   moved(35.74, 51.42);
-  await waitFor(() => expect(address().value).toBe("تهران، خیابان اول"), { timeout: 2000 });
+  await waitFor(() => expect(address().value).toBe("تهران، خیابان اول"), { timeout: 8000 });
   answer = { address: "تهران، خیابان دوم", neighbourhood: "یوسف‌آباد" };
   act(() => { for (const lat of [35.75, 35.76]) window.dispatchEvent(new MessageEvent("message", { data: { type: "moved", lat, lng: 51.42, byUser: true }, source: frame().contentWindow })); });
-  await waitFor(() => expect([address().value, hood().value]).toEqual(["تهران، خیابان دوم", "یوسف‌آباد"]), { timeout: 2000 });
-});
+  await waitFor(() => expect([address().value, hood().value]).toEqual(["تهران، خیابان دوم", "یوسف‌آباد"]), { timeout: 8000 });
+}, 30_000);   // GitHub is slow at times: 2 s was too short there once
 
 it("choosing a found place ends the search that was still waiting", async () => {
   await open();

@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { api, ApiError, faDate, faDigits } from "../api";
 import { AUDIT_ACTIONS, AUDIT_ACTION_GROUPS, AUDIT_GROUP_LABEL, AUDIT_LABEL, ROLE_NAME, errorText } from "../fa";
 import { checkQuery } from "../search/normalize";
-import { EmptyState, JalaliDateFilter } from "../components/ui";
+import { EmptyState, Filters, JalaliDateFilter } from "../components/ui";
 import { SearchResults } from "../search/SearchResults";
 import { useExpiredSession } from "../search/useExpiredSession";
 import { useServerSearch } from "../search/useServerSearch";
@@ -95,7 +95,7 @@ export function AdminAudit() {
     <main className="wide">
       <h1>گزارش فعالیت</h1>
       <p className="muted">این گزارش قابل ویرایش یا حذف نیست.</p>
-      <div className="filters">
+      <Filters values={[person.id, action, from, to]}>
         {can("people.search") && <PersonPicker person={person} onPick={setPerson} />}
         <label className="field"><span>رویداد</span><select value={action} onChange={(e) => url.set("action", e.target.value)}>
           <option value="">همه</option>
@@ -103,7 +103,7 @@ export function AdminAudit() {
           {AUDIT_ACTIONS.map((a) => <option key={a} value={a}>{AUDIT_LABEL[a] ?? a}</option>)}</select></label>
         <JalaliDateFilter label="از تاریخ" value={from} onChange={(v) => url.set("from", v)} />
         <JalaliDateFilter label="تا تاریخ" value={to} onChange={(v) => url.set("to", v)} />
-      </div>
+      </Filters>
       <div className="muted small" aria-live="polite">
         {s.state === "loading" && <p>در حال جستجو…</p>}
         {s.state === "empty" && <p>چیزی پیدا نشد</p>}
