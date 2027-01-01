@@ -32,7 +32,7 @@ Poshtiban PC is planned as an "Uber for computer help": a customer tries the fre
 - **`policies/customer-*.fa.md`, `policies/cookies.fa.md`** — customer privacy notice, terms and cookie policy (lawyer-reviewed 2026-10-30; publish only after the blockers in `guides/legal-pre-publication-checklist.fa.md` are closed); the build renders them into the page's legal dialog (`#privacy`, `#terms`, `#cookies`).
 - **`assets/site.css`** — the site's own styles since the R1 redesign: light/navy-dark colour tokens, sections, windows and motion (all motion stops with the system "reduce motion" setting). The build inlines it after the frozen Tailwind CSS.
 - **`assets/`** — frozen Tailwind CSS, embedded Vazirmatn font CSS, and the WebP/PNG images (since R1 the page uses no photos; the files are kept). The original PNG sources were removed in December 2026 and remain in Git history.
-- **`tools/ops/assemble_offline.py`** — packages the source into the generated preview and checks Tailwind class coverage.
+- **`tools/ops/assemble_offline.py`** — packages the source into the generated preview and checks Tailwind class coverage. The production build also writes `en/index.html`, the English page at `/en/` (`tools/ops/english_page.py`).
 - **`tools/audit.py`** — optional Playwright/Chromium regression audit for the generated preview.
 - **`tools/site_smoke.py`** — W2 website-redesign browser smoke checks; what only a person can check is the new section I of [`guides/manual-test.md`](guides/manual-test.md) / [`manual-test.fa.md`](guides/manual-test.fa.md).
 

@@ -139,6 +139,12 @@ async def two_addresses(browser, origin):
     asks = await pg.evaluate("[...document.querySelectorAll('[data-ask-key^=\"ai.example\"]')].map(b => { setAiPromptSnippet(b); return document.getElementById('aiProblemInput').value; })")
     if len(asks) != 3 or any(not a or re.search("[ء-ی]", a) for a in asks): out.append(f"example questions {asks}")
     await pg.context.close()
+    # first visit at /en/: an English banner; accepting keeps English for the next visit at /, refusing keeps nothing
+    for button, kept, later in (("#consentAccept", "en", "/en/"), ("#consentReject", None, "/")):
+        c = await browser.new_context(); pg = await c.new_page(); await pg.goto(origin + "/en/"); await pg.wait_for_timeout(300)
+        banner = await pg.inner_text("#consentBanner"); await pg.click(button)
+        stored = await pg.evaluate("localStorage.getItem('poshtiban_lang')"); await pg.goto(origin + "/", wait_until="commit"); await pg.wait_for_timeout(900)
+        await check(f"{button} at /en/", [bool(re.search("[ء-ی]", banner)), stored, path(pg)], [False, kept, later]); await c.close()
     # en.js lost once: asked again, everything English; lost for good: the page stays English and left to right, with the notice
     for lost, notice in ((1, False), (99, True)):
         c = await browser.new_context(); pg = await c.new_page(); n = [0]

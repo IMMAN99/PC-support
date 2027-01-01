@@ -147,6 +147,10 @@ async def main():
             r404 = await nf.goto(SITE_URL + "/no-such-page", wait_until="load")
             if r404.status != 404 or "این صفحه پیدا نشد" not in await nf.inner_text("body"): bad.append(f"unknown path: {r404.status}")
             await nf.close()
+            # the English page has its own address; an old link leads to it, and the security policy allows its scripts
+            en = await ctx.new_page(); await watch(en); await en.goto(SITE_URL + "/?lang=en", wait_until="commit"); await en.wait_for_url(SITE_URL + "/en/", timeout=10000); await en.wait_for_load_state("load")
+            if await en.evaluate("[document.documentElement.lang, curLang()].join()") != "en,en" or "Poshtiban PC" not in await en.title(): bad.append(f"English page: {await en.title()!r}")
+            await en.close()
             # a remote request as a new customer
             await pg.evaluate("""phone => { openRemoteModal(); document.getElementById('remoteNameInput').value = 'مشتری تمرین';
                 document.getElementById('remotePhoneInput').value = phone; document.getElementById('remoteProblemInput').value = 'تمرین راه‌اندازی';

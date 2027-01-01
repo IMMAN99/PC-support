@@ -5764,6 +5764,8 @@ def en07(page):
 
 def run_en(ctx):
     out = run_en_probes(ctx)
+    if ctx.target == "prod":   # EN-05 and EN-07 switch in place; the built site's own switch is tested by tools/test_production_build.py two_addresses
+        return out
     for w, theme in ((375, "light"), (1280, "light"), (375, "dark")):
         out.append(en05(ctx, f"EN-05a-{w}-{theme}", True, w, theme))
         out.append(en05(ctx, f"EN-05b-{w}-{theme}", False, w, theme))
