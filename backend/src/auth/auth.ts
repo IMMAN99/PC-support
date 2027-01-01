@@ -2,6 +2,7 @@ import { HttpException } from "@nestjs/common";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { setSessionCookie } from "better-auth/cookies";
 import { admin, emailOTP, oneTimeToken, phoneNumber, twoFactor, username } from "better-auth/plugins";
 import { config } from "../config.js";
 import { prisma } from "../prisma.js";
@@ -17,6 +18,7 @@ import { hashPassword, verifyPassword } from "./password.js";
 import { isFresh } from "./fresh.js";
 import { forgetOwner, inside, isBlocked, ownerOf, STAFF_SESSION_MAX_MS } from "./inside.js";
 import { type LockKind, LOGIN, lockedNow, lockKey, recordFailure, recordSuccess, SECOND_STEP } from "./lockout.js";
+import { arriveWith, endLinked } from "./linked.js";
 import { login } from "./login.js";
 import { passwordReset } from "./reset.js";
 import { accountOf, add, isFull, parse, type Proof, setupOnly } from "./proofs.js";
@@ -102,9 +104,9 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
-    autoSignInAfterVerification: true,
+    autoSignInAfterVerification: false, // whoever opens the mail has only shown that the address works
     sendVerificationEmail: async ({ user, url: onApi }) => {
-      const url = onApi.replace(config.baseUrl, config.portalUrl); // the link signs in: the cookie belongs to the portal's address, not the website's
+      const url = onApi.replace(config.baseUrl, config.portalUrl);
       sendInBackground(sendEmail(user.email, "تأیید ایمیل پشتیبان پی‌سی", `برای تأیید ایمیلت، این پیوند را باز کن: ${url}`)); // not awaited, as above
     },
   },
@@ -117,7 +119,7 @@ export const auth = betterAuth({
     enabled: config.authRateLimit, window: 60, max: 30,
     customRules: { "/login/prove": { window: 10, max: 10 } /* two steps each, and offices share one address; wrong tries lock in lockout.ts */, "/login/send": { window: 3600, max: config.customerCodesPerIpPerHour }, "/reset/prove": { window: 10, max: 10 }, "/reset/send": { window: 3600, max: config.customerCodesPerIpPerHour }, "/phone-number/send-otp": { window: 3600, max: config.customerCodesPerIpPerHour } },
   },
-  session: { additionalFields: { proofs: { type: "string", required: false, defaultValue: "", input: false } } }, // proofs.ts
+  session: { additionalFields: { proofs: { type: "string", required: false, defaultValue: "", input: false } /* proofs.ts */, fromSessionId: { type: "string", required: false, input: false } /* linked.ts */ } },
   // session.cookieCache must stay off (default): the banned-user check in /get-session reads the database on every call and relies on it.
   advanced: {
     ipAddress: { ipAddressHeaders: ["x-forwarded-for"] }, // set from the socket in setup-app.ts
@@ -132,7 +134,7 @@ export const auth = betterAuth({
     passwordReset(),
     phonePlugin,
     // Website → portal without a second code (portal-link.controller.ts): made only by our server; one use, one minute, stored hashed.
-    oneTimeToken({ expiresIn: 1, storeToken: "hashed", disableClientRequest: true }),
+    oneTimeToken({ expiresIn: 1, storeToken: "hashed", disableClientRequest: true, disableSetSessionCookie: true /* hooks.after decides which sign-in stays */ }),
     emailOTP({
       storeOTP: { hash: async (otp) => codeKey("email", otp) },
       otpLength: 6, expiresIn: 300, allowedAttempts: 5, changeEmail: { enabled: true },
@@ -163,6 +165,7 @@ export const auth = betterAuth({
         }
         // a customer's one-time link never replaces a staff sign-in in this browser
         if (session && session.user.role !== "customer" && ctx.path === "/one-time-token/verify") throw new APIError("FORBIDDEN", { message: "STAFF_SIGNED_IN" });
+        if (session && ctx.path === "/sign-out") await endLinked(session.session);
         if (session && PASSWORD_PATHS.includes(ctx.path) && ctx.body) {   // a wrong password here counts like one at sign-in
           const key = lockKey("login", session.user.id);
           if (await lockedNow(LOGIN, key, ipOf(ctx.headers))) throw new APIError("TOO_MANY_REQUESTS", { code: "ACCOUNT_LOCKED", message: "ACCOUNT_LOCKED" });
@@ -272,6 +275,13 @@ export const auth = betterAuth({
     }),
     after: createAuthMiddleware(async (ctx) => {
       const returned = ctx.context.returned;
+      if (ctx.path === "/one-time-token/verify" && !(returned instanceof Error)) {
+        const arrived = returned as Parameters<typeof setSessionCookie>[1], had = await getSessionFromHeaders(ctx.headers);
+        if (isBlocked(arrived.user as Parameters<typeof isBlocked>[0])) throw new APIError("FORBIDDEN", { message: "Not available" }); // before anybody else's sign-in ends for it
+        if (!await arriveWith(arrived.session, had?.session)) await setSessionCookie(ctx, arrived);
+        forgetOwner(ctx);
+        return ctx.json({ status: true });
+      }
       if (ctx.path === "/sign-out" || (ctx.context.newSession && ctx.path !== "/get-session" && !ctx.path.startsWith("/inside/"))) forgetOwner(ctx);
       if (ctx.path === "/get-session") {
         // Better Auth refuses a banned user at sign-in only; a session that was already open must stop working at once.

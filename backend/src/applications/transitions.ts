@@ -95,6 +95,8 @@ export async function moveApplication(applicationId: string, to: ApplicationStat
       // somebody who became office staff meanwhile keeps that account
       if (!(await tx.user.updateMany({ where: { id: app.userId, role: { in: ["customer", "technician"] } }, data: { role: "technician" } })).count) throw new ConflictException("STAFF_ACCOUNT");
       await keepResetWay(tx, app.userId);
+      await tx.session.deleteMany({ where: { userId: app.userId } }); // the same sign-in may be open on the website, and a technician's must never be there
+      await tx.signInTry.deleteMany({ where: { userId: app.userId } });
     }
     if (to === "suspended" || to === "revoked") await releaseHeldWork(tx, app.userId, actor.id, to);
     await tx.auditLog.create({

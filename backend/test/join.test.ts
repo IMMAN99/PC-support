@@ -116,10 +116,12 @@ describe("joining as a technician from a customer account", () => {
     }
   });
 
-  it("approval makes the technician; an SMS-only sign-in then opens no work page", async () => {
-    const t = await submittedTechnician(app, "join-ok@example.test"), sms = await smsOnly(t.userId);
+  it("approval makes the technician and ends the sign-ins from before; a later SMS-only one opens no work page", async () => {
+    const t = await submittedTechnician(app, "join-ok@example.test"), early = await smsOnly(t.userId);
     await decide(t.applicationId, "open", "approve");
     assert.equal((await user(t.userId)).role, "technician");
+    for (const before of [early, t.agent]) assert.equal((await before.get("/api/me")).status, 401);
+    const sms = await smsOnly(t.userId);
     assert.equal((await sms.get("/api/me")).body.more, true);
     assert.equal((await sms.get("/api/technician/dashboard")).status, 403);
     assert.equal((await (await signInFull(app, "join-ok@example.test")).agent.get("/api/technician/dashboard")).status, 200);
@@ -159,7 +161,7 @@ describe("joining as a technician from a customer account", () => {
     await assert.rejects(access(join(config.storageDir, file)));
   });
 
-  it("an account from the former sign-up: the emailed link signs in, and so does a password reset from the same mailbox", async () => {
+  it("an account from the former sign-up: the emailed link lets the password in, and so does a password reset from the same mailbox", async () => {
     const http = () => request(app.getHttpServer());
     for (const mail of ["old-link@example.test", "old-reset@example.test"]) {
       await oldApplicant(app, mail);
@@ -168,9 +170,9 @@ describe("joining as a technician from a customer account", () => {
     }
     await withHumanCheck(http().post("/api/auth/send-verification-email")).set("Origin", ORIGIN).send({ email: "old-link@example.test" });
     const link = new URL((await lastOutbox("old-link@example.test", "email")).body.match(/https?:\/\/\S+/)![0]), agent = request.agent(app.getHttpServer());
-    assert.equal(link.origin, config.portalUrl); // the session cookie must land on the portal, not on the website
+    assert.equal(link.origin, config.portalUrl);
     await agent.get(link.pathname + link.search);
-    assert.equal((await agent.get("/api/me")).body.email, "old-link@example.test");
+    assert.equal((await agent.get("/api/me")).status, 401, "the link alone signs nobody in");
     assert.equal((await signIn(app, "old-link@example.test")).status, 200);
 
     const lost = request.agent(app.getHttpServer());

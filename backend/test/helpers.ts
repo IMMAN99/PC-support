@@ -188,9 +188,11 @@ export async function resetAll() {
 export async function approvedTechnician(app: INestApplication, admin: Agent, email: string, senior = false) {
   const t = await submittedTechnician(app, email);
   await admin.post(`/api/admin/applications/${t.applicationId}/open`).set("Origin", ORIGIN);
+  const before = await prisma.session.findMany({ where: { userId: t.userId } });
   await admin.post(`/api/admin/applications/${t.applicationId}/approve`).set("Origin", ORIGIN);
-  // from approval on a worker needs two proofs: this sign-in, made before it, gets them here instead of a new sign-in in every test
-  await prisma.session.updateMany({ where: { userId: t.userId }, data: { proofs: "password,sms" } });
+  // approval ends the sign-ins from before, and from then on a worker needs two proofs: it comes back with them here instead of a new sign-in in every test
+  await prisma.session.deleteMany({ where: { userId: t.userId } });
+  await prisma.session.createMany({ data: before.map((s) => ({ ...s, proofs: "password,sms" })) });
   if (senior) await prisma.user.update({ where: { id: t.userId }, data: { isSenior: true } });
   return t;
 }

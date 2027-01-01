@@ -805,11 +805,11 @@ describe("permission matrix", () => {
 
     it("the website's one-time link gives nothing from inside", async () => {
       const c = await customerAgent(app), link = () => c.agent.get("/api/portal-link").query({ to: "/customer", state: "s".repeat(32) });
-      assert.match((await link()).text, /#signin=/);
+      assert.match((await link()).text, /#signin=[\w-]+\.s{32}"/);
       await makeInside(c.userId, ownerId);
       const res = await link();
       assert.equal(res.status, 200);
-      assert.doesNotMatch(res.text, /signin/);
+      assert.match(res.text, /#signin=none"/);
     });
   });
 });

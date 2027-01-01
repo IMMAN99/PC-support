@@ -328,9 +328,11 @@ model Session {
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   impersonatedBy String?
   proofs         String   @default("") // what this sign-in proved (auth/proofs.ts), separated by commas
+  fromSessionId  String? // the website's sign-in it went on from: signing out of one ends both (auth/linked.ts)
 
   @@unique([token])
   @@index([userId])
+  @@index([fromSessionId])
   @@map("session")
 }
 

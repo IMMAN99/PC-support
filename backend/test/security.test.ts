@@ -98,13 +98,15 @@ describe("«ورود و امنیت»: password, second step, email and number (l
     assert.deepEqual((await post(c.agent, "/api/account/sms-step", { on: true, password: NEW })).body.message, "ACCOUNT_LOCKED");
   });
 
-  it("an applicant's SMS code never turns into the password: approved, that sign-in still opens no work", async () => {
+  it("an applicant's SMS code never turns into the password: approved, that sign-in is over and the next one still opens no work", async () => {
     const { agent: admin } = await adminWithTotp(app, "sec-adm2@example.test"), t = await submittedTechnician(app, "sec-app@example.test");
     const phone = (await user(t.userId)).phoneNumber!, sms = (await customerAgent(app, phone)).agent;
     for (const password of [undefined, "wrong-password-123"]) assert.equal((await post(sms, "/api/account/sms-step", { on: true, password })).body.message, "INVALID_PASSWORD");
     for (const move of ["open", "approve"]) assert.ok((await post(admin, `/api/admin/applications/${t.applicationId}/${move}`)).status < 300);
-    assert.equal((await sms.get("/api/me")).body.more, true);
-    assert.equal((await sms.get("/api/queue")).status, 403);
+    for (const path of ["/api/me", "/api/queue"]) assert.equal((await sms.get(path)).status, 401);
+    const later = (await customerAgent(app, phone)).agent;   // on the website again
+    assert.equal((await later.get("/api/me")).body.more, true);
+    assert.equal((await later.get("/api/queue")).status, 403);
   });
 
   it("a new email asks for the password when this sign-in had an SMS code alone", async () => {

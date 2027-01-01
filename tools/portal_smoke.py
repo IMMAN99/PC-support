@@ -249,9 +249,13 @@ def main():
             tech_code["at"] = time.time()
             page.get_by_role("button", name="تأیید", exact=True).click()
 
-        # ---- technician: this sign-in proved the number and the new password, so approval opens the work at once
-        #      (a sign-in with one of them is asked for the other: second_step below). The wording never claims identity verification
+        # ---- technician: approval ended the sign-in from before (it may be open on the website too); the next one needs the password and a code.
+        #      The wording never claims identity verification
         tech.goto(f"{PORTAL}/dashboard/apply")
+        tech.wait_for_url("**/login?**")
+        tech.get_by_label("شمارهٔ موبایل، نام کاربری یا ایمیل").fill(user_a)
+        tech.get_by_role("button", name="ادامه", exact=True).click()
+        second_step(tech)
         expect(tech.get_by_text("مدارکت توسط مدیر بررسی شد")).to_be_visible()
         assert "هویت احراز" not in tech.content()
         tech.get_by_role("link", name="رفتن به صف درخواست‌ها").click()

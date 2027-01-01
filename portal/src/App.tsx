@@ -6,6 +6,7 @@ import { homeFor, usePermissions, useSession } from "./session";
 import { landingFor } from "./roleHome";
 import { api, faDigits, siteUrl } from "./api";
 import { HumanCheckStatus } from "./humanCheck";
+import { AskAccount } from "./components/AskAccount";
 import { InsideBar } from "./components/Inside";
 import { OwnerSkipDialog } from "./components/OwnerSkip";
 import { ErrorCard, OnlinePill, ThemeToggle } from "./components/ui";
@@ -224,11 +225,12 @@ function AdminStart() {
 const LEGAL_PAGES = [["privacy.html", "حریم خصوصی"], ["terms.html", "شرایط استفاده"], ["cookies.html", "کوکی‌ها"]] as const;
 
 export function App() {
-  const { me } = useSession();
+  const { me, unsure } = useSession();
   const { pathname, key } = useLocation();
   const site = siteUrl();
   const first = useRef<string | null>(key);
   useEffect(() => { document.title = titleFor(pathname); }, [pathname]);
+  if (unsure && me?.role === "customer" && !me.inside) return <div className="pv-shell"><div className="pv-main"><AskAccount /></div></div>;
   return (<>
     <InsideBar />
     <div className={`pv-shell${hasSide(me) ? " has-side" : ""}`}>
