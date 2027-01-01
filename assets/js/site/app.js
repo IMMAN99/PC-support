@@ -702,11 +702,11 @@
       if (form) form.requestSubmit ? form.requestSubmit() : submitHeroAsk(e);
     }
 
-    function setAiPromptSnippet(snippet) {
+    function setAiPromptSnippet(btn) {   // the example's question in the language shown now
       playHapticSound('click');
       const inputEl = document.getElementById("aiProblemInput");
       if (inputEl) {
-        inputEl.value = snippet;
+        inputEl.value = T(btn.dataset.askKey);
         inputEl.focus();
       }
     }
@@ -844,7 +844,7 @@
     let tesseractLoaderPromise = null;
 
     // AI-01: Tesseract is served from our own site (the real site's CSP allows no script from another site)
-    const TESSERACT_DIR = 'assets/vendor/tesseract-7.0.0/';
+    const TESSERACT_DIR = (window.POSHTIBAN_CONFIG && window.POSHTIBAN_CONFIG.i18n ? '/' : '') + 'assets/vendor/tesseract-7.0.0/';   // the built site also has /en/
     const tesseractUrl = (name) => new URL(TESSERACT_DIR + name, document.baseURI).href;
 
     function isOfflinePreviewBuild() {
@@ -2083,7 +2083,7 @@
       const dn = document.getElementById('drawerName');
       if (dn) dn.textContent = name;
       const show = { loginWrap: on, loginBtn: on, loginCustomer: !user, loginTech: !user, loginJoin: !user, menuPanel: user, menuSignOut: user,
-        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, footJoin: on, buyCredits: on, bookVisitBuy: on, bookSummaryBuy: on };
+        drawerName: !!name, drawerLoginCustomer: !user, drawerLoginTech: !user, drawerPanel: user, drawerSignOut: user, drawerJoin: on, drawerPanelNote: on, footJoin: on, buyCredits: on, bookVisitBuy: on, bookSummaryBuy: on };
       for (const id in show) { const el = document.getElementById(id); if (el) el.hidden = !(on && show[id]); }
       // W2 5.6: portal links carry the shown language (?lang=fa|en); the portal validates it on its own (P2)
       const I = window.PoshtibanI18n, lang = I && typeof I.shown === 'function' && I.shown() === 'en' ? 'en' : 'fa';
@@ -2642,10 +2642,10 @@
     /* W2 task 13 (spec 9): the focus stack. Every window and the drawer is a layer root, a direct child of <body>.
        Opening pushes {root, opener}; only the top layer is interactive (every other child of <body> is inert);
        closing focuses the opener, else an ancestor's opener that is still shown, else <main>. Esc closes only the top. */
-    const DIALOG_IDS = ['remoteModal', 'bookingModal', 'trackingModal', 'aiSettingsModal', 'aiChatDrawer', 'phoneCodeModal', 'legalModal'];
+    const DIALOG_IDS = ['remoteModal', 'bookingModal', 'trackingModal', 'aiSettingsModal', 'aiChatDrawer', 'phoneCodeModal', 'legalModal', 'langLeaveModal'];
     const LAYER_CLOSE = { remoteModal: () => closeRemoteModal(), bookingModal: () => closeBookingModal(), trackingModal: () => closeTrackingModal(),
       aiSettingsModal: () => closeAiSettingsModal(), aiChatDrawer: () => toggleAiDrawer(false),
-      phoneCodeModal: () => closePhoneCode(false), legalModal: () => closeLegalModal() };
+      phoneCodeModal: () => closePhoneCode(false), legalModal: () => closeLegalModal(), langLeaveModal: () => closeLangLeave() };
     const layers = [];   // {root, openers}: openers[0] is the layer's own; a parent closed under it adds its own after it
     const dialogFocusables = el => [...el.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]')]
       .filter(e => e.offsetParent !== null);
@@ -3774,6 +3774,31 @@
       layerClose(modal);
       if (LEGAL_TABS.includes(location.hash.slice(1))) history.replaceState(null, '', location.pathname + location.search);
       unlockBodyScroll();
+    }
+    /* The two languages are two pages on the built site. i18n.js asks here before it leaves: true = the question is open and runs go() on yes. */
+    let langLeaveGo = null;
+    function confirmLangLeave(go) {
+      const typed = [...document.querySelectorAll('textarea, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"])')]
+        .some(e => !e.readOnly && e.value.trim() && latinDigits(e.value) !== latinDigits(e.defaultValue) && e.value !== customerSession?.name);
+      const talked = [...document.getElementById('aiChatHistoryContainer').children].some(c => !c.hasAttribute('data-keep'));
+      if (!typed && !talked) return false;
+      langLeaveGo = go;
+      const modal = document.getElementById('langLeaveModal'), opener = document.activeElement;
+      closeMobileMenu();
+      modal.classList.remove('hidden');
+      modal.classList.add('grid');
+      layerOpen(modal, opener);
+      lockBodyScroll();
+      return true;
+    }
+    function closeLangLeave(leave) {
+      const modal = document.getElementById('langLeaveModal');
+      if (modal.classList.contains('hidden')) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('grid');
+      layerClose(modal);
+      unlockBodyScroll();
+      if (leave) langLeaveGo();
     }
     function legalFromHash() {
       const tab = location.hash.slice(1);

@@ -5,6 +5,9 @@
 (function () {
   var I = window.PoshtibanI18n;
   if (I && typeof I.register === 'function') I.register('fa', {
+    "ai.example.1.ask": "سیستم روشن میشه ولی تصویر نمیده و فن‌ها با دور بالا کار میکنن",
+    "ai.example.2.ask": "ویندوز موقع بالا اومدن صفحه آبی با کد CRITICAL_PROCESS_DIED میده",
+    "ai.example.3.ask": "هارد دیسکم صدای تیک‌تیک میده و تسک‌منیجر مصرف ۱۰۰٪ دیسک رو نشون میده",
     "drawer.chip.games.ask": "برای بازی سنگین چقدر رم و گرافیک لازمه؟",
     "drawer.chip.win11.ask": "آیا ویندوز ۱۱ روی پردازندهٔ نسل ۷ اینتل نصب می‌شه؟",
     "drawer.chip.paste.ask": "هر چند وقت یک‌بار باید خمیر حرارتی عوض بشه؟",

@@ -880,6 +880,10 @@ a.pp-hdr-link { text-decoration: none; }
 .pp-login { flex: none; min-width: 44px; }   /* header phase 1: never squeezed (the status text gives way instead; a long name has its own ellipsis) */
 #loginBtn .pp-hdr-label { max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 1101px) { #loginBtn { min-width: 0; max-width: 100%; justify-content: center; } }
+.pp-en-only { font-size: 13px; line-height: 1.7; }   /* lines the English page alone needs */
+html[lang="fa"] .pp-en-only, .pp-en-only[hidden] { display: none; }
+.pp-login-menu .pp-en-only { padding: 6px 12px; color: var(--frame-ink); }
+.pp-menu > .pp-en-only { padding: 10px 4px; color: var(--muted); }
 .pp-menu-name { padding: 12px 4px 4px; color: var(--frame-ink); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 /* the extra header button needs a little room: tighter link gaps at 1181–1260 px, tighter bar gaps at 901–1000 px keep the bar inside the screen */
 @media (min-width: 1181px) and (max-width: 1260px) { .pp-nav { gap: 14px; } }

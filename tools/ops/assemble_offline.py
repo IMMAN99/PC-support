@@ -15,12 +15,18 @@ Production (LA): POSHTIBAN_BUILD_MODE=production POSHTIBAN_PORTAL_BASE=https://p
           weights are separate files next to index.html (assets/js/*.<hash>.js, assets/fonts/*.<hash>.woff2) so the
           first view needs only the HTML and later visits use the browser cache; the page has no inline script except
           the theme boot, which deploy/Caddyfile allows by its sha256 hash.
+          en/index.html is the same page with its English text already in the HTML (english_page.py): its own address for readers without
+          JavaScript and for search engines. Addresses of files start with "/", so both pages use the same ones.
 """
 import base64
 import hashlib
 import json
 import os
 import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from english_page import english_page, english_table  # noqa: E402
 
 # workspace root = two levels up from tools/ops/  (the bundle lives at the root,
 # next to the source of truth, so both stay easy to find)
@@ -74,7 +80,7 @@ if PRODUCTION:
     for block in re.findall(r"@font-face\{[^}]*\}", fonts_css):
         weight = re.search(r"font-weight:(\d+)", block).group(1)
         b64 = re.search(r"url\(data:font/woff2;base64,([A-Za-z0-9+/=]+)\)", block).group(1)
-        url = emit("assets/fonts", f"vazirmatn-{weight}.woff2", base64.b64decode(b64))
+        url = "/" + emit("assets/fonts", f"vazirmatn-{weight}.woff2", base64.b64decode(b64))
         faces.append(re.sub(r"url\(data:font/woff2;base64,[A-Za-z0-9+/=]+\)", f"url({url})", block))
         if weight in ("400", "700"):
             preload.append(f'<link rel="preload" href="{url}" as="font" type="font/woff2" crossorigin>')
@@ -147,7 +153,7 @@ for relative_path in LOCAL_JS_MODULES:
         offline_html = offline_html.replace(source_tag, "", 1)
         continue
     if PRODUCTION:
-        url = emit("assets/js", os.path.basename(relative_path), module_source.encode("utf-8"))
+        url = "/" + emit("assets/js", os.path.basename(relative_path), module_source.encode("utf-8"))
         offline_html = offline_html.replace(source_tag, f'<script src="{url}"></script>', 1)
         continue
     inline_tag = (
@@ -170,7 +176,7 @@ if API_BASE is not None:
     if not re.fullmatch(r"(https?://[A-Za-z0-9.\-:\[\]]+)?(/[A-Za-z0-9._~/\-]*)?", API_BASE):
         raise ValueError("POSHTIBAN_API_BASE must be empty, a path, or an http(s) origin with an optional path.")
     page_config = {"apiBase": API_BASE.rstrip("/"), **({"portalBase": PORTAL_BASE.rstrip("/")} if PORTAL_BASE else {}),
-                   **({"i18n": {"en": en_dict_url}, "humanCheckWorker": worker_url, "guide": guide_urls} if PRODUCTION else {}),
+                   **({"i18n": {"en": en_dict_url, "page": "/en/"}, "humanCheckWorker": worker_url, "guide": guide_urls} if PRODUCTION else {}),
                    **({"guideQuestions": True} if os.environ.get("POSHTIBAN_GUIDE_QUESTIONS") == "on" else {})}
     # QA-1: data, not a script (the CSP allows no inline script but the theme boot); the theme boot reads it.
     offline_html = offline_html.replace(
@@ -242,7 +248,7 @@ def _page_image(m):
     name = m.group(1)
     with open(os.path.join(ROOT, "assets/img", name), "rb") as f:
         data = f.read()
-    return f"url({emit('assets/img', name, data)})" if PRODUCTION else "url(data:image/webp;base64," + base64.b64encode(data).decode() + ")"
+    return f"url(/{emit('assets/img', name, data)})" if PRODUCTION else "url(data:image/webp;base64," + base64.b64encode(data).decode() + ")"
 offline_html = re.sub(r"url\(assets/img/([\w-]+\.webp)\)", _page_image, offline_html)
 
 # QA-1 L-02: home-screen icon — inlined in the one-file preview; production serves it at the root, where iOS also looks
@@ -267,11 +273,16 @@ if PRODUCTION:
     SITE_URL = "https://" + portal_host[len("portal."):] + "/"
     with open(os.path.join(ROOT, "assets/img/share.png"), "rb") as f:
         share_url = SITE_URL + emit("assets/img", "share.png", f.read())
+    EN_URL = SITE_URL + "en/"
+    LANGUAGES = (("fa", SITE_URL), ("en", EN_URL), ("x-default", SITE_URL))
+    SHARE_ALT = {"fa": "پشتیبان پی‌سی — پشتیبانی رایانه از راه دور و حضوری", "en": "Poshtiban PC — remote and in-person PC support"}
     seo_tags = (f'  <link rel="canonical" href="{SITE_URL}">\n'
+                + "".join(f'  <link rel="alternate" hreflang="{lang}" href="{url}">\n' for lang, url in LANGUAGES) +
+                '  <meta property="og:locale:alternate" content="en_US">\n'
                 f'  <meta property="og:url" content="{SITE_URL}">\n'
                 f'  <meta property="og:image" content="{share_url}">\n'
                 '  <meta property="og:image:width" content="1200">\n  <meta property="og:image:height" content="630">\n'
-                '  <meta property="og:image:alt" content="پشتیبان پی‌سی — پشتیبانی رایانه از راه دور و حضوری">\n'
+                '  <meta property="og:image:alt" content="' + SHARE_ALT["fa"] + '">\n'
                 f'  <meta name="twitter:image" content="{share_url}">\n')
     if offline_html.count('<meta name="twitter:card" content="summary">') != 1:
         raise ValueError("Expected the twitter:card summary tag.")
@@ -286,8 +297,8 @@ if PRODUCTION:
     with open(os.path.join(OUT_DIR, "robots.txt"), "w", encoding="utf-8") as f:
         f.write(f"User-agent: *\nAllow: /\n\nSitemap: {SITE_URL}sitemap.xml\n")
     with open(os.path.join(OUT_DIR, "sitemap.xml"), "w", encoding="utf-8") as f:
-        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                f"  <url><loc>{SITE_URL}</loc></url>\n" + "".join(f"  <url><loc>{SITE_URL}{page}</loc></url>\n" for _, page, *_ in LEGAL) + "</urlset>\n")
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
+                + "".join(f"  <url><loc>{page}</loc>" + "".join(f'<xhtml:link rel="alternate" hreflang="{lang}" href="{url}"/>' for lang, url in LANGUAGES) + "</url>\n" for page in (SITE_URL, EN_URL)) + "".join(f"  <url><loc>{SITE_URL}{page}</loc></url>\n" for _, page, *_ in LEGAL) + "</urlset>\n")
     with open(os.path.join(ROOT, "assets/pages/legal.html"), encoding="utf-8") as f:
         legal_page = f.read()
     for name, page, title, day in LEGAL:
@@ -345,6 +356,22 @@ if PRODUCTION:
 os.makedirs(os.path.dirname(os.path.abspath(OFFLINE_HTML_PATH)), exist_ok=True)
 with open(OFFLINE_HTML_PATH, "w", encoding="utf-8") as f:
     f.write(offline_html)
+
+if PRODUCTION:
+    # /en/: the same page in English. en.js comes with it right after fa.js, marked like the offline file's own copy: there is nothing to load or to wait for.
+    def swap(text, old, new):
+        if text.count(old) != 1:
+            raise ValueError(f"English page: expected exactly one {old}")
+        return text.replace(old, new, 1)
+    fa_tag = re.search(r'<script src="/assets/js/fa\.[0-9a-f]+\.js"></script>', offline_html).group(0)
+    en_html = offline_html
+    for old, new in ((f'rel="canonical" href="{SITE_URL}"', f'rel="canonical" href="{EN_URL}"'), (f'property="og:url" content="{SITE_URL}"', f'property="og:url" content="{EN_URL}"'),
+                     ('property="og:locale:alternate" content="en_US"', 'property="og:locale:alternate" content="fa_IR"'), (SHARE_ALT["fa"], SHARE_ALT["en"]),
+                     (fa_tag, fa_tag + f'\n  <script data-i18n-inline src="{en_dict_url}"></script>')):
+        en_html = swap(en_html, old, new)
+    os.makedirs(os.path.join(OUT_DIR, "en"), exist_ok=True)
+    with open(os.path.join(OUT_DIR, "en", "index.html"), "w", encoding="utf-8") as f:
+        f.write(english_page(en_html, english_table(en_dict_source)))
 
 # ---- verification: every class the page uses must have a rule in the inlined CSS ----
 import re

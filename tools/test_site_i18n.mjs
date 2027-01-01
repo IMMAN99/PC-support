@@ -77,7 +77,7 @@ function fakeStorage(init = {}, { throwGet = false, throwSet = false } = {}) {
  * poshtiban-config block text (undefined = no block); `storage` seeds localStorage. Returns the fakes plus run() to execute i18n.js
  * (or fa.js) again, tick() for the timers, and en(table) for an accepted inline English registration (the offline build's path).
  */
-export function loadI18n({ search = '', hash = '', origin = 'http://localhost', stub, build, fail = {}, run = true, boot = true, config, storage = {}, storageFail = {}, readyState = 'complete' } = {}) {
+export function loadI18n({ search = '', hash = '', origin = 'http://localhost', stub, build, fail = {}, run = true, boot = true, config, storage = {}, storageFail = {}, readyState = 'complete', page = 'fa' } = {}) {
   const spy = [], logs = [], events = [];
   const make = (tag, attrs, text, parent) => new El(tag, attrs, text, parent, spy);
   const els = build ? build(make) : [];
@@ -86,7 +86,7 @@ export function loadI18n({ search = '', hash = '', origin = 'http://localhost', 
   const buttons = { langToggleBtn: make('button', { id: 'langToggleBtn', disabled: '' }), mobileLangBtn: make('button', { id: 'mobileLangBtn', disabled: '' }) };
   if (fail.bind) for (const b of Object.values(buttons)) b.addEventListener = () => { throw new Error('test: bind'); };
   if (fail.enable) for (const b of Object.values(buttons)) b.removeAttribute = () => { throw new Error('test: enable'); };
-  const documentElement = make('html', { lang: 'fa', dir: 'rtl' });
+  const documentElement = make('html', { lang: page, dir: page === 'en' ? 'ltr' : 'rtl' });
   const head = make('head'), body = make('body');
   const cfg = config === undefined ? null : make('script', { id: 'poshtiban-config', type: 'application/json' }, config);
   const docListeners = {};
@@ -99,7 +99,7 @@ export function loadI18n({ search = '', hash = '', origin = 'http://localhost', 
     createElement: (tag) => make(tag),
     addEventListener(type, fn) { (docListeners[type] ||= []).push(fn); },
   };
-  const location = {};
+  const location = { gone: [], replace(u) { this.gone.push(u); } };
   const setHref = (u) => { const x = new URL(u, location.href || origin + '/'); Object.assign(location, { href: x.href, origin: x.origin, protocol: x.protocol, search: x.search, hash: x.hash, pathname: x.pathname }); };
   setHref(origin + '/' + search + hash);
   const history = { state: null, urls: [], replaceState(s, t, u) { if (fail.replaceState) throw new Error('test: replaceState'); this.urls.push(u); setHref(u); } };
@@ -1013,4 +1013,61 @@ test('LEGAL-01: footer names the responsible company in fa and en, JSON-LD carri
   assert.match(en, /"footer\.operator\.name":\s*"Pioneer of Future Network Engineering Co\."/, 'English name given by the owner (F10, 2026-12-04)');
   const ld = JSON.parse(html.match(/<script type="application\/ld\+json" id="ldLocalBusiness">([\s\S]*?)<\/script>/)[1]);
   assert.equal(ld.legalName, COMPANY);
+});
+
+// the built site's two pages: / in Persian, /en/ with its English already in the HTML (tools/ops/english_page.py)
+const TWO = '{"i18n": {"en": "/assets/js/en.0123456789.js", "page": "/en/"}}';
+const chose = (lang, prefs = true) => ({ poshtiban_consent: JSON.stringify({ v: 'x', region: 'other', prefs, at: 'x' }), poshtiban_lang: lang });
+
+test('two pages: who is sent to the other address, and who never is', () => {
+  for (const [name, o, want] of [
+    ['/ plain', {}, null], ['/ old English link', { search: '?a=1&lang=en', hash: '#faq' }, '/en/?a=1#faq'],
+    ['/ English kept', { storage: chose('en'), hash: '#faq' }, '/en/#faq'], ['/ English kept without consent', { storage: chose('en', false) }, null],
+    ['/ Persian link wins over English kept', { search: '?lang=fa', storage: chose('en') }, null], ['/ invalid', { search: '?lang=de' }, null],
+    ['/en/ plain', { page: 'en' }, null], ['/en/ Persian kept: no circle', { page: 'en', storage: chose('fa') }, null],
+    ['/en/ Persian link', { page: 'en', search: '?lang=fa', hash: '#faq', storage: chose('en') }, '/?lang=fa#faq'], ['/en/ English link', { page: 'en', search: '?lang=en' }, null],
+  ]) {
+    const p = loadI18n({ config: TWO, ...o });
+    assert.deepEqual(p.location.gone, want === null ? [] : [want], name);
+    assert.equal(p.document.documentElement.classList.contains('i18n-pending'), want !== null, `${name}: hidden only while it leaves`);
+    assert.equal(p.head.children?.length ?? 0, 0, `${name}: no dictionary is loaded in place`);
+    assert.equal(p.document.documentElement.getAttribute('lang'), o.page ?? 'fa', name);
+  }
+  assert.equal(loadI18n({ search: '?lang=en', config: '{"i18n": {"en": "/en.js"}}' }).location.gone.length, 0, 'without a second page (source page, offline file) the language changes in place');
+});
+
+test('two pages: the button goes to the other address, asks first when the page says so, and never into a circle', () => {
+  const p = loadI18n({ config: TWO, search: '?a=1', hash: '#faq' });
+  p.window.consentStore = (k, v) => p.localStorage.setItem(k, v);
+  let go = null;
+  p.window.confirmLangLeave = (f) => { go = f; return true; };
+  p.buttons.langToggleBtn.click();
+  assert.deepEqual([p.location.gone, p.localStorage.m.has('poshtiban_lang')], [[], false], 'asked: nothing has happened yet');
+  go();
+  assert.deepEqual([p.location.gone, p.localStorage.m.get('poshtiban_lang'), p.I().shown()], [['/en/?a=1#faq'], 'en', 'fa']);
+  const back = (storageFail) => {
+    const q = loadI18n({ config: TWO, page: 'en', storage: chose('en'), storageFail });
+    q.window.consentStore = (k, v) => q.localStorage.setItem(k, v);
+    q.buttons.mobileLangBtn.click();
+    return q.location.gone;
+  };
+  assert.deepEqual(back(), ['/']);
+  assert.deepEqual(back({ throwSet: true }), ['/?lang=fa'], 'English stays kept: the address says Persian');
+});
+
+test('/en/: English from the start; en.js missing is asked for again and the page never turns Persian', async () => {
+  const p = loadI18n({ config: TWO, page: 'en', readyState: 'loading', build: (m) => [m('h1', { 'data-i18n': 'hero.title' }, 'Title')] });
+  p.run(FA);
+  p.en({ 'hero.title': 'Title', 'toast.x': 'Hello' });
+  p.ready(); await flush();
+  assert.deepEqual([p.I().shown(), p.I().t('toast.x'), p.els[0].textContent, p.head.children?.length ?? 0], ['en', 'Hello', 'Title', 0]);
+  const q = loadI18n({ config: TWO, page: 'en', readyState: 'loading', build: (m) => [m('h1', { 'data-i18n': 'hero.title' }, 'Title')] });
+  q.run(FA); q.ready(); await flush();
+  assert.equal(q.head.children.length, 1, 'asked again');
+  q.head.children[0].onerror(); await flush();
+  assert.deepEqual([q.I().shown(), q.document.documentElement.getAttribute('dir'), q.els[0].textContent, q.body.children.length], ['en', 'ltr', 'Title', 1], 'English stays, with the notice');
+  assert.ok(q.I().t('toast.placeholder'), 'messages fall back to Persian words rather than none');
+  const s = boot({ config: TWO, page: 'en' });
+  s.run(FA); s.window.PoshtibanI18n.register('en', { 'toast.placeholder': 'Site message' });
+  assert.deepEqual([s.I()._stub, s.I().shown(), s.I().t('toast.placeholder')], [true, 'en', 'Site message'], 'i18n.js lost: the stub answers in English');
 });
