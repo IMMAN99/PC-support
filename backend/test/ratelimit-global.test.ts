@@ -5,7 +5,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { config } from "../src/config.js";
-import { makeApp, ORIGIN, prisma, request, withHumanCheck } from "./helpers.js";
+import { createRequest, customerAgent, makeApp, ORIGIN, prisma, request, withHumanCheck } from "./helpers.js";
 
 // Own file: the cap counts every customer send of the last 24 hours, so no other test may send meanwhile (the runner runs one file at a time).
 describe("customer SMS global daily cap (audit F-01)", () => {
@@ -42,5 +42,16 @@ describe("map lookups are limited per address (each one is a paid call)", () => 
     const got: number[] = [];
     for (let i = 0; i < 31; i++) got.push((await request(app.getHttpServer()).get("/api/map/address?lat=35.7&lng=51.4")).status);
     assert.deepEqual([got.slice(0, 30).every((s) => s === 200), got[30]], [true, 429]);
+  });
+});
+
+describe("the open page of a request isn't counted against the shared address", () => {
+  let app: INestApplication;
+  before(async () => { app = await makeApp(); });
+  after(async () => { await app.close(); });
+  it("many customers behind one address: more than the general limit of 120 a minute", async () => {
+    const c = await customerAgent(app), r = await createRequest(app, {}, c), got = new Set<number>();
+    for (let i = 0; i < 125; i++) got.add((await c.agent.get(`/api/customer/requests/${r.code}`)).status);
+    assert.deepEqual([...got], [200]);
   });
 });

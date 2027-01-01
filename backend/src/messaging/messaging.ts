@@ -87,6 +87,13 @@ export const sendVisitSet = (to: string, name: string, date: string, time: strin
 /** To a customer: staff offer to come instead of the office; the answer is given on the request page. */
 export const sendHomeOffer = (to: string, code: string) =>
   sendNotice(to, "Home visit offered", "SMS_HOME_OFFER_TEMPLATE", config.smsHomeOfferTemplate, [["Code", code]]);
+/** To a customer who isn't on the request's page (jobs/customer-sms.ts): a price waits for their answer; still waiting a day later; a technician took the request. */
+export const sendPriceReady = (to: string, code: string) =>
+  sendNotice(to, "Price ready", "SMS_PRICE_TEMPLATE", config.smsPriceTemplate, [["Code", code]]);
+export const sendPriceReminder = (to: string, code: string) =>
+  sendNotice(to, "Price reminder", "SMS_PRICE_REMINDER_TEMPLATE", config.smsPriceReminderTemplate, [["Code", code]]);
+export const sendTaken = (to: string, code: string) =>
+  sendNotice(to, "Request taken", "SMS_TAKEN_TEMPLATE", config.smsTakenTemplate, [["Code", code]]);
 /** To a worker: only how many messages wait in the panel (staff notifications design §4). */
 export const sendStaffNotice = (to: string, count: string) =>
   sendNotice(to, "New messages in the panel", "SMS_STAFF_TEMPLATE", config.smsStaffTemplate, [["Count", count]]);

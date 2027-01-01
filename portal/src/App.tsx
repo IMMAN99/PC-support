@@ -5,6 +5,7 @@ import { newPath } from "./paths";
 import { homeFor, usePermissions, useSession } from "./session";
 import { landingFor } from "./roleHome";
 import { api, faDigits, siteUrl } from "./api";
+import { theirTurn } from "./fa";
 import { HumanCheckStatus } from "./humanCheck";
 import { AskAccount } from "./components/AskAccount";
 import { InsideBar } from "./components/Inside";
@@ -147,7 +148,14 @@ export function TopBar() {
     api<{ waiting?: unknown[] }>("/api/queue").then((q) => { if (live && Array.isArray(q?.waiting)) setWaiting(q.waiting.length); }).catch(() => {});
     return () => { live = false; };
   }, [approved, location.pathname]);
-  const counts: Record<string, number> = approved && waiting ? { ...adminCounts, "/dashboard/tech": waiting } : adminCounts;
+  const [mine, setMine] = useState(0);
+  useEffect(() => {
+    if (!customer) return;
+    let live = true;
+    api<Parameters<typeof theirTurn>[0][]>("/api/customer/requests").then((rows) => { if (live && Array.isArray(rows)) setMine(rows.filter(theirTurn).length); }).catch(() => {});
+    return () => { live = false; };
+  }, [customer, location.pathname]);
+  const counts: Record<string, number> = { ...adminCounts, ...(approved && waiting && { "/dashboard/tech": waiting }), ...(customer && { "/dashboard/my": mine }) };
   const link = ([to, text, end]: Item) => <NavLink key={to} to={to} end={end} onClick={() => setOpen(false)}>{text}
     {!!counts[to] && <><span className="menu-count" aria-hidden="true">{counts[to].toLocaleString("fa-IR")}</span><span className="sr-only"> ({counts[to].toLocaleString("fa-IR")} مورد تازه)</span></>}</NavLink>;
   const home = me ? homeFor(me) : "/login";

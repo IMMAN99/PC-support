@@ -212,6 +212,11 @@ model ServiceRequest {
   choiceNote           String?
   neighbourhood        String?
   homeOfferedAt        DateTime?
+  // messages about prices (jobs/customer-sms.ts): when the customer last had the page open; when they were told of a price, reminded of it, and told that a technician took it
+  customerSeenAt       DateTime?
+  priceSmsAt           DateTime?
+  priceRemindedAt      DateTime?
+  takenSmsAt           DateTime?
   publicNote           String?
   closingNote          String?
   closedAt             DateTime?

@@ -118,7 +118,7 @@ describe("customer panel API", () => {
     const list = await c.agent.get("/api/customer/requests");
     assert.equal(list.status, 200);
     assert.deepEqual(list.body.map((x: { code: string }) => x.code), [r2.code, r1.code]);
-    assert.deepEqual(Object.keys(list.body[0]).sort(), ["category", "code", "createdAt", "hasTime", "status", "type", "updatedAt"]);
+    assert.deepEqual(Object.keys(list.body[0]).sort(), ["category", "code", "createdAt", "hasTime", "priceWaiting", "status", "type", "updatedAt"]);
 
     const d = await c.agent.get(`/api/customer/requests/${r1.code}`);
     assert.equal(d.status, 200);
@@ -203,6 +203,7 @@ describe("customer panel API", () => {
     assert.equal(d.body.description, "");
     assert.equal(d.body.address, null);
     assert.equal(d.body.publicNote, null);
+    assert.equal((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: r.id } })).customerSeenAt, null); // when they last looked goes too
     assert.ok(d.body.events.every((e: { note: unknown }) => e.note === null));
   });
 

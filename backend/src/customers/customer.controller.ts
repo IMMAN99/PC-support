@@ -1,8 +1,10 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException, Param, Patch, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { RECHECK_MS } from "../payments/settle.js";
 import { isHome, jobMoneyOpen, lockLiveQuotes, quotesOf, releaseLiveQuotes, visitFeeDue, welcomeLeft } from "../jobs/jobs.js";
 import { workMoneyOpen } from "../wallet/wallet.js";
+import { insideNow } from "../auth/acting.js";
 import { readSettings } from "../policy/load.js";
+import { SkipThrottle } from "@nestjs/throttler";
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth";
 import type { Request } from "express";
 import { writeAudit } from "../audit/audit.js";
@@ -177,14 +179,20 @@ export class CustomerController {
   async list(@Session() s: UserSession) {
     const rows = await prisma.serviceRequest.findMany({
       where: { customerId: s.user.id }, orderBy: { createdAt: "desc" },
-      select: { code: true, type: true, status: true, category: true, createdAt: true, updatedAt: true, appointmentAt: true },
+      select: { code: true, type: true, status: true, category: true, createdAt: true, updatedAt: true, appointmentAt: true,
+        _count: { select: { quotes: { where: { kind: "job", status: "sent" } } } } },
     });
-    return rows.map(({ appointmentAt, ...r }) => ({ ...r, hasTime: appointmentAt !== null }));
+    return rows.map(({ appointmentAt, _count, ...r }) => ({ ...r, hasTime: appointmentAt !== null, priceWaiting: _count.quotes > 0 }));
   }
 
+  /** The open page asks every 15 seconds, which is also how the server knows it is open (jobs/customer-sms.ts); `hidden`: the tab isn't in view.
+   *  Not counted against the shared address, like the messages of a worker. */
   @Get("requests/:code")
-  async detail(@Param("code") code: string, @Session() s: UserSession) {
+  @SkipThrottle()
+  async detail(@Param("code") code: string, @Session() s: UserSession, @Query("hidden") hidden?: string) {
     const r = await myRequest(s.user.id, code);
+    // before the prices are read, so one that comes a moment later doesn't count as seen; updatedAt stays, nothing about the request changed
+    if (!hidden && !insideNow() && OPEN.includes(r.status)) await prisma.$executeRaw`UPDATE service_request SET "customerSeenAt" = ${new Date()} WHERE id = ${r.id}`;
     const events = await prisma.requestEvent.findMany({ where: { requestId: r.id }, orderBy: { createdAt: "asc" } });
     const settings = await readSettings(), quotes = await quotesOf(r.id);
     return {
