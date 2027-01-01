@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import type { INestApplication } from "@nestjs/common";
 import { adminWithTotp, type Agent, makeApp, ORIGIN, prisma, request, resetAll, signUpTechnician } from "./helpers.js";
 import { setOwner } from "../src/cli/owner.js";
+import { SETTING_KEYS } from "../src/policy/load.js";
 import { ACTIONS } from "../src/policy/rules.js";
 import { staff } from "./money-helpers.js";
 import { jobsOf, setAccess } from "./old-roles.js";
@@ -149,7 +150,7 @@ describe("staff jobs and settings endpoints", () => {
 
   it("strict on: who already holds a pair can lose other jobs, and one side of a pair, in any order", async () => {
     await setAccess(partnerId, ["billing", "finance_manager", "growth"]);
-    assert.equal((await put(md, "/api/admin/settings/separation.strict", { value: true })).status, 204);
+    assert.equal((await put(md, "/api/admin/settings/separation.strict", { value: true, was: false, reason: "test reason" })).status, 204);
     const { jobs } = await shown(partnerId);
     assert.equal((await give(md, partnerId, false, jobs.filter((j) => j !== "stats.view"), "less work")).status, 204);
     assert.equal((await give(md, partnerId, false, jobs.filter((j) => j !== "stats.view" && j !== "payouts.approve"), "less work")).status, 204);
@@ -161,7 +162,7 @@ describe("staff jobs and settings endpoints", () => {
 
   it("strict on: refused; the finance manager of the department may hold both, and that is recorded", async () => {
     await setAccess(partnerId, []);
-    assert.equal((await put(md, "/api/admin/settings/separation.strict", { value: true })).status, 204);
+    assert.equal((await put(md, "/api/admin/settings/separation.strict", { value: true, was: false, reason: "test reason" })).status, 204);
     const res = await give(md, partnerId, false, ["payouts.approve", "payouts.mark_paid"], "one person");
     assert.deepEqual([res.status, res.body.message], [403, "POLICY_DENIED:strict-pairing"]);
     assert.deepEqual((await shown(partnerId)).jobs, [], "nothing changed");
@@ -197,11 +198,11 @@ describe("staff jobs and settings endpoints", () => {
     const res = await put(md, "/api/admin/settings/stage", { value: "x" });
     assert.deepEqual([res.status, res.body.message], [400, "INVALID_VALUE"]);
     assert.equal((await put(md, "/api/admin/settings/nope", { value: 1 })).status, 404);
-    assert.equal((await put(md, "/api/admin/settings/limits.refund_credits", { value: 50 })).status, 204);
+    assert.equal((await put(md, "/api/admin/settings/limits.refund_credits", { value: 50, was: 45, reason: "test reason" })).status, 204);
     for (const [key, value] of [["jobs.welcome_off_percent", 101], ["jobs.company_share_percent", 101], ["jobs.confirm_hours", 8761], ["jobs.dispute_hours", 8761],
       ["plans.reminder_days", 366], ["pay.sheba_wait_days", 366], ["jobs.visit_fee_credits", 2_000_000_001]] as const)
-      assert.equal((await put(md, `/api/admin/settings/${key}`, { value })).status, 400, key);
-    for (const value of [0, 1441]) assert.equal((await put(md, "/api/admin/settings/urgent.deadline_minutes", { value })).status, 400);
+      assert.equal((await put(md, `/api/admin/settings/${key}`, { value, was: SETTING_KEYS[key].default, reason: "test reason" })).body.message, "INVALID_VALUE", key);
+    for (const value of [0, 1441]) assert.equal((await put(md, "/api/admin/settings/urgent.deadline_minutes", { value, was: 15, reason: "test reason" })).body.message, "INVALID_VALUE");
     // a value left over from a setting that no longer exists is ignored
     await prisma.setting.upsert({ where: { key: "credits.min_purchase" }, create: { key: "credits.min_purchase", value: 5, updatedBy: "test" }, update: { value: 5 } });
     const all = (await md.get("/api/admin/settings")).body;
@@ -213,7 +214,7 @@ describe("staff jobs and settings endpoints", () => {
       "pay.share_percent": 70, "pay.senior_bonus_percent": 3, "pay.night_bonus_percent": 5, "pay.night_from_hour": 22, "pay.night_to_hour": 7,
       "pay.min_withdrawal_toman": 500000, "pay.debt_limit_toman": 2000000, "pay.sheba_wait_days": 7, "limits.payout_toman": 20000000,
       "credits.toman": 7000, "urgent.fee_credits": 30, "urgent.deadline_minutes": 15, "office.closed_days": [] });
-    assert.equal((await put(md, "/api/admin/settings/cashout.sources", { value: ["refund", "plan"] })).status, 204);
-    assert.equal((await put(md, "/api/admin/settings/cashout.sources", { value: ["refund"] })).status, 204);
+    assert.equal((await put(md, "/api/admin/settings/cashout.sources", { value: ["refund", "plan"], was: ["refund"], reason: "test reason" })).status, 204);
+    assert.equal((await put(md, "/api/admin/settings/cashout.sources", { value: ["refund"], was: ["refund", "plan"], reason: "test reason" })).status, 204);
   });
 });

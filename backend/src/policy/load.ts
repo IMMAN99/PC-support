@@ -3,15 +3,11 @@ import { prisma } from "../prisma.js";
 import type { Env, Person } from "./engine.js";
 import { actionsOf } from "./jobs.js";
 
-const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 2_000_000_000; // fits the database's integer
-const hours = (v: unknown): v is number => nonNegInt(v) && v <= 8760;
-const days = (v: unknown): v is number => nonNegInt(v) && v <= 365;
+/** A whole number in a range; the settings page shows the range. */
+const int = (min = 0, max = 2_000_000_000 /* fits the database's integer */, step = 1) =>
+  ({ min, max, valid: (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= min && v <= max && v % step === 0 });
+const count = int(), hours = int(0, 8760), days = int(0, 365), percent = int(0, 100), hour = int(0, 23);
 const bool = (v: unknown): v is boolean => typeof v === "boolean";
-const percent = (v: unknown): v is number => nonNegInt(v) && v <= 100;
-const minutesOfDay = (v: unknown): v is number => nonNegInt(v) && v >= 1 && v <= 1440;
-/** 1,000 to 100,000 Toman, in hundreds. */
-const creditPrice = (v: unknown): v is number => nonNegInt(v) && v >= 1000 && v <= 100_000 && v % 100 === 0;
-const hour = (v: unknown): v is number => nonNegInt(v) && v <= 23;
 const CASHOUT_SOURCES = ["refund", "purchase", "plan"] as const;
 const cashoutSources = (v: unknown): v is string[] =>
   Array.isArray(v) && v.length > 0 && v.every((s) => (CASHOUT_SOURCES as readonly unknown[]).includes(s)) && new Set(v).size === v.length;
@@ -24,38 +20,38 @@ const persianDays = (v: unknown): v is string[] =>
 
 /** Setting keys, their defaults and validators. Only md may change them (rules.ts: settings.edit). */
 export const SETTING_KEYS = {
-  stage: { default: 0, valid: nonNegInt },
+  stage: { default: 0, ...count },
   "separation.strict": { default: false, valid: bool },
-  "limits.refund_credits": { default: 45, valid: nonNegInt },
-  "limits.goodwill_credits": { default: 45, valid: nonNegInt },
-  "credits.toman": { default: 7000, valid: creditPrice },
+  "limits.refund_credits": { default: 45, ...count },
+  "limits.goodwill_credits": { default: 45, ...count },
+  "credits.toman": { default: 7000, ...int(1000, 100_000, 100) /* Toman, in hundreds */ },
   // money project 1: which credit sources a customer may cash out (owner: refunds only for now, purchase later)
   "cashout.sources": { default: ["refund"] as string[], valid: cashoutSources },
-  "limits.cashout_toman": { default: 2_000_000, valid: nonNegInt },
-  "jobs.free_check_minutes": { default: 15, valid: nonNegInt },
-  "jobs.confirm_hours": { default: 48, valid: hours },
-  "jobs.dispute_hours": { default: 48, valid: hours },
-  "jobs.visit_fee_credits": { default: 50, valid: nonNegInt },
-  "jobs.welcome_off_percent": { default: 50, valid: percent },
-  "jobs.welcome_max_credits": { default: 60, valid: (v: unknown): v is number => nonNegInt(v) && v <= 3000 },
-  "jobs.company_share_percent": { default: 15, valid: percent },
+  "limits.cashout_toman": { default: 2_000_000, ...count },
+  "jobs.free_check_minutes": { default: 15, ...count },
+  "jobs.confirm_hours": { default: 48, ...hours },
+  "jobs.dispute_hours": { default: 48, ...hours },
+  "jobs.visit_fee_credits": { default: 50, ...count },
+  "jobs.welcome_off_percent": { default: 50, ...percent },
+  "jobs.welcome_max_credits": { default: 60, ...int(0, 3000) },
+  "jobs.company_share_percent": { default: 15, ...percent },
   // money project 3: monthly plans (claude/Poshtiban_PC_Plans_Subscriptions_Design.md)
-  "plans.priority_per_month": { default: 4, valid: nonNegInt },
-  "plans.reminder_days": { default: 3, valid: days },
-  "plans.device_changes_per_month": { default: 1, valid: nonNegInt },
+  "plans.priority_per_month": { default: 4, ...count },
+  "plans.reminder_days": { default: 3, ...days },
+  "plans.device_changes_per_month": { default: 1, ...count },
   // money project 4: technician pay (claude/Poshtiban_PC_Technician_Pay_Design.md)
-  "pay.share_percent": { default: 70, valid: percent },
-  "pay.senior_bonus_percent": { default: 3, valid: percent },
-  "pay.night_bonus_percent": { default: 5, valid: percent },
-  "pay.night_from_hour": { default: 22, valid: hour },
-  "pay.night_to_hour": { default: 7, valid: hour },
-  "pay.min_withdrawal_toman": { default: 500_000, valid: nonNegInt },
-  "pay.debt_limit_toman": { default: 2_000_000, valid: nonNegInt },
-  "pay.sheba_wait_days": { default: 7, valid: days },
-  "limits.payout_toman": { default: 20_000_000, valid: nonNegInt },
+  "pay.share_percent": { default: 70, ...percent },
+  "pay.senior_bonus_percent": { default: 3, ...percent },
+  "pay.night_bonus_percent": { default: 5, ...percent },
+  "pay.night_from_hour": { default: 22, ...hour },
+  "pay.night_to_hour": { default: 7, ...hour },
+  "pay.min_withdrawal_toman": { default: 500_000, ...count },
+  "pay.debt_limit_toman": { default: 2_000_000, ...count },
+  "pay.sheba_wait_days": { default: 7, ...days },
+  "limits.payout_toman": { default: 20_000_000, ...count },
   // money project 5: urgent option (claude/Poshtiban_PC_Urgent_Design.md); fee 0 turns it off
-  "urgent.fee_credits": { default: 30, valid: nonNegInt },
-  "urgent.deadline_minutes": { default: 15, valid: minutesOfDay },
+  "urgent.fee_credits": { default: 30, ...count },
+  "urgent.deadline_minutes": { default: 15, ...int(1, 1440) },
   // days (or from a time on a day) the owner closes the office, besides the public holidays the site knows (assets/js/site/app.js OFFICE_HOLIDAYS)
   "office.closed_days": { default: [] as string[], valid: persianDays },
 } as const;
