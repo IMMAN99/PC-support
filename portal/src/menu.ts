@@ -7,7 +7,7 @@ export interface Group { name: string; items: Item[] }
 /** The office pages: what each one needs from the policy engine (any one of them). A page missing here is closed to everybody, so a new one can't be forgotten. */
 const OVERVIEW = ["applications.view", "requests.view_all", "change_requests.view", "leave.view", "settings.edit", "audit.read"];
 export const OFFICE: [group: string, pages: [path: string, text: string, needs: string[]][]][] = [
-  ["کار", [["", "نمای کلی", OVERVIEW], ["requests", "درخواست‌های مشتری", ["requests.view_all"]], ["work", "کار فنی", ["requests.work"]],
+  ["کار", [["", "نمای کلی", OVERVIEW], ["requests", "درخواست‌های مشتری", ["requests.view_all"]], ["team", "تیم", ["team.contact"]], ["work", "کار فنی", ["requests.work"]],
     ["applications", "درخواست‌های همکاری", ["applications.view"]], ["change-requests", "درخواست‌های اصلاح", ["change_requests.view"]], ["leave", "مرخصی‌ها", ["leave.view"]],
     ["onsite", "ویزیت‌های حضوری", ["onsite.view"]], ["reservations", "نوبت‌ها", ["reservations.handle"]], ["stats", "آمار درخواست‌ها", ["stats.view"]]]],
   ["مالی", [["payments", "پرداخت‌ها", ["payments.view"]], ["credits", "اعتبار مشتری‌ها", ["balances.view"]], ["adjustments", "اصلاح‌های اعتبار", ["balances.view"]],

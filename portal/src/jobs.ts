@@ -7,7 +7,7 @@ export const DEPARTMENTS: { id: string; name: string; jobs: [job: string, text: 
     ["technicians.senior_set", "تعیین کارشناس ارشد", ["applications.view"]]] },
   { id: "requests", name: "درخواست و پشتیبانی", jobs: [
     ["requests.view_all", "دیدن درخواست‌های مشتری"], ["requests.assign", "سپردن درخواست به کارشناس", ["requests.view_all"]], ["requests.cancel", "لغو درخواست", ["requests.view_all"]],
-    ["onsite.view", "دیدن مراجعه‌های حضوری"], ["onsite.assign", "سپردن و زمان‌بندی مراجعه", ["onsite.view"]], ["reservations.handle", "نوبت‌های دفتر"], ["requests.work", "انجام کار فنی"]] },
+    ["onsite.view", "دیدن مراجعه‌های حضوری"], ["onsite.assign", "سپردن و زمان‌بندی مراجعه", ["onsite.view"]], ["reservations.handle", "نوبت‌های دفتر"], ["requests.work", "انجام کار فنی"], ["team.contact", "دیدن تیم و پیام به کارشناس‌ها"]] },
   { id: "finance", name: "مالی", jobs: [
     ["payments.view", "دیدن پرداخت‌ها"], ["balances.view", "دیدن اعتبار و اشتراک مشتری‌ها"], ["wallets.view", "دیدن کیف پول کارشناس‌ها"], ["jobs.view", "دیدن کارها و بدهی‌ها"],
     ["disputes.view", "دیدن اعتراض‌ها"], ["disputes.decide", "تصمیم دربارهٔ اعتراض", ["disputes.view"]], ["prices.edit", "تغییر قیمت‌ها", ["jobs.view"]], ["debts.record", "ثبت پرداخت بدهی", ["wallets.view"]],
