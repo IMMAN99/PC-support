@@ -1,8 +1,12 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
 import { SessionProvider } from "../session";
 import { puzzleResponse } from "./hcPuzzle";
+
+// GitHub is slow at times: the usual 1 s for a wait and 5 s for a test were too short there.
+configure({ asyncUtilTimeout: 8000 });
+vi.setConfig({ testTimeout: 40_000 });
 
 const CUSTOMER = { id: "c1", email: "c@customer.invalid", name: "سارا", role: "customer", isSenior: false, twoFactorEnabled: false };
 let key: string | null, answer: Record<string, unknown> | null, found: unknown[] | null, saved: string | null, calls: { method: string; url: string; body: Record<string, unknown> | undefined }[], detail: Record<string, unknown>;
@@ -32,6 +36,8 @@ beforeEach(() => {
 const show = (path: string) => render(<SessionProvider><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></SessionProvider>);
 const frame = () => screen.getByTitle("نقشهٔ تهران برای انتخاب جای تو") as HTMLIFrameElement;
 const say = (data: unknown, source: unknown = frame().contentWindow) => act(() => { window.dispatchEvent(new MessageEvent("message", { data, source: source as Window })); });
+/** The frame is on the page and the page hears it; a message sent before that would be lost. */
+const listening = () => waitFor(() => { say({ type: "ready" }); expect(frame().parentElement!.dataset.ready).toBe("true"); });
 const moved = (lat: number, lng: number) => say({ type: "moved", lat, lng, byUser: true });
 const address = () => screen.getByLabelText(/^نشانی/) as HTMLTextAreaElement, hood = () => screen.getByLabelText("محله") as HTMLInputElement;
 const lookups = () => calls.filter((c) => c.url.startsWith("/api/map/address")).length;
@@ -40,7 +46,7 @@ const posted = (url: string) => calls.find((c) => c.method === "POST" && c.url =
 const open = async () => {
   show("/dashboard/my/new?type=onsite");
   fireEvent.click(await screen.findByLabelText("کارشناس پیش من بیاید"));
-  await waitFor(frame);
+  await listening();
   const tell = vi.spyOn(frame().contentWindow!, "postMessage");
   say({ type: "loaded" }); say({ type: "ready" });
   return tell;
@@ -52,7 +58,7 @@ it("is asked for only with a home visit; the sealed frame gets the web key, a po
   const home = await screen.findByLabelText("کارشناس پیش من بیاید");
   expect(calls.some((c) => c.url === "/api/map")).toBe(false);
   fireEvent.click(home);
-  await waitFor(frame);
+  await listening();
   expect(frame().getAttribute("sandbox")).toBe("allow-scripts");
   const tell = vi.spyOn(frame().contentWindow!, "postMessage");
   say({ type: "loaded" });
@@ -66,12 +72,12 @@ it("a moved map fills address and neighbourhood, and the booking carries the poi
   await new Promise((r) => setTimeout(r, 700));
   expect(lookups()).toBe(0);
   moved(35.71, 51.41);
-  await waitFor(() => expect(address().value).toBe("تهران، خیابان اول"), { timeout: 2000 });
+  await waitFor(() => expect(address().value).toBe("تهران، خیابان اول"));
   expect(hood().value).toBe("ونک");
   answer = { address: null, neighbourhood: null };
   moved(35.73, 51.42); // the old pin's address never goes out with this one
   expect([address().value, hood().value]).toEqual(["", ""]);
-  expect(await screen.findByText("نشانی این نقطه پیدا نشد؛ خودت آن را بنویس.", {}, { timeout: 2000 })).toBeTruthy();
+  expect(await screen.findByText("نشانی این نقطه پیدا نشد؛ خودت آن را بنویس.")).toBeTruthy();
   fireEvent.change(address(), { target: { value: "خیابان خودم ۵" } }); fireEvent.change(hood(), { target: { value: "یوسف‌آباد" } });
   const n = lookups(); moved(35.74, 51.43);
   expect(screen.getByText(/نشانی‌ای که خودت نوشتی ماند/)).toBeTruthy();
@@ -79,7 +85,7 @@ it("a moved map fills address and neighbourhood, and the booking carries the poi
   expect([address().value, hood().value, lookups()]).toEqual(["خیابان خودم ۵", "یوسف‌آباد", n]);
   await pickDay();
   fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
-  await waitFor(() => expect(posted("/api/requests")).toMatchObject({ visitChoice: "visit", address: "خیابان خودم ۵", neighbourhood: "یوسف‌آباد", location: { lat: 35.74, lng: 51.43 } }), { timeout: 5000 });
+  await waitFor(() => expect(posted("/api/requests")).toMatchObject({ visitChoice: "visit", address: "خیابان خودم ۵", neighbourhood: "یوسف‌آباد", location: { lat: 35.74, lng: 51.43 } }));
 });
 
 it("a point outside Tehran stops the form until it is moved; choosing the office forgets the place", async () => {
@@ -90,11 +96,11 @@ it("a point outside Tehran stops the form until it is moved; choosing the office
   expect(search.checkValidity()).toBe(false);
   moved(35.71, 51.41);
   expect(search.checkValidity()).toBe(true);
-  await waitFor(() => expect(address().value).toBe("تهران، خیابان اول"), { timeout: 2000 });
+  await waitFor(() => expect(address().value).toBe("تهران، خیابان اول"));
   fireEvent.click(document.querySelector("input[name=visit][value=office]")!);
   await pickDay();
   fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
-  await waitFor(() => expect(posted("/api/requests")).toBeTruthy(), { timeout: 5000 });
+  await waitFor(() => expect(posted("/api/requests")).toBeTruthy());
   for (const k of ["location", "address", "neighbourhood"]) expect(posted("/api/requests")).not.toHaveProperty(k);
 });
 
@@ -112,7 +118,7 @@ it("search by keyboard: nothing chosen until Enter on an item; Escape closes; a 
   expect(search).toHaveAttribute("aria-activedescendant", "place-1");
   fireEvent.keyDown(search, { key: "Enter" });
   expect(tell).toHaveBeenCalledWith({ type: "go", lat: 35.71, lng: 51.41 }, "*");
-  await waitFor(() => expect(address().value).toBe("تهران، خیابان اول"), { timeout: 2000 });
+  await waitFor(() => expect(address().value).toBe("تهران، خیابان اول"));
   found = []; fireEvent.change(search, { target: { value: "zzz" } }); fireEvent.keyDown(search, { key: "Enter" });
   expect(await screen.findByText(/چیزی پیدا نشد/)).toBeTruthy();
   found = null; fireEvent.keyDown(search, { key: "Enter" });
@@ -124,7 +130,7 @@ it("a saved address stays, and the map still fills the empty neighbourhood", asy
   await open();
   expect(address().value).toBe(saved);
   moved(35.71, 51.41);
-  await waitFor(() => expect(hood().value).toBe("ونک"), { timeout: 2000 });
+  await waitFor(() => expect(hood().value).toBe("ونک"));
   expect(address().value).toBe(saved);
   expect(screen.getByText(/نشانی‌ای که خودت نوشتی ماند/)).toBeTruthy();
 });
@@ -134,7 +140,7 @@ it("an answer for an older pin is ignored, also when the next move comes before 
   const real = globalThis.fetch; let late!: (r: Response) => void;
   globalThis.fetch = vi.fn((url: string, init?: RequestInit) => String(url).includes("lat=35.7&") ? new Promise<Response>((r) => { late = r; }) : real(url, init)) as unknown as typeof fetch;
   moved(35.7, 51.4);
-  await waitFor(() => expect(late).toBeTruthy(), { timeout: 8000 });
+  await waitFor(() => expect(late).toBeTruthy());
   answer = { address: null, neighbourhood: null };
   moved(35.73, 51.42);
   await act(async () => { late(new Response(JSON.stringify({ address: "نشانی کهنه", neighbourhood: "کهنه" }), { status: 200 })); });
@@ -142,11 +148,11 @@ it("an answer for an older pin is ignored, also when the next move comes before 
   // two moves in one go, right after the map wrote the fields
   answer = { address: "تهران، خیابان اول", neighbourhood: "ونک" };
   moved(35.74, 51.42);
-  await waitFor(() => expect(address().value).toBe("تهران، خیابان اول"), { timeout: 8000 });
+  await waitFor(() => expect(address().value).toBe("تهران، خیابان اول"));
   answer = { address: "تهران، خیابان دوم", neighbourhood: "یوسف‌آباد" };
   act(() => { for (const lat of [35.75, 35.76]) window.dispatchEvent(new MessageEvent("message", { data: { type: "moved", lat, lng: 51.42, byUser: true }, source: frame().contentWindow })); });
-  await waitFor(() => expect([address().value, hood().value]).toEqual(["تهران، خیابان دوم", "یوسف‌آباد"]), { timeout: 8000 });
-}, 30_000);   // GitHub is slow at times: 2 s was too short there once
+  await waitFor(() => expect([address().value, hood().value]).toEqual(["تهران، خیابان دوم", "یوسف‌آباد"]));
+});
 
 it("choosing a found place ends the search that was still waiting", async () => {
   await open();
@@ -164,10 +170,10 @@ it("choosing a found place ends the search that was still waiting", async () => 
 it("the customer's yes to an offered home visit carries the point", async () => {
   detail = { ...detail, type: "onsite", status: "assigned", visitChoice: "office", handover: null, homeOffer: { fee: 50 } };
   show("/dashboard/my/requests/PC-1");
-  await waitFor(frame);
+  await listening();
   await act(async () => {}); // the page listens to the map only after its effects ran
   say({ type: "loaded" }); say({ type: "ready" }); moved(35.71, 51.41);
-  await waitFor(() => expect(hood().value).toBe("ونک"), { timeout: 2000 });
+  await waitFor(() => expect(hood().value).toBe("ونک"));
   await pickDay();
   fireEvent.click(screen.getByLabelText(/^با آمدن کارشناس موافقم/));
   fireEvent.click(screen.getByRole("button", { name: "موافقم؛ کارشناس بیاید" }));
@@ -182,9 +188,9 @@ it("«جای من»: refused, outside Tehran, late, and inside", async () => {
   fireEvent.click(me); act(() => refuse()); expect(screen.getByText(/جایت را از مرورگر نگرفتیم/)).toBeTruthy();
   fireEvent.click(me); act(() => done(32.6, 51.6)); expect(screen.getByText(/الان بیرون از تهران هستی/)).toBeTruthy();
   fireEvent.click(me); act(() => done(35.75, 51.35));
-  await waitFor(() => expect(calls.some((c) => c.url === "/api/map/address?lat=35.75&lng=51.35")).toBe(true), { timeout: 2000 });
+  await waitFor(() => expect(calls.some((c) => c.url === "/api/map/address?lat=35.75&lng=51.35")).toBe(true));
   fireEvent.click(me); moved(35.74, 51.44); act(() => done(35.8, 51.5)); // too late: they chose another place
-  await waitFor(() => expect(lookups()).toBe(2), { timeout: 2000 });
+  await waitFor(() => expect(lookups()).toBe(2));
   expect(calls.some((c) => c.url.includes("51.5"))).toBe(false);
 });
 
@@ -192,22 +198,22 @@ it.each(["nokey", "failed"])("%s: no map, and the form still sends", async (mode
   if (mode === "nokey") key = null;
   show("/dashboard/my/new?type=onsite");
   fireEvent.click(await screen.findByLabelText("کارشناس پیش من بیاید"));
-  if (mode === "failed") { await waitFor(frame); say({ type: "loaded" }); say({ type: "failed" }); }
+  if (mode === "failed") { await listening(); say({ type: "loaded" }); say({ type: "failed" }); }
   await waitFor(() => expect(calls.some((c) => c.url === "/api/map")).toBe(true));
   expect(screen.queryByTitle("نقشهٔ تهران برای انتخاب جای تو")).toBeNull();
   fireEvent.change(address(), { target: { value: "خیابان خودم ۵" } }); fireEvent.change(hood(), { target: { value: "ونک" } });
   await pickDay();
   fireEvent.click(screen.getByRole("button", { name: "ثبت درخواست" }));
-  await waitFor(() => expect(posted("/api/requests")).toMatchObject({ address: "خیابان خودم ۵", neighbourhood: "ونک" }), { timeout: 5000 });
+  await waitFor(() => expect(posted("/api/requests")).toMatchObject({ address: "خیابان خودم ۵", neighbourhood: "ونک" }));
   expect(posted("/api/requests")).not.toHaveProperty("location");
 });
 
 it("the answer to a handover carries the point too", async () => {
   show("/dashboard/my/requests/PC-1");
   fireEvent.click(await screen.findByLabelText("کارشناس پیش من بیاید"));
-  await waitFor(frame);
+  await listening();
   say({ type: "loaded" }); say({ type: "ready" }); moved(35.71, 51.41);
-  await waitFor(() => expect(hood().value).toBe("ونک"), { timeout: 2000 });
+  await waitFor(() => expect(hood().value).toBe("ونک"));
   await pickDay();
   fireEvent.click(screen.getByLabelText(/^توضیح کارشناس را خواندم و هزینهٔ آمدن/));
   fireEvent.click(screen.getByRole("button", { name: "فرستادن درخواست حضوری" }));
