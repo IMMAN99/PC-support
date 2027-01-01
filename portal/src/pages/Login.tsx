@@ -14,7 +14,8 @@ export function nextPage(next: string | null): string | null {
   if (!next?.startsWith("/")) return null;
   let u: URL;
   try { u = new URL(next, window.location.origin); } catch { return null; }   // "//" is not an address at all
-  return u.origin === window.location.origin && !/^\/(login|signin|customer\/signin)(\/|$)/.test(u.pathname) ? newPath(u.pathname + u.search) ?? u.pathname + u.search : null;
+  // "/.//x" becomes "//x", which the browser reads as another site
+  return u.origin === window.location.origin && !u.pathname.startsWith("//") && !/^\/(login|signin|customer\/signin)(\/|$)/.test(u.pathname) ? newPath(u.pathname + u.search) ?? u.pathname + u.search : null;
 }
 const after = (me: Me, next: string | null) => nextPage(next) ?? homeFor(me);
 

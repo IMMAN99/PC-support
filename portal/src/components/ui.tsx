@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CR_STATUS, CUSTOMER_STATUS, errorText, LEAVE_STATUS, REQUEST_STATUS, STATUS } from "../fa";
 import { ApiError, exampleDate, faDigits, isoToJalali, jalaliDateTimeToIso, jalaliToIso, latinDigits } from "../api";
 
@@ -221,6 +221,15 @@ export function NoCodeHint() {
   const [late, setLate] = useState(false);
   useEffect(() => { const t = setTimeout(() => setLate(true), 120_000); return () => clearTimeout(t); }, []);
   return late ? <p className="muted small">کد نرسید؟ اگر این شماره قبلاً در سایت ثبت شده، با پشتیبانی تماس بگیر.</p> : null;
+}
+
+/** The filters of a list; on a phone behind a button (styles.css) that says how many of `values` are on. */
+export function Filters({ values, children }: { values: string[]; children: ReactNode }) {
+  const [open, setOpen] = useState(false), id = useId(), on = values.filter(Boolean).length;
+  return <>
+    <button type="button" className="btn-ghost filters-fold" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>فیلترها{on > 0 && ` (${on.toLocaleString("fa-IR")})`}</button>
+    <div className="filters" id={id}>{children}</div>
+  </>;
 }
 
 /** The link inside a development email (the body is Persian text around it). */

@@ -260,6 +260,8 @@ describe("S-3 activity log", () => {
   it("a shared link applies the filters; the person is not in it", async () => {
     mockFetch(handler([row()]));
     at(<AdminAudit />, "/dashboard/office/audit?action=leave.&from=2026-10-01");
+    const fold = await screen.findByRole("button", { name: "فیلترها (۲)" });   // behind a button on phones, as on the request list
+    expect(fold).toHaveAttribute("aria-expanded", "false");
     await screen.findByRole("table");
     expect(posts(AUD)).toEqual([{ action: "leave.", from: "2026-10-01", limit: 20 }]);
     expect(screen.getByLabelText("شخص")).toHaveValue("");

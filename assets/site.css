@@ -226,6 +226,7 @@ html.dark .pp-next { background: #24365D; }
 /* light cards inside the dark hero: same tokens, light values, so the ask box, the result card and the chips keep their contrast */
 html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box, .pp-chip) { --surface: #FFFFFF; --ink: #13213C; --muted: #3C4A66; --soft: #4A5873; --blue: #DCE7F7; --blue2: #EEF3FA;
   --peach: #FFE7DA; --peach-ink: #9A3412; --placeholder: #5A6785; --outline: #6B7C99; --line: #DCE4EF; --ring-in: #FFFFFF; --ring-out: #13213C; --accent: #C2410C; }
+html.dark .pp-hero-v3 .pp-chip { --ring-in: #0B1424; --ring-out: #FFB48F; }   /* the chips stand on the dark hero itself: a navy outer band does not show there */
 .pp-hero-v3 .pp-stage { max-width: none; }
 .pp-hero-v3 .pp-blob { inset: auto; left: 50%; top: 14px; width: min(100%, 500px); aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; border: 1px solid var(--edge); }
 .pp-hero-v3 .pp-scr-bsod { padding-inline: 8%; }   /* phones: no chips over the screen, so the stop screen gets the width */
@@ -375,6 +376,7 @@ html[dir="ltr"] .pp-help-card::before { background-image: linear-gradient(to rig
 .pp-help-card:focus-visible { outline: 2px solid var(--ring-out); outline-offset: 3px; box-shadow: 0 0 0 3px var(--ring-in); }
 @media (hover: hover) and (pointer: fine) { .pp-help-card:hover { border-color: #2E4370; } }
 .pp-help-card[aria-selected="true"] { border-color: var(--orange); }
+.pp-help-card[aria-selected="true"]:focus-visible::after { display: none; }   /* the line to the panel would cut the focus ring */
 .pp-help-card[aria-selected="true"]::after { content: ""; position: absolute; top: 50%; inset-inline-end: -22px; width: 20px; height: 2px; background: var(--orange); }
 .pp-help-t { min-width: 0; display: flex; flex-direction: column; }
 .pp-help-card b { font-size: 17px; overflow-wrap: anywhere; }
@@ -629,7 +631,8 @@ html:not(.dark) .pp-foot-logo svg { stroke: var(--accent); }
 [dir="ltr"] .pp-drawer-closed { transform: translateX(-100%); }
 @media (prefers-reduced-motion: reduce) { .pp-drawer.pp-drawer { transition: none; } }
 /* the drawer's opener: a 56 px circle with the guide's mark; the label brings its own gap, so the mark stays in the middle while it is closed */
-#aiFloatingLauncherBtn { height: 56px; padding: 0 12px; gap: 0; justify-content: center; box-shadow: 0 14px 28px -12px var(--shadow); }
+#aiFloatingLauncherBtn { height: 56px; padding: 0 12px; gap: 0; justify-content: center; }
+#aiFloatingLauncherBtn:not(:focus-visible) { box-shadow: 0 14px 28px -12px var(--shadow); }   /* an id's shadow would replace the focus ring's inner band */
 #aiFloatingLauncherBtn .pp-ic { width: 30px; height: 30px; }
 #aiFloatingLauncherBtn:is(:hover, :focus-visible) .launcher-wide-only { margin-inline: 8px 4px; }
 
@@ -829,6 +832,7 @@ html[data-motion="paused"] :is(.pp-bob, .pp-bob-slow, .pp-spin, .pp-map-pin, .pp
 .pp-btn:active, .pp-btn-ghost:active, .pp-chip:active { transform: scale(0.97); transition-duration: 100ms; }
 @supports (animation-timeline: view()) {
   .pp-rv { animation: pp-reveal linear both; animation-timeline: view(); animation-range: entry 0px entry 60px; }   /* over before the section's first line (46 px down or more) is well on screen */
+  .pp-rv:has(:focus-visible) { animation: none; }   /* keyboard focus measures its place at once: the 20px shift would put a tall panel under the header */
   .pp-progress { animation: pp-grow linear both; animation-timeline: scroll(root); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1056,10 +1060,12 @@ html.dark .pp-calc output[data-state="error"] { color: #FDA29B; }
 @media (max-width: 359px) {
   .pp-menu-top { flex-direction: column; }
   .pp-menu-top #mobileLangBtn, .pp-menu-top #mobileThemeBtn { display: block; width: 100%; }
+  .pp-seg [role="tab"] { padding-inline: 10px; }   /* the longest English tab and its focus ring fit in the row */
 }
 /* English at 360-374 px: «Poshtiban PC», «online» and «Remote» are wider than the Persian, so the row tightens (task 17 review I-2);
    the menu button keeps >= 8 px from its neighbour (4 px gap + 4 px margin) */
 @media (max-width: 374px) { html[lang="en"] .pp-hdr-bar { gap: 4px; } html[lang="en"] .pp-menu-btn { margin-inline-start: 4px; } }
+@media (max-width: 359px) { html[lang="en"] .pp-hdr .pp-logo { font-size: 14px; } html[lang="en"] .pp-hdr .pp-badge { margin-inline-end: 2px; } }   /* «online» fits its button and its focus ring stays clear of «Remote» */
 /* the EN button costs ~52 px; keep the signed-in bar unclipped from 901 to 1180 px (audit:L-01, audit:N-04) */
 @media (min-width: 901px) and (max-width: 1260px) { .pp-logo { font-size: 17px; } .pp-hdr-cta { padding: 10px 12px; } }
 @media (min-width: 1101px) and (max-width: 1260px) { .pp-hdr-bar { gap: 10px; } #loginBtn .pp-hdr-label { max-width: 7em; } }
@@ -1154,7 +1160,8 @@ html.dark .pp-hdr .pp-nav a[aria-current="true"] { background: var(--frame-line)
 .pp-hdr-group .pp-hdr-label { display: none; }
 .pp-hdr-group .pp-hdr-link:hover { background: var(--blue2); }
 html.dark .pp-hdr-group .pp-hdr-link:hover { background: var(--frame2); }
-.pp-hdr #loginBtn { background: var(--pill); border-radius: 999px; padding: 0 14px; box-shadow: inset 0 0 0 1px var(--line); }
+.pp-hdr #loginBtn { background: var(--pill); border-radius: 999px; padding: 0 14px; }
+.pp-hdr #loginBtn:not(:focus-visible) { box-shadow: inset 0 0 0 1px var(--line); }   /* an id's shadow would replace the focus ring's inner band */
 @media (max-width: 900px) {
   .pp-hdr-group { display: contents; }
   .pp-hdr #langToggleBtn { background: var(--pill); }
@@ -1231,6 +1238,7 @@ html.dark .pp-plan-tag { color: var(--on-ink); }   /* white on #FFB48F fails 4.5
 @media (max-width: 767.98px) {
   #pricePlans { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
     margin-inline: -16px; padding: 20px 16px 8px; scroll-padding-inline: 16px; }
+  #pricePlans:focus-visible { margin-inline: -10px; padding-inline: 10px; scroll-padding-inline: 10px; }   /* the cards stay put; the row's own focus ring gets room at the screen's edges */
   #pricePlans::-webkit-scrollbar { display: none; }
   #pricePlans > .pp-plan { flex: 0 0 82%; scroll-snap-align: start; }
 }
@@ -1509,7 +1517,7 @@ html[lang="en"] .pp-prog li::before { content: counter(s) ". "; }
 .pp-svc-count button { width: 44px; height: 44px; display: grid; place-items: center; border: 1.5px solid var(--outline); border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
 .pp-svc-count button:disabled { opacity: .45; cursor: not-allowed; }
 .pp-svc-count .pp-ic { width: 18px; height: 18px; }
-.pp-svc-go { min-height: 44px; margin: 2px 0 6px; font-size: 14px; }
+.pp-svc-go { min-height: 44px; border-radius: 999px; margin: 2px 0 6px; font-size: 14px; }
 .pp-svc-sum { margin-top: 12px; font-size: 14px; color: var(--soft); }
 .pp-svc-sum b { color: var(--ink); }
 .pp-svc-sum p { margin: 0 0 6px; }

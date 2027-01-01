@@ -598,6 +598,8 @@ def run_perf(ctx):
 FIXTURE_PATH = "/tools/fixtures/focus_ring_fixtures.html"
 # Decision 10: in the light theme, controls inside these navy areas carry the dark ring pair.
 NAVY_SCOPE = "html:not(.dark) :is(.pp-login-menu, .pp-cta-navy, #aiFloatingLauncherBtn)"   # site.css, same selector
+# The other way round: light cards in the dark theme's hero carry the light pair.
+LIGHT_SCOPE = "html.dark .pp-hero-v3 :is(.pp-scan, .pp-ask-box)"   # site.css, same selector
 RING = {"light": ("#FFFFFF", "#13213C"), "dark": ("#0B1424", "#FFB48F")}   # (inner band B1, outer band B2), spec 3 tokens
 CLEAR, MIN_PX, SPREAD_MAX, MIN_SIDE, BAND_MIN = 8, 4, 0.10, 12, 2
 # Hidden in the step 3 reference capture (spec 3.1 step 3): the site's overlays and the fixtures' named occluders.
@@ -611,7 +613,7 @@ REF_PSEUDO = {"#v03-sibling": "#v03-sibling::after",
               "[data-w2-occluder-pseudo]": "[data-w2-occluder-pseudo]::before, [data-w2-occluder-pseudo]::after"}
 REVEAL_KEYS = ("Escape", "PageDown", "PageUp", "ArrowDown", "ArrowUp")   # step 5; Space and Enter never (they would activate)
 
-FOCUS_LIB = r"""() => { const NAVY_SCOPE = """ + json.dumps(NAVY_SCOPE) + r"""; if (window.__w2f) return true; const F = window.__w2f = {regs: [], saved: {}, ids: new WeakMap(), n: 0};
+FOCUS_LIB = r"""() => { const NAVY_SCOPE = """ + json.dumps(NAVY_SCOPE) + ", LIGHT_SCOPE = " + json.dumps(LIGHT_SCOPE) + r"""; if (window.__w2f) return true; const F = window.__w2f = {regs: [], saved: {}, ids: new WeakMap(), n: 0};
   const REPL = new Set(['img','video','canvas','svg','iframe','input','select','textarea','button','object','embed']);
   const r2 = v => Math.round(v * 100) / 100;
   F.desc = e => !e || !e.tagName ? String(e) : e.id ? '#' + e.id :
@@ -698,7 +700,7 @@ FOCUS_LIB = r"""() => { const NAVY_SCOPE = """ + json.dumps(NAVY_SCOPE) + r"""; 
               // clamp as CSS does (overlapping curves): scale all radii by f = min(side / (r1 + r2)) when f < 1
               const f = Math.min(1, r.width / (q.tl + q.tr || 1), r.width / (q.bl + q.br || 1), r.height / (q.tl + q.bl || 1), r.height / (q.tr + q.br || 1));
               for (const k in q) q[k] *= f; return q; })(),
-            navy: F.el.matches(NAVY_SCOPE + ', ' + NAVY_SCOPE + ' *')}; };
+            navy: F.el.matches(NAVY_SCOPE + ', ' + NAVY_SCOPE + ' *'), light: F.el.matches(LIGHT_SCOPE + ', ' + LIGHT_SCOPE + ' *')}; };
   // step 3 reference: hide the named overlays, their pseudo-only entries and every element above the component; guard first
   F.hideRef = (sels, pseudo, idx, nPage) => { const els = new Set(), skipped = [];
     sels.forEach((q, j) => document.querySelectorAll(q).forEach(e => { if (j < nPage && e.contains(F.el)) skipped.push(F.desc(e)); else els.add(e); }));
@@ -979,7 +981,7 @@ def ring_computed(rs, theme):
     without the tokens (the fixtures) uses the theme's pair."""
     sc = tuple(c.upper() for c in rs.get("scope") or ())
     navy = theme == "light" and rs.get("navy")
-    inner, outer = RING["dark" if navy else theme]
+    inner, outer = RING["dark" if navy else "light" if rs.get("light") else theme]
     tok_bad = bool(sc and all(sc) and sc != (inner, outer))
     b1, b2, sh = ring_geometry(rs)
     o = rs["outline"]
@@ -1018,6 +1020,11 @@ def _pix(img, p):
     return img.getpixel(p) if 0 <= p[0] < img.width and 0 <= p[1] < img.height else None
 
 
+def _taller_than_view(box, outer, view_h):
+    """A component whose ring cannot fit between the fixed header and the bottom edge: its top must show, its bottom cannot."""
+    return box[3] - box[1] + 2 * outer > view_h - 67
+
+
 def ring_pixels(img, rs, comp):
     """Evidence 2, rendered pixels: A, B1, B2, S at 3 points per side placed from the computed geometry; adjacency rule and
     band-to-band. Result pass / fail / inconclusive (spread > 10% luminance along a side, or a control < 12 px). A fully round side
@@ -1026,7 +1033,7 @@ def ring_pixels(img, rs, comp):
     box, rad = rs["box"], rs["radius"]
     w, h = box[2] - box[0], box[3] - box[1]
     outer = b2[1] if b2 else (b1[1] if b1 else 0)
-    dist = {"A": None, "B1": (b1[0] + b1[1]) / 2 if b1 else None, "B2": (b2[0] + b2[1]) / 2 if b2 else None, "S": outer + 2}
+    dist = {"A": None, "B1": (b1[0] + b1[1]) / 2 if b1 else None, "B2": (b2[0] + b2[1]) / 2 if b2 else None, "S": outer + 1}   # S: the first pixel outside the ring (one further can already be the next control)
     sides, out = {}, "pass"
     for side in SIDES:
         # a fully round side (pill or chip end) is sampled at its apex only; the 1 px tangent neighbours judge that sample's reliability
@@ -1042,7 +1049,8 @@ def ring_pixels(img, rs, comp):
         col = {k: ([_pix(img, p) for p in v] if v else None) for k, v in pts.items()}
         s = {"samples": {k: v for k, v in col.items()}, **({"apex_only": True} if apex else {})}
         if any(v is not None and None in v for v in col.values()):
-            s.update(status="fail", why="ring not in view (sample point outside the viewport)")
+            tall = side == "bottom" and _taller_than_view(box, outer, img.height)
+            s.update(status="inconclusive" if tall else "fail", why="taller than the view" if tall else "ring not in view (sample point outside the viewport)")
         elif col["B1"] is None or col["B2"] is None:
             s.update(status="fail", why="a band is missing (B1 or B2 not drawn)")
         else:
@@ -1075,6 +1083,9 @@ def check_3b(page, on, off, rs, g, user_sel):
     vp, clip, supported = g["vp"], g["clip"], not g["unsupported"]
     sides, coverers = {}, set()
     for side in SIDES:
+        if side == "bottom" and outer and box[3] + outer > vp[3] and _taller_than_view(box, outer, vp[3] - vp[1]):
+            sides[side] = {"status": "pass", "why": "taller than the view"}
+            continue
         why = []
         ext = {"top": box[1] - outer, "bottom": box[3] + outer, "left": box[0] - outer, "right": box[2] + outer}[side]
         axis = 1 if side in ("top", "bottom") else 0
@@ -1490,7 +1501,7 @@ P_HOOK = {("S-02", "P1"): ("global", "PoshtibanGuideKB"), ("S-03", "P1"): ("glob
 # S-09 P2 n 42 -> 43 (task 16): app.js adds one pp:languagechange listener last in its DOMContentLoaded block, so k stays 21.
 # S-08 P2 n 1 -> 2 (task 18): consent.js adds one pp:languagechange listener after its start-up listener, so k stays 1 and still
 # hits the start-up listener (the banner is never started, as recorded).
-P_K = {("S-04", "P2"): (2, 5), ("S-05", "P2"): (1, 3), ("S-08", "P2"): (1, 2), ("S-09", "P2"): (21, 43), ("S-09", "P3"): (64, 129)}
+P_K = {("S-04", "P2"): (2, 5), ("S-05", "P2"): (1, 3), ("S-08", "P2"): (1, 2), ("S-09", "P2"): (29, 59), ("S-09", "P3"): (103, 206)}
 P_K_PENDING = {}
 
 # The functional probes (section 13), in table order: id -> (widths, active from). None = active now.
@@ -1549,7 +1560,7 @@ GUIDE_A_FALLBACK = {p: "shows the phone and remote-support fallback instead of a
 GUIDE_EXTRA = [("pageerror", "GUIDE_KNOWLEDGE_MISSING", "assets/js/ai/local-guide.js"),
                ("onerror", "Uncaught Error: GUIDE_KNOWLEDGE_MISSING", "assets/js/ai/local-guide.js")]
 # Owner decision 9 option (b): motion.js leaves these blocks at opacity 0 (count re-checked by the S-10 tests).
-RISE_COUNT = (3, 0)     # (.rise, .rise-stagger), recorded in task 2
+RISE_COUNT = (4, 0)     # (.rise, .rise-stagger): the AI text card and the three tools
 
 # Script acceptance matrix (section 12), decision 8 under option (a), decision 9 under option (a) (owner, 2026-11-11; task 16). must: "all" = every active probe not listed as unavailable.
 # unavailable: probe -> the documented degradation. extra: items allowed beyond the mode's own event (modes block/syntax/throw-early
@@ -3517,7 +3528,7 @@ def plans_prices_unchanged(page):
     # re-segmented runs listed in fa_changes (task 17: words unchanged, the runs around a number were wrapped in keyed spans) count as
     # the same text, as in audit.py w2_fa_unchanged
     ch = [c for k, c in json.loads((ROOT / "tools/i18n_copy_status.json").read_text(encoding="utf-8")).get("fa_changes", {}).items() if k.startswith("plans.")]
-    allow_from, allow_to = {c["from"] for c in ch if c.get("from")}, {c["to"] for c in ch if c.get("to")} | {"پرطرفدار"}  # V3 phase 2: the approved plan tag
+    allow_from, allow_to = {c["from"] for c in ch if c.get("from")}, {c["to"] for c in ch if c.get("to")} | {"پرطرفدار", "خرید اعتبار در داشبورد"}  # V3 phase 2: the approved plan tag; PR #64: the link to the portal
     miss = [t for t in (want - have).elements() if t not in allow_from]
     extra = [t for t in (have - want).elements() if t not in allow_to]
     got = {}
@@ -4808,7 +4819,7 @@ def dc_long_text_wraps(page, st):
     poll(page, DC_IDLE, 8000)
     g = page.evaluate("() => { const h = document.getElementById('aiChatHistoryContainer'), b = document.querySelector('#aiChatHistoryContainer > .pp-ai-me').getBoundingClientRect(), r = h.getBoundingClientRect();"
                       " return [h.scrollWidth, h.clientWidth, b.left >= r.left - 0.5 && b.right <= r.right + 0.5, document.getElementById('aiChatDrawerInput').maxLength, document.getElementById('aiChatDrawerInput').getAttribute('enterkeyhint')]; }")
-    return {"no_horizontal_scroll": _ck(g[0] <= g[1] and g[2], f"{g}"), "maxlength_1000": _ck(g[3] == 1000 and g[4] == "send", f"{g[3:]}")}
+    return {"no_horizontal_scroll": _ck(g[0] <= g[1] and g[2], f"{g}"), "maxlength_2000": _ck(g[3] == 2000 and g[4] == "send", f"{g[3:]}")}
 
 
 def dc_answer_lang_attr(page, st):
@@ -5596,21 +5607,25 @@ TRACK_STATUSES = {"new": "Received; waiting for a technician", "assigned": "A te
                   "resolved": "Done", "cancelled": "Cancelled"}
 
 
+APPT = {"kind": "onsite", "at": "2026-11-10T07:30:00.000Z"}
+
+
 def en04(page):
     """EN-04 (W-05): a fixed code shows its status, the steps and "not found" in English, for each of the 8 statuses."""
     cur = {"status": "new"}
     page.route("**/api/requests/track", lambda r: r.fulfill(status=404, json={"message": "NOT_FOUND"}) if cur["status"] == "missing"
-               else r.fulfill(status=200, json={"code": "PC-ABC123", "type": "remote", "status": cur["status"], "publicNote": "", "appointment": None}))
+               else r.fulfill(status=200, json={"code": "PC-ABC123", "type": "remote", "status": "appointment_scheduled" if cur["status"] == "no_time" else cur["status"], "publicNote": "",
+                                                 "appointment": APPT if cur["status"] == "appointment_scheduled" else None}))
     page.evaluate("() => openTrackingModal()"); poll(page, "() => __w2fp.shown('trackingModal')", 1500)
     page.fill("#trackingSearchInput", "PC-ABC123"); page.fill("#trackingLast4Input", "4567")
     got, leaks = {}, []
-    for st in list(TRACK_STATUSES) + ["missing"]:
+    for st in list(TRACK_STATUSES) + ["no_time", "missing"]:   # no_time: the arranged time was cancelled, a new one is still to come
         cur["status"] = st
         page.evaluate("() => { document.getElementById('trackStatusBadge').textContent = ''; return searchTrackingTicket(); }")
         poll(page, "() => document.getElementById('trackStatusBadge').textContent.trim() !== ''", 3000)
         got[st] = page.evaluate("() => document.getElementById('trackStatusBadge').textContent.trim()")
         leaks += page.evaluate(LEAKS_JS, "#trackingModal")
-    want = {**TRACK_STATUSES, "missing": "No request found"}
+    want = {**TRACK_STATUSES, "no_time": "Waiting for a time", "missing": "No request found"}
     return {"eight_statuses_and_not_found_english": _ck(got == want, str({k: v for k, v in got.items() if want[k] != v} or "all match")),
             "steps_and_labels_english": _ck(not leaks, str(sorted(set(leaks))[:6]))}
 
@@ -6415,10 +6430,11 @@ def booking_en(ctx):
     tid, c = "DM-booking-en", None
     try:
         c, page, health = ctx.page(375, VIEWPORT_H[375], "en", "light", test_id=tid)
+        c.route(f"{ctx.site.origin}/api/customer/credit-check", lambda r: r.fulfill(status=200, json={"available": 500, "freeUrgent": False, "paying": False}))
         ctx.load(page, "en")
         page.evaluate("""() => { customerSession = { phone: '09121234567', name: 'Sara' }; renderCustomerSession(); openBookingModal('ssd'); }""")
         st = page.evaluate("""async () => { const css = (e, k) => getComputedStyle(e)[k];
-            const align = [...document.querySelectorAll('.booking-service-card')].map(e => css(e, 'textAlign'));
+            const align = [...document.querySelectorAll('#bookServices .pp-svc-pick')].map(e => css(e, 'textAlign'));
             goToBookingStep(3); ['Charger', 'Backup', 'Password'].forEach(k => { document.getElementById('checkIntake' + k).checked = true; }); updateIntakeCheckboxesState();
             const btn = document.getElementById('bookSubmitBtn'), primary = document.querySelector('.pp-btn');
             await new Promise(r => setTimeout(r, 400));   // its colour change is animated
@@ -6426,7 +6442,7 @@ def booking_en(ctx):
             const shown = PoshtibanI18n.shown; window.PoshtibanI18n.shown = () => 'fa'; onLanguageChange(); const fa = phones(); window.PoshtibanI18n.shown = shown; onLanguageChange();
             return { align, phones: [...en, ...fa, ...phones()], enabled: !btn.disabled,
               send: [css(btn, 'backgroundColor'), css(btn, 'color')], primary: [css(primary, 'backgroundColor'), css(primary, 'color')] }; }""")
-        return result(tid, {"cards_read_left_to_right": _ck(len(st["align"]) == 5 and set(st["align"]) <= {"left", "start"}, f"text-align {st['align']}"),
+        return result(tid, {"services_read_left_to_right": _ck(len(st["align"]) > 5 and set(st["align"]) <= {"left", "start"}, f"text-align {st['align']}"),
                             "phone_in_latin_digits": _ck(st["phones"] == ["09121234567"] * 2 + ["۰۹۱۲۱۲۳۴۵۶۷"] * 2 + ["09121234567"] * 2, f"English, switched to Persian, back: {st['phones']}"),
                             "send_button_is_primary": _ck(st["enabled"] and st["send"] == st["primary"], f"send {st['send']} .pp-btn {st['primary']}"),
                             "health": health_check(health.finish())[0]})

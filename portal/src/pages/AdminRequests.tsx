@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api, faDate } from "../api";
 import { ONSITE_TOPICS, REMOTE_TOPICS, REQUEST_STATUS, REQUEST_TYPE, SAMPLE_LABEL, UNKNOWN_SERVICE } from "../fa";
-import { EmptyState, StatusBadge } from "../components/ui";
+import { EmptyState, Filters, StatusBadge } from "../components/ui";
 import { Highlight } from "../search/Highlight";
 import { SearchBox } from "../search/SearchBox";
 import { SearchResults } from "../search/SearchResults";
@@ -20,7 +20,6 @@ export function AdminRequests() {
   const topic = url.get("topic");
   const [names, setNames] = useState<string[]>([]); // today's services; without them the older problem types still filter
   useEffect(() => { api<{ services?: { name: string }[] }>("/api/services").then((x) => setNames((x.services ?? []).map((p) => p.name))).catch(() => {}); }, []);
-  const [open, setOpen] = useState(false), on = [status, type, topic].filter(Boolean).length;
   const s = useServerSearch<Row>("/api/admin/requests/search", { status, type, topic }, "requests", 20);
   useExpiredSession(s.errorStatus);
   const hl = s.mode === "exact" ? s.words : []; // typo matches have no exact span to mark
@@ -37,15 +36,14 @@ export function AdminRequests() {
     <main className="wide">
       <h1>درخواست‌های مشتری</h1>
       {alerts > 0 && <div className="note bad" role="status">{alerts} درخواست بیش از ۱۵ دقیقه در صف مانده است. <Link to="/dashboard/office/requests?status=new">دیدن صف</Link></div>}
-      <button type="button" className="btn-ghost filters-fold" aria-expanded={open} aria-controls="request-filters" onClick={() => setOpen(!open)}>فیلترها{on > 0 && ` (${on.toLocaleString("fa-IR")})`}</button>
-      <div className="filters" id="request-filters">
+      <Filters values={[status, type, topic]}>
         <label className="field"><span>وضعیت</span><select value={status} onChange={(e) => url.set("status", e.target.value)}>
           <option value="">همه</option>{Object.entries(REQUEST_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="field"><span>نوع</span><select value={type} onChange={(e) => url.set("type", e.target.value)}>
           <option value="">همه</option>{Object.entries(REQUEST_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label className="field"><span>نوع مشکل</span><select value={topic} onChange={(e) => url.set("topic", e.target.value)}>
           <option value="">همه</option>{[...new Set([UNKNOWN_SERVICE, ...names, ...REMOTE_TOPICS, ...ONSITE_TOPICS])].map((t) => <option key={t}>{t}</option>)}</select></label>
-      </div>
+      </Filters>
       <SearchBox value={s.query} onChange={s.setQuery} onClear={s.clear} state={s.state} limitError={s.limitError} total={s.total} mode={s.mode} onRetry={s.retry} errorMessage={s.errorMessage} />
       {s.state === "idle" && s.items.length === 0 && <EmptyState icon="inbox" title="موردی نیست." />}
       {s.items.length > 0 && (
