@@ -133,7 +133,7 @@ describe("urgent requests: the customer's page", () => {
     expect(screen.getByText("کارشناس در زمان قول‌داده‌شده جواب نداد؛ هزینهٔ فوری در حال برگشت است.")).toBeTruthy(); // still held until the sweep
     expect(screen.queryByText(MISSED)).toBeNull();
   });
-  it("left open while waiting, it follows the answer by itself, then stops asking; a failed refresh keeps the page", async () => {
+  it("left open while waiting, it follows the answer by itself and goes on while the request is open; a failed refresh keeps the page", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       page({ urgentUntil: new Date(Date.now() + 9 * 60_000).toISOString() }, [fee()]);
@@ -146,8 +146,10 @@ describe("urgent requests: the customer's page", () => {
       expect(await screen.findByText("هزینهٔ فوری: ۳۰ اعتبار (پرداخت شد)")).toBeTruthy();
       const asked = sent("GET", "/api/customer/requests/PC-AAA111").length;
       expect(asked).toBe(3);
+      routes["GET /api/customer/requests/PC-AAA111"] = () => [200, detail({ status: "resolved" }, [])];
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
       await act(() => vi.advanceTimersByTimeAsync(60_000));
-      expect(sent("GET", "/api/customer/requests/PC-AAA111").length).toBe(asked);
+      expect(sent("GET", "/api/customer/requests/PC-AAA111").length).toBe(asked + 1);   // closed: nothing more comes
     } finally { vi.useRealTimers(); }
   });
   it("answered: paid, and no way to object; cancelled by the customer: no «missed» line", async () => {

@@ -129,6 +129,9 @@ SMS_CHOICE_REMINDER_TEMPLATE=YOUR_CHOICE_REMINDER_TEMPLATE
 SMS_CHOICE_CLOSED_TEMPLATE=YOUR_CHOICE_CLOSED_TEMPLATE
 SMS_HOME_OFFER_TEMPLATE=YOUR_HOME_OFFER_TEMPLATE
 SMS_VISIT_TEMPLATE=YOUR_VISIT_TEMPLATE
+SMS_PRICE_TEMPLATE=YOUR_PRICE_TEMPLATE
+SMS_PRICE_REMINDER_TEMPLATE=YOUR_PRICE_REMINDER_TEMPLATE
+SMS_TAKEN_TEMPLATE=YOUR_TAKEN_TEMPLATE
 SMS_STAFF_TEMPLATE=YOUR_STAFF_TEMPLATE
 SMS_PASSWORD_CHANGED_TEMPLATE=YOUR_PASSWORD_CHANGED_TEMPLATE
 SMS_NUMBER_CHANGED_TEMPLATE=YOUR_NUMBER_CHANGED_TEMPLATE
@@ -161,7 +164,7 @@ Plan renewal reminder: a second template in the same SMS panel, same parameter n
 
 The date is sent as a Jalali date, e.g. ۱۴۰۵/۱۰/۰۱. [unverified: whether Kavenegar accepts `/` and Persian digits in the token.]
 
-Office reservations, finished work, in-person handovers, messages to workers and account changes: eleven more templates, with these parameter names on sms.ir. On Kavenegar write `%token%` for the first one, `%token2%` for the second and `%token3%` for the third. Without a template that message is skipped; a cancelled reservation then stays on the «نوبت‌ها» page with «پیامک نرفت».
+Office reservations, finished work, in-person handovers, prices, messages to workers and account changes: fourteen more templates, with these parameter names on sms.ir. On Kavenegar write `%token%` for the first one, `%token2%` for the second and `%token3%` for the third. Without a template that message is skipped; a cancelled reservation then stays on the «نوبت‌ها» page with «پیامک نرفت».
 
 ```
 SMS_REMINDER_TEMPLATE (the day before):
@@ -187,6 +190,15 @@ SMS_HOME_OFFER_TEMPLATE (staff offer to come instead of the office):
 
 SMS_VISIT_TEMPLATE (a home visit's time or technician was set or changed):
 پشتیبان پی‌سی: #Name# روز #Date# ساعت #Time# پیش تو می‌آید.
+
+SMS_PRICE_TEMPLATE (a price waits for the customer, who hasn't opened the request for two minutes):
+پشتیبان پی‌سی: قیمت درخواست #Code# آماده است. در داشبورد ببین و جواب بده.
+
+SMS_PRICE_REMINDER_TEMPLATE (a day later without an answer):
+پشتیبان پی‌سی: قیمت درخواست #Code# هنوز منتظر جواب توست.
+
+SMS_TAKEN_TEMPLATE (a technician took the request while the customer wasn't on its page):
+پشتیبان پی‌سی: کارشناس درخواست #Code# را برداشت و به‌زودی شروع می‌کند.
 
 SMS_STAFF_TEMPLATE (to a worker who has new messages and isn't in the panel):
 پشتیبان پی‌سی: #Count# پیام تازه در پنل داری. لطفاً وارد پنل شو.
@@ -252,7 +264,7 @@ POSHTIBAN_BACKUP_AGE_RECIPIENT=age1... POSHTIBAN_OFFSITE=backup@other-host:/srv/
   `backup ok`. Add `POSHTIBAN_DB=poshtiban_restore` to the cron line, change the name in `DATABASE_URL` in both `api.env` and
   `migrate.env`, and use it in the `psql -d poshtiban` commands on this page. Then run the backup once by hand with the same
   settings as the cron line.
-- Add a free external uptime check for `https://your-domain`, `https://your-domain/api/health` and `https://your-domain/api/health/jobs`. The last one answers 503 and `late` when a timed job (payments, urgent requests, office reservations, hourly, daily) has not finished in time (a single item that fails inside a job is only in the log); look at `journalctl -u poshtiban-api` then.
+- Add a free external uptime check for `https://your-domain`, `https://your-domain/api/health` and `https://your-domain/api/health/jobs`. The last one answers 503 and `late` when a timed job (payments, urgent requests, office reservations, messages to customers and workers, hourly, daily) has not finished in time (a single item that fails inside a job is only in the log); look at `journalctl -u poshtiban-api` then.
 - Once a year, before Nowruz: add the new public holidays to `OFFICE_HOLIDAYS` in both `assets/js/site/app.js` and `backend/src/reservations/office-days.ts` (from time.ir; the two lists must be equal, `node --test tools/test_site_office.mjs` checks it) and check the lunar ones. For any other closed day the managing director uses the «تعطیلی دفتر» card on the overview page.
 
 ## 7. Before opening to the public (checklist)

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import { api, faDate, faDay, faRelative, faTime } from "../api";
+import { api, faDate, faDay, faDigits, faRelative, faTime } from "../api";
 import { APPOINTMENT, CONTACT, CUSTOMER_STATUS, OPEN_STATUSES, REQUEST_TOOL, REQUEST_TYPE, VISIT } from "../fa";
 import { DayPicker, type Choice } from "../components/DayPicker";
 import { ErrorNote, LongText, StatusBadge, useAction, useConfirm } from "../components/ui";
@@ -30,15 +30,27 @@ export function CustomerRequest() {
   const [moving, setMoving] = useState(false);
   const act = useAction();
   const { confirm, dialog } = useConfirm();
-  const load = useCallback(() => api<Detail>(`/api/customer/requests/${code}`).then(setD).catch(setLoadError), [code]);
+  const asked = useRef(0), shown = useRef(0), busy = useRef(0);
+  // the server takes this as the customer looking at the page, unless the tab is hidden; an answer older than the one on the screen is dropped
+  const ask = useCallback(async () => {
+    const mine = ++asked.current;
+    busy.current++;
+    try {
+      const x = await api<Detail>(`/api/customer/requests/${code}${document.hidden ? "?hidden=1" : ""}`, { signal: AbortSignal.timeout(60_000) }); // a lost answer must not stop the asking
+      if (mine > shown.current) { shown.current = mine; setD(x); }
+    } finally { busy.current--; }
+  }, [code]);
+  const load = useCallback(() => ask().catch(setLoadError), [ask]);
   useEffect(() => { void load(); }, [load]);
-  // While an urgent promise runs the page follows it by itself; a failed refresh keeps what is shown.
-  const promised = !!d?.urgentUntil;
+  // While the request is open the page follows it by itself (a price, an answer); a failed refresh keeps what is shown.
+  const open = !!d && OPEN_STATUSES.includes(d.status);
   useEffect(() => {
-    if (!promised) return;
-    const t = setInterval(() => { if (!document.hidden) void api<Detail>(`/api/customer/requests/${code}`).then(setD).catch(() => {}); }, 15_000);
-    return () => clearInterval(t);
-  }, [promised, code]);
+    if (!open) return;
+    const look = () => { if (!document.hidden && !busy.current) void ask().catch(() => {}); };
+    const t = setInterval(look, 15_000);
+    document.addEventListener("visibilitychange", look);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", look); };
+  }, [open, ask]);
 
   if (loadError) return <main><ErrorNote error={loadError} /><Link to="/dashboard/my">بازگشت</Link></main>;
   if (!d) return <main><p className="muted">در حال بارگذاری…</p></main>;
@@ -50,6 +62,8 @@ export function CustomerRequest() {
   const waiting = !!d.urgentUntil && new Date(d.urgentUntil).getTime() > Date.now();
   const urgentFee = d.money?.quotes.filter((q) => q.kind === "urgent_fee").at(-1);
   const missed = !waiting && !!urgentFee && d.status !== "cancelled" && (urgentFee.status === "cancelled" || urgentFee.status === "accepted");
+
+  const prices = d.money?.quotes.filter((q) => q.kind === "job" && q.status === "sent").length ?? 0;
 
   const addNote = (e: FormEvent) => { e.preventDefault(); void act.run(async () => {
     await api(`/api/customer/requests/${d.code}/notes`, { method: "POST", json: { body: note.trim() } });
@@ -76,6 +90,7 @@ export function CustomerRequest() {
         return <li key={t} className={i <= at ? "done" : ""} aria-current={i === at ? "step" : undefined}>{t}</li>;
       })}</ol>}
       <ErrorNote error={act.error} />
+      <p className="sr-only" role="status">{prices > 0 && `${faDigits(prices)} قیمت منتظر جواب توست.`}</p>
       {waiting && <div className="note ok">فوری — تا ساعت {faTime(d.urgentUntil!)} پاسخ می‌گیری</div>}
       {missed && <div className="note warn">کارشناس در زمان قول‌داده‌شده جواب نداد؛ هزینهٔ فوری {urgentFee.status === "accepted" ? "در حال برگشت است" : "برگشت"}.</div>}
       {d.publicNote && <div className="note ok">یادداشت کارشناس: {d.publicNote}</div>}

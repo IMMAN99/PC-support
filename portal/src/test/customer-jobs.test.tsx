@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { App } from "../App";
 import { SessionProvider } from "../session";
@@ -261,5 +261,102 @@ describe("the customer adds a service while the job runs", () => {
       expect(screen.queryByRole("button", { name: "اضافه کردن خدمت" })).toBeNull();
       p.unmount();
     }
+  });
+});
+
+describe("a price comes while the customer is away or on the page", () => {
+  const URL = "/api/customer/requests/PC-1", asked = () => calls.filter((c) => c.url.startsWith(URL)).map((c) => c.url);
+  let hidden = false;
+  beforeEach(() => { hidden = false; vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden); });
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+  it("an open page shows it by itself and says so; a hidden tab doesn't ask, and asks at once when it is back", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    routes[`GET ${URL}`] = () => [200, DETAIL([])];
+    show("/dashboard/my/requests/PC-1");
+    await screen.findByText("نصب");
+    routes[`GET ${URL}`] = () => [200, DETAIL([QUOTE()])];
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(screen.getByRole("button", { name: "قبول و نگه‌داشتن اعتبار" })).toBeTruthy();
+    expect(screen.getByText("۱ قیمت منتظر جواب توست.").getAttribute("role")).toBe("status");
+    hidden = true;
+    const n = asked().length;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(asked().length).toBe(n);
+    hidden = false;
+    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await vi.advanceTimersByTimeAsync(0); });
+    expect(asked().length).toBe(n + 1);
+  });
+
+  it("opened in a tab behind, it says that nobody is looking", async () => {
+    hidden = true;
+    show("/dashboard/my/requests/PC-1");
+    await waitFor(() => expect(asked()).toEqual([`${URL}?hidden=1`]));
+  });
+
+  it("an answer that was on its way before the customer pressed doesn't bring the old price back", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    routes[`GET ${URL}`] = () => [200, DETAIL([QUOTE()])];
+    routes["POST /api/customer/requests/PC-1/services/refuse"] = () => [200, {}];
+    show("/dashboard/my/requests/PC-1");
+    await screen.findByRole("button", { name: "رد" });
+    const real = globalThis.fetch; let late = () => {};
+    globalThis.fetch = vi.fn((u: string, i?: RequestInit) => (u === URL ? new Promise<Response>((ok) => { late = () => ok(new Response(JSON.stringify(DETAIL([QUOTE()])), { status: 200 })); }) : real(u, i))) as unknown as typeof fetch;
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    globalThis.fetch = real;
+    routes[`GET ${URL}`] = () => [200, DETAIL([QUOTE({ status: "declined" })])];
+    fireEvent.click(screen.getByRole("button", { name: "رد" }));
+    await screen.findByText("این قیمت را رد کردی.");
+    await act(async () => { late(); await vi.advanceTimersByTimeAsync(0); });
+    expect(screen.getByText("این قیمت را رد کردی.")).toBeTruthy();
+  });
+
+  it("a second price that comes by itself, or one with another amount, waits for its own tick; the button keeps its meaning", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    WELCOME = NONE;
+    const a = QUOTE({ id: "a", priceItemName: "ویندوز" }), b = QUOTE({ id: "b", priceItemName: "آفیس", listCredits: 500 });
+    const refresh = async (quotes: unknown[]) => { routes[`GET ${URL}`] = () => [200, DETAIL(quotes)]; await act(() => vi.advanceTimersByTimeAsync(15_000)); };
+    const box = (name: string) => screen.getByRole("checkbox", { name }) as HTMLInputElement, accept = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+    routes[`GET ${URL}`] = () => [200, DETAIL([a])];
+    show("/dashboard/my/requests/PC-1");
+    await screen.findByRole("button", { name: "قبول و نگه‌داشتن اعتبار" });
+    await refresh([a, b]);
+    expect([box("ویندوز").checked, box("آفیس").checked]).toEqual([true, false]);
+    fireEvent.click(accept("قبول انتخاب‌شده‌ها"));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST").map((c) => c.body)).toEqual([{ ids: ["a"], pay: "credits", credits: 30 }]));
+    await refresh([b]);   // alone now, and still not chosen
+    expect(box("آفیس").checked).toBe(false);
+    expect(accept("قبول و نگه‌داشتن اعتبار").disabled).toBe(true);
+    fireEvent.click(box("آفیس"));
+    expect(accept("قبول و نگه‌داشتن اعتبار").disabled).toBe(false);
+    await refresh([{ ...b, listCredits: 600 }]);
+    expect(box("آفیس").checked).toBe(false);
+    await refresh([]); await refresh([a]);   // nothing was on the screen: ready to accept, as on opening
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(accept("قبول و نگه‌داشتن اعتبار").disabled).toBe(false);
+  });
+
+  it("on a line slower than the refresh the price still appears, and questions don't pile up", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    routes[`GET ${URL}`] = () => [200, DETAIL([])];
+    show("/dashboard/my/requests/PC-1");
+    await screen.findByText("نصب");
+    const real = globalThis.fetch; let open = 0, most = 0;
+    globalThis.fetch = vi.fn((u: string, i?: RequestInit) => { if (u !== URL) return real(u, i); most = Math.max(most, ++open);
+      return new Promise<Response>((ok) => setTimeout(() => { open--; ok(new Response(JSON.stringify(DETAIL([QUOTE()])), { status: 200 })); }, 16_000)); }) as unknown as typeof fetch;
+    await act(() => vi.advanceTimersByTimeAsync(32_000));
+    expect(screen.getByRole("button", { name: "قبول و نگه‌داشتن اعتبار" })).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(most).toBe(1);
+  });
+
+  it("the list and the menu count it as waiting for the customer", async () => {
+    const row = { type: "remote", category: "نرم‌افزار", createdAt: "2026-12-17T07:00:00Z", hasTime: false };
+    routes["GET /api/customer/requests"] = () => [200, [{ ...row, code: "PC-1", status: "in_progress", priceWaiting: true }, { ...row, code: "PC-2", status: "in_progress", priceWaiting: false }]];
+    show("/dashboard/my");
+    expect(await screen.findByText("یک درخواست منتظر جواب توست.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "منتظر جواب تو ۱" })).toBeTruthy();
+    expect(screen.getByText("قیمت آماده است؛ درخواست را باز کن و جواب بده.")).toBeTruthy();
+    expect((await screen.findAllByRole("link", { name: /^درخواست‌های من ?\(۱ مورد تازه\)$/ })).length).toBeGreaterThan(0);
   });
 });

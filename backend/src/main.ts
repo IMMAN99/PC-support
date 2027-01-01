@@ -9,6 +9,7 @@ import { tableOwnerProblem } from "./db-owner.js";
 import { trigramLocaleProblem } from "./search/locale.js";
 import { sweepReservations } from "./reservations/sweep.js";
 import { sweepHandovers } from "./requests/handover-sweep.js";
+import { sweepCustomerSms } from "./jobs/customer-sms.js";
 import { sweepJobs } from "./jobs/sweep.js";
 import { sweepUrgent } from "./jobs/urgent.js";
 import { sweepPending } from "./payments/settle.js";
@@ -65,6 +66,10 @@ async function bootstrap() {
   const messages = () => timed("messages", async () => { const now = new Date(); try { await sweepStalled(now); } finally { await sweepStaffSms(now); } });
   void messages();
   setInterval(messages, 60_000).unref();
+  // Messages to customers: a price that waits, and a technician who took the request.
+  const customerSms = () => timed("customerSms", () => sweepCustomerSms(new Date()));
+  void customerSms();
+  setInterval(customerSms, 60_000).unref();
   // Buying credit: a customer who paid and closed the tab gets the credit without waiting for the daily run.
   const payments = () => timed("payments", () => sweepPending(new Date(), false));
   void payments();

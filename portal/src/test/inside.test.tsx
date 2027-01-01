@@ -314,8 +314,7 @@ describe("other tabs", () => {
     routes["GET /api/me"] = () => [200, inside("customer")];
     show("/dashboard/my");
     await back();
-    change(null);
-    expect(left).toEqual(["/", "/"]);
+    await waitFor(() => { change(null); expect(left).toEqual(["/", "/"]); });   // the bar can show a moment before the page listens
   });
   it("the browser's Back brings an old page of the owner: it loads again", async () => {
     show("/dashboard/office/admins");

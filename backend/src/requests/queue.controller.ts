@@ -99,8 +99,8 @@ export class RequestDetailController {
     const customerDevices = r.customerId && !closed ? await prisma.customerDevice.findMany({ where: { userId: r.customerId }, orderBy: { createdAt: "asc" } }) : undefined;
     const customerUsername = actor.kind === "admin" && r.customerId
       ? (await prisma.user.findUnique({ where: { id: r.customerId }, select: { displayUsername: true } }))?.displayUsername ?? null : undefined;
-    // internal ids and the customer's retry key are not for the screen (audit SA-15); searchText is omitted by the client (src/prisma.ts)
-    const { clientKey: _k, customerId: _c, assigneeId: _a, handedOverById: _h, customerPhone, ...shown } = r;
+    // internal ids, the customer's retry key, when they last looked and which SMS went are not for the screen (audit SA-15); searchText is omitted by the client (src/prisma.ts)
+    const { clientKey: _k, customerId: _c, assigneeId: _a, handedOverById: _h, customerSeenAt: _s, priceSmsAt: _p, priceRemindedAt: _r, takenSmsAt: _t, smsFailedAt: _f, customerPhone, ...shown } = r;
     return { ...shown, hasPhone: !closed && !!customerPhone, ...(closed ? { address: null, neighbourhood: null, choiceNote: null, locationLat: null, locationLng: null } : {}), assignee, money: await staffMoneyView(r.id), ...(customerDevices ? { customerDevices } : {}), ...(customerUsername !== undefined ? { customerUsername } : {}) };
   }
 
