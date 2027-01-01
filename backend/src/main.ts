@@ -13,6 +13,7 @@ import { sweepJobs } from "./jobs/sweep.js";
 import { sweepUrgent } from "./jobs/urgent.js";
 import { sweepPending } from "./payments/settle.js";
 import { sweepStaffSms, sweepStalled } from "./staff-messages/sms.js";
+import { sweepNotTaken } from "./team/not-taken.js";
 import { runDaily } from "./retention/daily.js";
 
 async function bootstrap() {
@@ -61,8 +62,8 @@ async function bootstrap() {
   const reservations = () => timed("reservations", async () => { const now = new Date(); try { await sweepReservations(now); } finally { await sweepHandovers(now); } });
   void reservations();
   setInterval(reservations, 300_000).unref();
-  // Messages to workers: requests nobody takes, and an SMS to those who aren't in the panel.
-  const messages = () => timed("messages", async () => { const now = new Date(); try { await sweepStalled(now); } finally { await sweepStaffSms(now); } });
+  // Messages to workers: requests nobody takes, alerts a free person didn't take, and an SMS to those who aren't in the panel.
+  const messages = () => timed("messages", async () => { const now = new Date(); try { await sweepStalled(now); await sweepNotTaken(now); } finally { await sweepStaffSms(now); } });
   void messages();
   setInterval(messages, 60_000).unref();
   // Buying credit: a customer who paid and closed the tab gets the credit without waiting for the daily run.

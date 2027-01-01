@@ -80,7 +80,10 @@ export class PresenceController {
     if (b.available) await techActor(s.user.id, await canDoTechWork(s.user as never)); // an admin who can't take requests isn't shown as online
     const onLeave = b.available && !!(await activeLeave(s.user.id));
     const data = { available: b.available && !onLeave, lastSeenAt: new Date() };
-    const before = await prisma.technicianPresence.findUnique({ where: { userId: s.user.id }, select: { available: true } });
+    const before = await prisma.technicianPresence.findUnique({ where: { userId: s.user.id } });
+    // without a break since then, as far as the heartbeats say; the end of a job writes it too (notify.ts)
+    const goesOn = before?.available && before.freeSince && data.lastSeenAt.getTime() - before.lastSeenAt.getTime() <= config.presenceFreshSeconds * 1000;
+    if (data.available && !goesOn) Object.assign(data, { freeSince: data.lastSeenAt });
     await prisma.technicianPresence.upsert({ where: { userId: s.user.id }, create: { userId: s.user.id, ...data }, update: data });
     if (before?.available !== data.available) resetOnlineCache();   // a switch on or off shows in the public count at once; plain heartbeats keep the cache
     if (onLeave) throw new ConflictException("ON_LEAVE");

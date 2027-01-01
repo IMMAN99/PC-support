@@ -5,6 +5,7 @@ import { actionsOf, isManager } from "../policy/jobs.js";
 import { loadEnv } from "../policy/load.js";
 import { type Action, RULES } from "../policy/rules.js";
 import { ACTIVE } from "../requests/rules.js";
+import { tehranWeekday } from "../reservations/office-days.js";
 import { overDebtLimit } from "../wallet/wallet.js";
 import { type Db, type Kind, staffPeople } from "./kinds.js";
 
@@ -52,8 +53,8 @@ async function queued(tx: Db, r: Row, by: string | null, leaving: string | null)
   const [named, managers, admins] = await able(tx, "requests.work"), except = [leaving, by, r.customerId]; // the one it was taken from hears that instead; nobody takes their own
   const others = (ids: string[]) => ids.filter((id) => !except.includes(id));
   const to = [others([...techs.map((t) => t.id), ...named]), others(managers), others(admins)].find((ids) => ids.length) ?? [];
-  // an SMS only for those who could take it now: switched to available, here lately, no job in hand, not over the debt limit
-  const ready = await couldTakeNow(tx, to, new Date(Date.now() - SMS_SEEN_HOURS * 3_600_000));
+  // an SMS only for those who could take it now: switched to available, here lately, no job in hand, not over the debt limit, not on their day off
+  const ready = await withoutDayOff(tx, await couldTakeNow(tx, to, new Date(Date.now() - SMS_SEEN_HOURS * 3_600_000)), new Date());
   const o = { by, code: r.code, rush: r.urgentUntil && r.urgentUntil > new Date() ? "urgent" as const : null };
   // one message for a person with both jobs: as the one who assigns visits they have to act even when they can't take it themselves
   const city = r.type === "onsite" ? await holders(tx, "onsite.assign", undefined, except) : [];
@@ -70,9 +71,16 @@ export async function couldTakeNow(db: Db, ids: string[], seenAfter = new Date(0
   return ready;
 }
 
+/** Of these people, those who have no day off at that moment (Tehran). Only a technician has days off. */
+export async function withoutDayOff(db: Db, ids: string[], at: Date): Promise<string[]> {
+  const off = await db.$queryRaw<{ id: string }[]>`SELECT p."userId" AS id FROM technician_profile p JOIN "user" u ON u.id = p."userId" AND u.role = 'technician' WHERE p."userId" = ANY(${ids}) AND ${tehranWeekday(at)}::int = ANY(p."daysOff")`;
+  return ids.filter((id) => !off.some((o) => o.id === id));
+}
+
 /** Tells whom a change of a request concerns, from what it was (null: just created) and what it is now. `by`: who did it, they get nothing. */
 export async function tellMoved(tx: Db, was: Row | null, now: Row, by: string | null, byCustomer = false): Promise<void> {
   const old = was?.assigneeId ?? null, tech = now.assigneeId, o = { by, code: now.code };
+  if (old && ACTIVE.includes(was!.status) && !(tech === old && ACTIVE.includes(now.status))) await tx.technicianPresence.updateMany({ where: { userId: old }, data: { freeSince: new Date() } });
   // older news about the same request that this change has made untrue
   await tx.staffMessage.updateMany({ where: { kind: "request_new", target: now.id, userId: { in: [old, tech].filter((x) => x !== null) }, readAt: null }, data: { readAt: new Date() } });
   if (tech !== old || was?.appointmentAt?.getTime() !== now.appointmentAt?.getTime()) await tx.staffMessage.deleteMany({ where: { kind: "visit_stuck", target: now.id } });

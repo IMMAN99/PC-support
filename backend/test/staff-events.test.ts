@@ -36,6 +36,7 @@ describe("who gets a message about what", () => {
     const t = async (name: string, isSenior = false) => { const x = await approvedTechnician(app, md.agent, `se-${name}@example.test`, isSenior); names.set(x.userId, name); return x; };
     t1 = await t("t1"); t2 = await t("t2"); senior = await t("senior", true);
     await prisma.technicianProfile.update({ where: { userId: t2.userId }, data: { onSite: true, serviceArea: "تهران" } });
+    await prisma.technicianProfile.updateMany({ data: { daysOff: [] } }); // these tests run on a Friday too
   });
   beforeEach(async () => { await resetRequests(); await prisma.technicianPresence.deleteMany(); await prisma.setting.deleteMany({ where: { key: "office.closed_days" } }); await clear(); });
   after(async () => { await prisma.setting.deleteMany({ where: { key: "office.closed_days" } }); await app.close(); });

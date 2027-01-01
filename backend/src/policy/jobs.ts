@@ -11,7 +11,7 @@ export const DEPARTMENTS = {
   },
   requests: {
     "requests.view_all": [], "requests.assign": ["requests.view_all"], "requests.cancel": ["requests.view_all"],
-    "onsite.view": [], "onsite.assign": ["onsite.view", "onsite.schedule"], "reservations.handle": [], "requests.work": [],
+    "onsite.view": [], "onsite.assign": ["onsite.view", "onsite.schedule"], "reservations.handle": [], "requests.work": [], "team.contact": [],
   },
   finance: {
     "payments.view": [], "balances.view": ["subscriptions.view"], "wallets.view": [], "jobs.view": ["debts.view"],
