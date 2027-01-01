@@ -33,6 +33,7 @@ export const MESSAGE_TEXT: Record<string, string | ((m: Message) => string)> = {
   code_start: "کد هدیهٔ تازه منتظر شروع است",
   dispute_decide: "اعتراض مشتری منتظر تصمیم است",
   owner_skipped: "یک مالک قانون ایمنی را رد کرد",
+  setting_changed: "یکی از تنظیم‌ها عوض شد",
   leave_asked: "درخواست مرخصی منتظر تصمیم است",
 };
 const textOf = (m: Message) => { const t = MESSAGE_TEXT[m.kind] ?? "پیام تازه"; return typeof t === "string" ? t : t(m); };

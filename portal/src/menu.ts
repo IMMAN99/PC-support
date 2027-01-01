@@ -15,7 +15,7 @@ export const OFFICE: [group: string, pages: [path: string, text: string, needs: 
     ["debts", "کیف پول کارشناس‌ها", ["wallets.view"]], ["payouts", "برداشت کارشناس‌ها", ["payouts.view"]], ["subscriptions", "اشتراک‌ها", ["subscriptions.view"]]]],
   ["رشد", [["codes", "کدها", ["codes.view"]]]],
   ["افراد", [["admins", "مدیرها", ["staff.manage_admins"]]]],
-  ["سیستم", [["audit", "گزارش فعالیت", ["audit.read"]], ...(import.meta.env.DEV ? [["outbox", "پیام‌های آزمایشی", ["outbox.read"]] as [string, string, string[]]] : [])]], // C-23: development builds only
+  ["سیستم", [["settings", "تنظیمات", ["settings.edit"]], ["audit", "گزارش فعالیت", ["audit.read"]], ...(import.meta.env.DEV ? [["outbox", "پیام‌های آزمایشی", ["outbox.read"]] as [string, string, string[]]] : [])]], // C-23: development builds only
 ];
 const at = (page: string) => (page ? `/dashboard/office/${page}` : "/dashboard/office");
 const NEEDS = new Map(OFFICE.flatMap(([, pages]) => pages.map(([p, , needs]) => [p, needs] as const)));

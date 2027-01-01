@@ -8,7 +8,7 @@ interface Service { id: string; name: string; nameEn: string | null; about: stri
 type Form = { id: string | null } & Record<"name" | "nameEn" | "about" | "aboutEn" | "group" | "place" | "credits" | "sort", string>;
 const EMPTY: Form = { id: null, name: "", nameEn: "", about: "", aboutEn: "", group: "software", place: "any", credits: "", sort: "100" };
 const n = (v: number) => v.toLocaleString("fa-IR");
-const num = (v: string) => (/^\d+$/.test(latinDigits(v.trim())) ? Number(latinDigits(v.trim())) : NaN);
+export const num = (v: string) => (/^\d+$/.test(latinDigits(v.trim())) ? Number(latinDigits(v.trim())) : NaN);
 
 /** The price of one credit. Every price in Toman follows it, so it takes a reason and a second press after two examples. */
 function CreditPrice({ now, onSaved }: { now: number; onSaved: () => void }) {
