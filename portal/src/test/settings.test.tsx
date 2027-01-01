@@ -91,6 +91,24 @@ describe("the settings page", () => {
     await waitFor(() => expect(puts().at(-1)?.body).toEqual({ value: ["refund", "purchase"], was: ["refund"], reason: "خرید هم" }));
   });
 
+  it("takes an amount as the page shows it, and no half-written one", async () => {
+    lines = { "pay.min_withdrawal_toman": num(400_000, { max: 2_000_000_000 }) }; show();
+    const r = await row("کمترین برداشت"), go = () => r.getByRole("button", { name: "ادامه" }) as HTMLButtonElement;
+    press(r, "تغییر کمترین برداشت"); type(r, "دلیل", "تورم");
+    for (const v of ["۵۰۰٬۰۰", "5,00", "۱٬۵", "500000,"]) { type(r, /مقدار تازه/, v); expect(go().disabled, v).toBe(true); }
+    for (const v of ["۵۰۰٬۰۰۰", "500,000", "۵۰۰،۰۰۰", "500000"]) { type(r, /مقدار تازه/, v); expect(go().disabled, v).toBe(false); }
+    type(r, /مقدار تازه/, "۵۰۰٬۰۰۰"); fireEvent.click(go()); press(r, "تأیید و ذخیره");
+    await waitFor(() => expect(puts().at(-1)?.body).toEqual({ value: 500_000, was: 400_000, reason: "تورم" }));
+  });
+
+  it("warns where money or an agreement of today changes too", async () => {
+    lines = Object.fromEntries(["jobs.dispute_hours", "urgent.fee_credits", "jobs.welcome_off_percent", "jobs.welcome_max_credits"].map((k) => [k, num(48)])); show();
+    const warning = async (name: string) => (await row(name)).getByText(/پول یا قرارِ الان را هم عوض می‌کند/).closest("p")!.textContent;
+    expect(await warning("مهلت اعتراض")).toContain("کارهای قدیمی که مستقیم به کارشناس پرداخت شده‌اند دوباره برای اعتراض باز می‌شوند");
+    expect(await warning("هزینهٔ درخواست فوری")).toContain("هزینهٔ تازه از اعتبار مشتری نگه داشته می‌شود");
+    for (const name of ["تخفیف اولین درخواست", "سقف تخفیف اولین درخواست"]) expect(await warning(name)).toContain("دوباره منتظر جواب او بماند");
+  });
+
   it("only for those who may change settings", async () => {
     actions = ["audit.read"]; show();
     expect(await screen.findByText("به این بخش دسترسی نداری.")).toBeTruthy();

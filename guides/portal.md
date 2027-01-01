@@ -120,7 +120,7 @@ Locally purchases go through a fake gateway page (`PAYMENT_GATEWAY=fake`, the de
 6. **A gift code:** somebody with «ساخت کد هدیه» (growth) makes it on «کدها»; somebody else with «شروع کد هدیه» (finance) starts it. A customer types it above the packs on «اعتبار من», or opens `/dashboard/my/credits?code=THECODE`, sees the extra credits beside each pack and pays the same price. One use per mobile number; monthly plans don't take codes.
 7. **Finance pages:** «مالی» in the admin menu (each page only for those who have its job): پرداخت‌ها، اعتبار مشتری‌ها، اصلاح اعتبار، برداشت‌ها، فهرست قیمت، اعتراض‌ها، کارهای پرداخت‌شده، بدهی کارشناس‌ها.
 
-The numbers (visit fee, 48 hours, 50%, 15%, cash-out limit) are settings in the policy settings table.
+The numbers (visit fee, 48 hours, 50%, 15%, cash-out limit) are settings; an admin changes them on «تنظیمات».
 
 ## 4. Useful commands
 

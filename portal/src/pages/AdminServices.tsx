@@ -8,7 +8,8 @@ interface Service { id: string; name: string; nameEn: string | null; about: stri
 type Form = { id: string | null } & Record<"name" | "nameEn" | "about" | "aboutEn" | "group" | "place" | "credits" | "sort", string>;
 const EMPTY: Form = { id: null, name: "", nameEn: "", about: "", aboutEn: "", group: "software", place: "any", credits: "", sort: "100" };
 const n = (v: number) => v.toLocaleString("fa-IR");
-export const num = (v: string) => (/^\d+$/.test(latinDigits(v.trim())) ? Number(latinDigits(v.trim())) : NaN);
+/** A whole number as people type it or as the pages show it: 500000, 500,000 or ۵۰۰٬۰۰۰. */
+export const num = (v: string) => { const t = latinDigits(v.trim()); return /^(\d+|\d{1,3}([,٬،]\d{3})+)$/.test(t) ? Number(t.replace(/\D/g, "")) : NaN; };
 
 /** The price of one credit. Every price in Toman follows it, so it takes a reason and a second press after two examples. */
 function CreditPrice({ now, onSaved }: { now: number; onSaved: () => void }) {
