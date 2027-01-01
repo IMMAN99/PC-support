@@ -3,6 +3,7 @@
 Checks: real title, same-origin API, the portal address, no script/stylesheet from another site (W1-18), photo text
 reading (Tesseract) loaded from the site's own assets/vendor/ folder only on use (page load requests nothing there), and no page errors. Usage: python3 tools/test_production_build.py"""
 import fnmatch, asyncio, base64, functools, hashlib, http.server, json, os, re, subprocess, sys, tempfile, threading
+from html.parser import HTMLParser
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -44,6 +45,116 @@ async def guide_on_first_use(browser, origin):
     out["main"] = await pg.evaluate("""async () => { window.LOCAL_THINK_MS = 0; document.getElementById('aiProblemInput').value = 'لپ‌تاپم خیلی داغ می‌شه';
         await runAiTextDiagnosis(); return document.getElementById('diagReportCard').innerText.includes('راهنمای داخلی سایت (بدون'); }""")
     await pg.close()
+    return out
+
+
+class Leftover(HTMLParser):
+    """Persian words a reader or a search engine gets outside lang="fa" parts: text, shown attributes, JSON-LD. Form values stay Persian: they go to our staff."""
+    def __init__(self, page):
+        super().__init__(); self.stack, self.found = [], []; self.feed(page)
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs); fa = a["lang"] == "fa" if "lang" in a else bool(self.stack and self.stack[-1][1])
+        if not fa: self.found += [f"{tag} {k}: {a[k][:40]}" for k in ("title", "alt", "placeholder", "aria-label", "content") if re.search("[ء-ی۰-۹]", a.get(k) or "")]
+        if tag not in ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"): self.stack.append((tag, fa, a.get("type")))
+    def handle_endtag(self, tag):
+        while any(t[0] == tag for t in self.stack) and self.stack.pop()[0] != tag: pass
+    def handle_data(self, data):
+        tag, fa, kind = self.stack[-1] if self.stack else ("", False, None)
+        if not fa and (tag not in ("script", "style") or kind == "application/ld+json") and re.search("[ء-ی۰-۹]", data): self.found.append(f"{tag}: {data.strip()[:40]}")
+
+
+def english_file(site, html):
+    """/en/index.html as a file: English without running anything, its own address, the same scripts and the same inline script as the Persian page."""
+    en, out, base = (site / "en/index.html").read_text(encoding="utf-8"), [], "https://poshtiban.example/"
+    if '<html lang="en" dir="ltr"' not in en or '<html lang="fa" dir="rtl"' not in html: out.append("html lang / dir")
+    if left := Leftover(en).found: out.append(f"Persian left: {left[:8]}")
+    if len(Leftover(html.replace('<html lang="fa"', "<html", 1)).found) < 300: out.append("the leftover check finds nothing on the Persian page either")
+    for page, own, other, locale in ((html, base, "en_US", "fa_IR"), (en, base + "en/", "fa_IR", "en_US")):
+        for tag in (f'<link rel="canonical" href="{own}">', f'<meta property="og:url" content="{own}">', f'<meta property="og:locale" content="{locale}">', f'<meta property="og:locale:alternate" content="{other}">',
+                    f'<link rel="alternate" hreflang="fa" href="{base}">', f'<link rel="alternate" hreflang="en" href="{base}en/">', f'<link rel="alternate" hreflang="x-default" href="{base}">'):
+            if page.count(tag) != 1: out.append(f"{own}: {page.count(tag)} x {tag}")
+    ld = [json.loads(x) for x in re.findall(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', en, re.S)]
+    if [(x["@type"], x.get("inLanguage")) for x in ld] != [("WebSite", "en"), ("LocalBusiness", None)] or ld[1]["url"] != base or ld[1]["address"]["addressLocality"] != "Tehran": out.append(f"JSON-LD {ld}")
+    boot = [re.search(r'<script id="designStep4ThemeBoot">(.*?)</script>', p, re.S).group(1) for p in (html, en)]
+    if boot[0] != boot[1]: out.append("the two pages have different inline scripts")
+    files = [re.findall(r'(?:src|href)="(/?assets/[^"]+)"|url\((/?assets/[^)]+)\)', p) for p in (html, en)]
+    for a, b in files[0] + files[1]:
+        if not (a or b).startswith("/") or not (site / (a or b)[1:]).is_file(): out.append(f"address of a file: {a or b}")
+    tag = re.findall(r'<script data-i18n-inline src="(/assets/js/en\.[0-9a-f]{10}\.js)"></script>', en)
+    if len(tag) != 1 or len(files[1]) != len(files[0]) + 1: out.append(f"English dictionary on /en/: {tag}")
+    sitemap = (site / "sitemap.xml").read_text()
+    if any(f"<loc>{u}</loc>" not in sitemap for u in (base, base + "en/")) or sitemap.count(f'hreflang="en" href="{base}en/"') != 2 or sitemap.count(f'hreflang="fa" href="{base}"') != 2: out.append("sitemap")
+    cache = re.search(r"@page path (.*)", (ROOT / "deploy/Caddyfile").read_text())[1].split()
+    if not {"/", "/en/", "/*.html"} <= set(cache): out.append(f"no-cache paths {cache}")
+    return out
+
+
+CONSENT = re.search(r"VERSION = '([^']+)'", (ROOT / "assets/js/site/consent.js").read_text(encoding="utf-8"))[1]
+
+
+async def two_addresses(browser, origin):
+    """In the browser: /en/ without JavaScript and without en.js, old ?lang links, the stored choice, the language button and its question."""
+    out, path = [], lambda pg: pg.url.removeprefix(origin)
+    async def check(name, got, want):
+        if got != want: out.append(f"{name}: {got!r}, expected {want!r}")
+    async def shown(pg):
+        await pg.wait_for_load_state("load")
+        return await pg.evaluate("[document.documentElement.lang, document.documentElement.dir, curLang(), getComputedStyle(document.querySelector('main')).visibility, document.querySelector('h1').innerText.slice(0, 5), !!document.getElementById('i18nNotice')]")
+    EN, FA = ["en", "ltr", "en", "visible", "A sma", False], ["fa", "rtl", "fa", "visible", "عیب‌ی", False]
+    ctx = await browser.new_context(java_script_enabled=False); pg = await ctx.new_page(); await pg.goto(origin + "/en/")
+    await check("no script", [await pg.locator("h1").first.inner_text() != "", await pg.locator("#stripPresenceTitle").inner_text()], [True, "Technician status isn't known right now"]); await ctx.close()
+    yes = "localStorage.getItem('poshtiban_consent') || localStorage.setItem('poshtiban_consent', JSON.stringify({v: '" + CONSENT + "', region: 'other', prefs: true}));"
+    async def visit(url, lang=None, **kw):
+        c = await browser.new_context(**kw)
+        await c.add_init_script(yes + (f"localStorage.getItem('poshtiban_lang') || localStorage.setItem('poshtiban_lang', '{lang}');" if lang else ""))
+        p = await c.new_page(); p.hops = []
+        p.on("framenavigated", lambda f: p.hops.append(f.url.removeprefix(origin)))
+        await p.goto(origin + url, wait_until="commit")
+        await p.wait_for_timeout(900)
+        return p
+    for url, lang, want, state in (("/", None, "/", FA), ("/en/", None, "/en/", EN), ("/?lang=en", None, "/en/", EN), ("/?a=1&lang=en#faq", None, "/en/?a=1#faq", EN), ("/?lang=fa", "en", "/?lang=fa", FA),
+                                   ("/en/?lang=fa#faq", "en", "/?lang=fa#faq", FA), ("/en/?lang=en", "fa", "/en/?lang=en", EN), ("/#faq", "en", "/en/#faq", EN), ("/en/", "fa", "/en/", EN), ("/?lang=de", None, "/", FA)):
+        pg = await visit(url, lang)
+        await check(f"open {url} (stored {lang})", [path(pg), await shown(pg)], [want, state])
+        if len(pg.hops) > 2 + url.endswith("lang=de"): out.append(f"open {url}: {pg.hops}")
+        await pg.context.close()
+    # a crawler keeps nothing and sends no choice: Persian at /, no second address
+    pg = await visit("/", locale="en-US"); await check("English browser at /", pg.hops, ["/"])
+    # the button: the other address, the choice kept, the #hash carried, one history entry; nothing typed: no question
+    await pg.evaluate("location.hash = '#faq'"); before = await pg.evaluate("history.length")
+    await pg.click("#langToggleBtn"); await pg.wait_for_url("**/en/#faq"); await check("button to English", [await shown(pg), await pg.evaluate("[localStorage.getItem('poshtiban_lang'), history.length]")], [EN, ["en", before]])
+    await pg.click("#langToggleBtn"); await pg.wait_for_url(origin + "/#faq"); await check("button to Persian", [await shown(pg), await pg.evaluate("localStorage.getItem('poshtiban_lang')")], [FA, "fa"])
+    # something typed: the question; Esc and "stay" keep the text, "change" goes
+    for where, title in (("/", "زبان سایت عوض شود؟"), ("/en/", "Change the language?")):
+        await pg.goto(origin + where); await pg.wait_for_timeout(300)
+        await pg.evaluate("document.getElementById('remoteProblemInput').value = 'printer'")
+        for leave in ("Escape", "stay"):
+            await pg.click("#langToggleBtn"); await pg.wait_for_timeout(150)
+            await check(f"{where} question", await pg.evaluate("[layerTop()?.id, document.getElementById('langLeaveTitle').innerText, document.activeElement.id]"), ["langLeaveModal", title, "langLeaveTitle"])
+            await (pg.keyboard.press("Escape") if leave == "Escape" else pg.click("#langLeaveModal .pp-btn")); await pg.wait_for_timeout(100)
+            await check(f"{where} {leave}", [path(pg), await pg.evaluate("[layerTop()?.id ?? null, document.getElementById('remoteProblemInput').value, document.activeElement.id]")], [where, [None, "printer", "langToggleBtn"]])
+        await pg.click("#langToggleBtn"); await pg.click("#langLeaveModal .pp-btn-ghost"); await pg.wait_for_url(origin + ("/en/" if where == "/" else "/"))
+    # an example question goes into the box in the page's language
+    await pg.goto(origin + "/en/"); await pg.wait_for_timeout(300)
+    asks = await pg.evaluate("[...document.querySelectorAll('[data-ask-key^=\"ai.example\"]')].map(b => { setAiPromptSnippet(b); return document.getElementById('aiProblemInput').value; })")
+    if len(asks) != 3 or any(not a or re.search("[ء-ی]", a) for a in asks): out.append(f"example questions {asks}")
+    await pg.context.close()
+    # first visit at /en/: an English banner; accepting keeps English for the next visit at /, refusing keeps nothing
+    for button, kept, later in (("#consentAccept", "en", "/en/"), ("#consentReject", None, "/")):
+        c = await browser.new_context(); pg = await c.new_page(); await pg.goto(origin + "/en/"); await pg.wait_for_timeout(300)
+        banner = await pg.inner_text("#consentBanner"); await pg.click(button)
+        stored = await pg.evaluate("localStorage.getItem('poshtiban_lang')"); await pg.goto(origin + "/", wait_until="commit"); await pg.wait_for_timeout(900)
+        await check(f"{button} at /en/", [bool(re.search("[ء-ی]", banner)), stored, path(pg)], [False, kept, later]); await c.close()
+    # en.js lost once: asked again, everything English; lost for good: the page stays English and left to right, with the notice
+    for lost, notice in ((1, False), (99, True)):
+        c = await browser.new_context(); pg = await c.new_page(); n = [0]
+        async def route(r):
+            n[0] += 1
+            await (r.abort() if n[0] <= lost else r.continue_())
+        await pg.route(re.compile(r"/assets/js/en\."), route); await pg.goto(origin + "/en/"); await pg.wait_for_timeout(900)
+        await check(f"en.js lost {lost}x", [await shown(pg), n[0]], [EN[:5] + [notice], 2])
+        if not notice: await check("texts after the second try", await pg.inner_text("#stripPresenceTitle"), "Technician status isn't known right now")
+        await c.close()
     return out
 
 
@@ -105,7 +216,7 @@ async def main():
         # the built-in guide is not a page script: the config names its two hashed files, in load order, and app.js loads them on first use
         guide_urls = ["/assets/js/" + f.name for n in ("guide-knowledge", "local-guide") for f in (out.parent / "assets/js").glob(n + ".*.js")]
         if len(guide_urls) != 2 or re.search(r'<script[^>]*src="[^"]*(guide-knowledge|local-guide)', html): bad.append(f"guide files {guide_urls} / a script tag loads them with the page")
-        if not cfg or json.loads(cfg.group(1)) != {"apiBase": "", "portalBase": "https://portal.poshtiban.example", "i18n": {"en": en_url}, "humanCheckWorker": worker_url, "guide": guide_urls}: bad.append(f"config {cfg and cfg.group(1)} dictionary {en_files}")
+        if not cfg or json.loads(cfg.group(1)) != {"apiBase": "", "portalBase": "https://portal.poshtiban.example", "i18n": {"en": en_url, "page": "/en/"}, "humanCheckWorker": worker_url, "guide": guide_urls}: bad.append(f"config {cfg and cfg.group(1)} dictionary {en_files}")
         if len(en_files) == 1:
             src = (ROOT / "assets/i18n/en.js").read_bytes()
             if en_files[0].read_bytes() != src or not re.fullmatch(r"en\.%s\.js" % hashlib.sha256(src).hexdigest()[:10], en_files[0].name): bad.append("dictionary file is not assets/i18n/en.js under its content hash")
@@ -158,6 +269,7 @@ async def main():
             if not all(h in t for h in heads) or not re.search("آخرین به‌روزرسانی: [۰-۹]+ \\S+ ۱۴[۰-۹]{2}", t) or "<script" in t or "{{" in t or t.count("<h1>") != 1: bad.append(f"{name}.html content")
             if any(not (site / u).is_file() for u in re.findall(r"url\((?!data:)/?([^)]+)\)", t)): bad.append(f"{name}.html names a font that is not there")
             if f"<loc>https://poshtiban.example/{name}.html</loc>" not in (site / "sitemap.xml").read_text(): bad.append(f"{name}.html is not in the sitemap")
+        bad += [f"/en/: {x}" for x in english_file(site, html)]
         # fixture_not_shipped: neither test file is in the production tree, and the offline single file has no fixture text either
         shipped = [f.name for f in site.rglob("*") if f.is_file() and f.name in ("i18n_en_fixture.js", "focus_ring_fixtures.html")]
         offline = Path(d) / "offline.html"
@@ -173,6 +285,7 @@ async def main():
         class Quiet(http.server.SimpleHTTPRequestHandler):
             def log_message(self, *a): vendor_hits.append(a[1]) if "/assets/vendor/" in str(a[1]) else None
         srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(site)))
+        srv.handle_error = lambda *a: None   # a page that leaves for the other address drops its downloads
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         origin = f"http://127.0.0.1:{srv.server_port}"
         try:
@@ -199,9 +312,11 @@ async def main():
                 en = await b.new_page(); await en.goto(origin + "/index.html?lang=en"); await en.wait_for_function("curLang() === 'en'")
                 counts = [await en.evaluate("""n => { setPresenceOnline(n); return ['stripPresenceTitle', 'footerPresenceLine', 'remoteModalPresence'].map(i => document.getElementById(i).textContent); }""", n) for n in (1, 2)]
                 await en.close()
+                two = await two_addresses(b, origin)
                 sealed = await map_in_its_frame(b, site)
         finally:
             srv.shutdown()
+        bad += [f"two addresses: {x}" for x in two]
         if sealed: bad.append(f"map frame: {sealed}")
         if guide != {"loaded": [], "failed": "fallback", "opened": 2, "answer": True, "main": True}: bad.append(f"guide on first use: {guide}")
         if ocr["e"] or not ocr["ok"] or len(ocr["srcs"]) != 1 or not ocr["srcs"][0].startswith(origin + "/"): bad.append(f"ocr {ocr}")

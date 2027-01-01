@@ -939,7 +939,14 @@
     "svc.total.note": "draft",
     "svc.short": "draft",
     "svc.changed": "draft",
-    "svc.officeonly": "draft"
+    "svc.officeonly": "draft",
+    "ai.example.1.ask": "draft",
+    "ai.example.2.ask": "draft",
+    "ai.example.3.ask": "draft",
+    "lang.leave.title": "draft",
+    "lang.leave.text": "draft",
+    "lang.leave.stay": "draft",
+    "lang.leave.go": "draft"
   },
   "fa_changes": {
     "ai.ocr.trying": {

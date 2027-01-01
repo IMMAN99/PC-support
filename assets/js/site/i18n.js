@@ -13,7 +13,9 @@
   var ATTRS = { placeholder: 1, 'aria-label': 1, title: 1, alt: 1 };   // 5.2: the only attributes a key may write
   var hasOwn = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   var tables = {};                       // lang -> null-prototype copy of the last accepted table
-  var shownLang = 'fa';
+  // on the built /en/ page the HTML is English from the start (the boot script read <html lang>); Persian is another address there
+  var EN_PAGE = w.__poshtibanI18nBoot ? w.__poshtibanI18nBoot.page === 'en' : document.documentElement.getAttribute('lang') === 'en';
+  var shownLang = EN_PAGE ? 'en' : 'fa';
   var warned = Object.create(null);      // unknown keys already reported
   var originals = new WeakMap();         // element -> {text, attrs}: the Persian HTML, captured on first apply
   var head = null;                       // {title, desc}: the Persian <title> and meta description, captured on first apply
@@ -222,7 +224,7 @@
     var b = w.__poshtibanI18nBoot;
     if (!b || !b.loader) return null;
     b.hooks.apply = function (table) { tables.en = table; hideNotice(); apply('en'); };
-    b.hooks.fallback = function () { if (shownLang !== 'fa') apply('fa'); showNotice(); };
+    b.hooks.fallback = function () { if (shownLang !== 'fa' && !EN_PAGE) apply('fa'); showNotice(); };
     boot = b;
     // task 24: a body script is run when everything above it is parsed (the page ends with scripts only), so English need not wait for DOMContentLoaded
     var cs = document.currentScript;
@@ -318,6 +320,15 @@
 
   // A switch changes only lang: ?lang=en for English, none for Persian; other parameters and the hash stay (5.6).
   function switchTo(lang) {
+    var b = w.__poshtibanI18nBoot;
+    if (b && b.enPage) {   // two pages: go to the other address, after the page's own question when something typed would be lost
+      var go = function () {
+        store('poshtiban_lang', lang);
+        w.location.replace(b.address(lang, lang === 'fa' && stored() === 'en' ? 'fa' : null));
+      };
+      if (typeof w.confirmLangLeave !== 'function' || !w.confirmLangLeave(go)) go();
+      return;
+    }
     want(lang);
     try {
       var u = new URL(w.location.href);
@@ -328,6 +339,7 @@
   }
 
   function onPop() {   // back / forward: the precedence for the new URL; nothing is stored
+    if (w.__poshtibanI18nBoot && w.__poshtibanI18nBoot.enPage) return;   // two pages: the address never changes the language in place
     var s = stored();
     var lang = resolveLang({ search: w.location.search, prefs: s !== null, stored: s });
     // compare with the visitor's request: after a fallback ?lang=en stays as the request, so a #link (popstate) must not retry (5.7)
@@ -352,6 +364,8 @@
     var b = attach();
     var s = b && b.loader.current() ? b.loader.state(b.loader.current()) : null;
     if (s === 'loading') requested = 'en';
+    // /en/: en.js is a page script right after this one; if it did not come, the loader asks for it again and shows the notice when that fails too
+    if (EN_PAGE && b) document.addEventListener('DOMContentLoaded', function () { if (!tables.en) { requested = 'en'; b.loader.start(); } });
     if (s === 'fallback' || s === 'failed') { requested = 'en'; showNotice(); }
   }
 

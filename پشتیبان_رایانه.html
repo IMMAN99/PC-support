@@ -9,6 +9,8 @@
     (function () {
       var w = window, d = document, root = d.documentElement;
       var B = null;
+      // the built site has a second page, /en/, whose HTML is already English (tools/ops/english_page.py); everywhere else English is applied here
+      var page = root.getAttribute('lang') === 'en' ? 'en' : 'fa', pageDir = page === 'en' ? 'ltr' : 'rtl';
       // W2 5.7 phase 1, the i18n boot stub: queues registrations until i18n.js takes over; t() answers Persian from the fa queue.
       // The registration rules, the en.js element records and the loader state machine live here so English first paint and
       // the 3 s recovery work even when i18n.js never runs. i18n.js adopts window.__poshtibanI18nBoot.
@@ -118,13 +120,18 @@
           for (var i = 0; i < x.length; i++) x[i]();
         };
         B = w.__poshtibanI18nBoot = {
-          hooks: {}, records: [], kick: kick, clean: clean, readDictConfig: readDictConfig, validateDictUrl: validateDictUrl,
+          page: page, hooks: {}, records: [], kick: kick, clean: clean, readDictConfig: readDictConfig, validateDictUrl: validateDictUrl,
           retryUrl: retryUrl, _createLoader: createLoader,
           chooseLang: function (search, stored) {   // 5.6, the same rule as i18n.js parseLangParam + resolveLang (L-29)
             var v = new URLSearchParams(search).getAll('lang');
             if (v.length && (v[0] === 'fa' || v[0] === 'en') && v.every(function (x) { return x === v[0]; })) return v[0];
             var s = stored();
             return s === 'fa' || s === 'en' ? s : 'fa';
+          },
+          address: function (lang, param) {   // the other page's address, with the other parameters and the #hash; param: ?lang=fa, when a stored English must not win
+            var u = new URL(location.href);
+            if (param) u.searchParams.set('lang', param); else u.searchParams.delete('lang');
+            return (lang === 'en' ? B.enPage : '/') + u.search + u.hash;
           },
           onRegister: function (c, cs) {   // a cleaned English table from the stub or the engine (en.js acceptance contract)
             if (cs && cs.hasAttribute && cs.hasAttribute('data-i18n-inline')) { B.loader.accept(c); return; }
@@ -154,9 +161,9 @@
             (d.head || root).appendChild(s);
           },
           onApply: function (table, id) { B.hooks.apply(table, id); root.classList.remove('i18n-pending'); },
-          onFallback: function (reason, s, id) {   // Persian shown, page visible; i18n.js (if present) adds the notice
+          onFallback: function (reason, s, id) {   // the page's own HTML shown, page visible; i18n.js (if present) adds the notice
             B.reason = reason;
-            root.setAttribute('lang', 'fa'); root.setAttribute('dir', 'rtl'); root.classList.remove('i18n-pending');
+            root.setAttribute('lang', page); root.setAttribute('dir', pageDir); root.classList.remove('i18n-pending');
             if (B.hooks.fallback) B.hooks.fallback(reason, s, id);
           }
         });
@@ -192,13 +199,14 @@
           t: function (key, params) {
             try {
               var k = String(key), tb = null;
-              for (var i = q.length - 1; i >= 0 && !tb; i--) if (q[i].lang === 'fa') tb = q[i].table;
+              for (var i = q.length - 1; i >= 0 && !tb; i--) if (q[i].lang === page && has(q[i].table, k)) tb = q[i].table;
+              for (i = q.length - 1; i >= 0 && !tb; i--) if (q[i].lang === 'fa') tb = q[i].table;
               if (!tb || !has(tb, k)) { if (!warned[k]) { warned[k] = 1; console.warn('i18n: missing key', k); } return ''; }
               if (!params || typeof params !== 'object') return tb[k];
               return tb[k].replace(/\{(\w+)\}/g, function (m, n) { return has(params, n) ? String(params[n]) : m; });
             } catch (_) { return ''; }
           },
-          shown: function () { return 'fa'; }
+          shown: function () { return page; }
         };
       } catch (_) {}
       // QA-1: the production build puts its settings in a JSON block (no inline script but this one is allowed)
@@ -231,18 +239,25 @@
       // W2 5.6 / 5.7: the language before paint (URL, then the consented stored choice, then Persian); English hides the page
       // (i18n-pending) and starts attempt 1. Any error here shows Persian at once.
       try {
+        var cfgLang = window.POSHTIBAN_CONFIG && window.POSHTIBAN_CONFIG.i18n;
+        B.enPage = cfgLang && typeof cfgLang.page === 'string' ? cfgLang.page : null;
         var lang = B.chooseLang(location.search, function () {
+          if (page === 'en') return 'en';   // /en/ never follows the stored choice, so the two pages can't send a visitor in circles
           try {
             var c = JSON.parse(localStorage.getItem('poshtiban_consent') || 'null');
             return c && c.prefs === true ? localStorage.getItem('poshtiban_lang') : null;
           } catch (_) { return null; }
         });
-        if (lang === 'en') {
+        if (B.enPage && lang !== page) {   // the page stays hidden until the other one is there (at most 3 s); replace: Back leaves the site, not in a circle
+          root.classList.add('i18n-pending');
+          setTimeout(function () { root.classList.remove('i18n-pending'); }, 3000);
+          location.replace(B.address(lang, lang === 'fa' ? 'fa' : null));
+        } else if (lang === 'en' && page === 'fa') {
           root.setAttribute('lang', 'en'); root.setAttribute('dir', 'ltr'); root.classList.add('i18n-pending');
           B.loader.start();
         }
       } catch (_) {
-        try { root.classList.remove('i18n-pending'); root.setAttribute('lang', 'fa'); root.setAttribute('dir', 'rtl'); } catch (_) {}
+        try { root.classList.remove('i18n-pending'); root.setAttribute('lang', page); root.setAttribute('dir', pageDir); } catch (_) {}
         try { if (B.loader.current()) B.loader.fail(B.loader.current(), 'loader-phase'); } catch (_) {}
       }
     })();
@@ -714,9 +729,9 @@
         <a href="#office" data-i18n="nav.office">دفتر ما</a>
       </nav>
       <span class="pp-grow"></span>
-      <button type="button" data-onclick="openRemoteModal()" id="liveWorkStatusBadge" data-state="unknown" title="وضعیت کارشناس‌ها فعلاً معلوم نیست" class="pp-badge">
+      <button type="button" data-onclick="openRemoteModal()" id="liveWorkStatusBadge" data-en-attr="title:presence.long.unknown" data-state="unknown" title="وضعیت کارشناس‌ها فعلاً معلوم نیست" class="pp-badge">
         <span id="shopHoursStatusDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span>
-        <span id="shopHoursStatusText" class="pp-desk">وضعیت در دسترس نیست</span>
+        <span id="shopHoursStatusText" data-en="presence.short.unknown" class="pp-desk">وضعیت در دسترس نیست</span>
         <span class="pp-short pp-badge-short" aria-hidden="true"><span id="shopHoursStatusCount">—</span><small data-i18n="header.online.short">آنلاین</small></span>
       </button>
       <div class="pp-hdr-group">
@@ -727,20 +742,21 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M20 20l-4.8-4.8"></path></svg><span class="pp-hdr-label" data-i18n="header.track">پیگیری</span>
       </button>
       <button type="button" id="langToggleBtn" class="pp-langbtn" disabled lang="en" aria-label="English">EN</button>
-      <button type="button" id="themeToggleBtn" class="pp-iconbtn pp-desk" data-theme-cycle data-onclick="cycleThemeMode()" aria-label="حالت نمایش: خودکار" title="حالت نمایش: خودکار">
+      <button type="button" id="themeToggleBtn" data-en-attr="aria-label:theme.label mode=theme.auto; title:theme.label mode=theme.auto" class="pp-iconbtn pp-desk" data-theme-cycle data-onclick="cycleThemeMode()" aria-label="حالت نمایش: خودکار" title="حالت نمایش: خودکار">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-auto"/></svg>
       </button>
       </div>
       <div id="loginWrap" class="pp-login pp-desk" data-portal hidden>
-        <button type="button" id="loginBtn" class="pp-hdr-link" aria-expanded="false" aria-controls="loginMenu" aria-label="ورود" data-portal data-onclick="toggleLoginMenu()">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.6"></circle><path d="M4.8 20c.6-3.8 3.6-6 7.2-6s6.6 2.2 7.2 6"></path></svg><span class="pp-hdr-label">ورود</span>
+        <button type="button" id="loginBtn" data-en-attr="aria-label:login.label" class="pp-hdr-link" aria-expanded="false" aria-controls="loginMenu" aria-label="ورود" data-portal data-onclick="toggleLoginMenu()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.6"></circle><path d="M4.8 20c.6-3.8 3.6-6 7.2-6s6.6 2.2 7.2 6"></path></svg><span class="pp-hdr-label" data-en="login.label">ورود</span>
         </button>
-        <div id="loginMenu" class="pp-login-menu" role="group" aria-label="ورود" data-portal hidden>
+        <div id="loginMenu" data-en-attr="aria-label:login.label" class="pp-login-menu" role="group" aria-label="ورود" data-portal hidden>
           <a id="loginCustomer" data-portal data-i18n="header.login.customer">ورود مشتری</a>
           <a id="loginTech" data-portal data-i18n="header.login.tech">ورود کارشناس</a>
           <a id="loginJoin" class="pp-login-sub" data-portal data-i18n="header.login.join">همکاری با ما</a>
           <a id="menuPanel" data-portal hidden data-i18n="header.menu.panel">داشبورد</a>
           <button type="button" id="menuSignOut" data-portal hidden data-onclick="signOutCustomer()" data-i18n="header.menu.sign.out">خروج</button>
+          <small class="pp-en-only" lang="en" dir="ltr">The dashboard is in Persian.</small>
         </div>
       </div>
       <button type="button" data-onclick="openRemoteModal()" id="remoteRequestHeaderCta" class="pp-btn pp-hdr-cta" aria-label="درخواست پشتیبانی ریموت" data-i18n-attr="aria-label:header.remote.aria">
@@ -754,7 +770,7 @@
     <nav id="mobileDrawer" class="pp-menu hidden" aria-label="منوی موبایل" data-i18n-attr="aria-label:menu.aria">
       <div class="pp-menu-top">
         <button type="button" id="mobileLangBtn" class="pp-langbtn" disabled lang="en" aria-label="English">EN</button>
-        <button type="button" id="mobileThemeBtn" class="pp-theme-text" data-theme-cycle data-onclick="cycleThemeMode()"><span data-theme-label>حالت نمایش: خودکار</span></button>
+        <button type="button" id="mobileThemeBtn" class="pp-theme-text" data-theme-cycle data-onclick="cycleThemeMode()"><span data-theme-label data-en="theme.label mode=theme.auto">حالت نمایش: خودکار</span></button>
       </div>
       <a class="pp-menu-link" href="#ai-diagnostic" data-onclick="closeMobileMenu()"><span data-i18n="menu.ai">عیب‌یاب هوشمند</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <a class="pp-menu-link" href="#remote-support" data-onclick="closeMobileMenu()"><span data-i18n="menu.remote">پشتیبانی ریموت</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
@@ -767,10 +783,11 @@
       <a id="drawerLoginCustomer" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.login.customer">ورود مشتری</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <a id="drawerLoginTech" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.login.tech">ورود کارشناس</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <a id="drawerPanel" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.panel">داشبورد</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
+      <small id="drawerPanelNote" class="pp-en-only" lang="en" dir="ltr" data-portal hidden>The dashboard is in Persian.</small>
       <button type="button" id="drawerSignOut" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu(); signOutCustomer()"><span data-i18n="menu.sign.out">خروج</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
       <a id="drawerJoin" class="pp-menu-link" data-portal hidden data-onclick="closeMobileMenu()"><span data-i18n="menu.join">همکاری با ما</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></a>
       <div class="pp-menu-foot">
-        <span><span id="drawerPresenceDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span><span id="drawerPresenceLine">وضعیت کارشناس‌ها فعلاً معلوم نیست</span></span>
+        <span><span id="drawerPresenceDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span><span id="drawerPresenceLine" data-en="presence.long.unknown">وضعیت کارشناس‌ها فعلاً معلوم نیست</span></span>
       </div>
     </nav>
   </header>
@@ -829,7 +846,7 @@
       <div class="pp-scan" id="heroScan" data-step="0" data-state="idle">
         <div class="pp-scan-track" aria-hidden="true"><div class="pp-scan-bar" id="heroScanBar"></div></div>
         <div class="pp-scan-body">
-          <div class="pp-scan-head"><b id="heroScanHead">یک مشکل را انتخاب کن</b><span data-i18n="hero.scan.sample">نمونهٔ پاسخ عیب‌یاب</span></div>
+          <div class="pp-scan-head"><b id="heroScanHead" data-en="hero.screen.pick">یک مشکل را انتخاب کن</b><span data-i18n="hero.scan.sample">نمونهٔ پاسخ عیب‌یاب</span></div>
           <ol class="pp-ck">
             <li class="pp-ck-item" data-n="1"><span class="pp-ck-tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="pp-ck-lbl" data-i18n="hero.step.symptoms">بررسی نشانه‌ها</span></li>
             <li class="pp-ck-item" data-n="2"><span class="pp-ck-tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="pp-ck-lbl" data-i18n="hero.causes.title">علت‌های احتمالی:</span><div class="pp-scan-line" id="heroCauses" hidden><span data-fill="causes"></span></div></li>
@@ -845,11 +862,11 @@
   <section class="pp-wrap pp-strip pp-rv" aria-label="وضعیت الان" data-i18n-attr="aria-label:strip.aria">
     <div class="pp-tile pp-lift" id="stripPresence">
       <div class="pp-tile-ic" id="stripPresenceIc" data-state="unknown"><span class="pp-count" id="stripPresenceCount">—</span><span class="pp-dot" id="stripPresenceDot" data-state="unknown" aria-hidden="true"></span><span class="pp-st-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-g="check" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-g="off" focusable="false"><path d="M6 12h12"></path></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-g="unknown" focusable="false"><path d="M9.5 9a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 17h.01"></path></svg></span></div>
-      <div role="status" aria-live="polite"><b id="stripPresenceTitle">وضعیت کارشناس‌ها فعلاً معلوم نیست</b><span class="pp-tile-sub" id="stripPresenceSub">هر ساعت می‌توانی درخواست بدهی</span></div>
+      <div role="status" aria-live="polite"><b id="stripPresenceTitle" data-en="presence.long.unknown">وضعیت کارشناس‌ها فعلاً معلوم نیست</b><span class="pp-tile-sub" id="stripPresenceSub" data-en="presence.sub.unknown">هر ساعت می‌توانی درخواست بدهی</span></div>
     </div>
     <div class="pp-tile pp-lift" id="stripOffice">
       <div class="pp-tile-ic" id="stripOfficeIc" data-open="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5v4.8l3 1.8"></path></svg><span class="pp-st-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-g="check" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" data-g="closed" focusable="false"><path d="M7 7l10 10M17 7L7 17"></path></svg></span></div>
-      <div><b id="stripOfficeTitle">ساعت کاری دفتر</b><span class="pp-tile-sub" id="stripOfficeSub">شنبه تا چهارشنبه، ۱۰:۰۰ تا ۱۷:۰۰</span></div>
+      <div><b id="stripOfficeTitle" data-en="office.status.hours">ساعت کاری دفتر</b><span class="pp-tile-sub" id="stripOfficeSub" data-en="office.hours.text">شنبه تا چهارشنبه، ۱۰:۰۰ تا ۱۷:۰۰</span></div>
     </div>
     <a href="#office" class="pp-tile pp-tile-navy pp-lift">
       <div class="pp-tile-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"></path><circle cx="12" cy="10" r="2.4"></circle></svg></div>
@@ -924,9 +941,9 @@
         <!-- Prompt suggestions pills -->
         <div class="mt-3 flex flex-wrap gap-2 text-[11px]">
           <span class="text-brand-gray self-center" data-i18n="ai.examples.label">نمونه‌های سریع:</span>
-          <button data-onclick="setAiPromptSnippet('سیستم روشن میشه ولی تصویر نمیده و فن‌ها با دور بالا کار میکنن')" class="px-3 py-1 rounded-full bg-black/5 dark:bg-white/5 hover:bg-brand-blue/10 hover:text-brand-blue text-brand-gray transition" data-i18n="ai.example.1">تصویر ندادن و دور بالای فن</button>
-          <button data-onclick="setAiPromptSnippet('ویندوز موقع بالا اومدن صفحه آبی با کد CRITICAL_PROCESS_DIED میده')" class="px-3 py-1 rounded-full bg-black/5 dark:bg-white/5 hover:bg-brand-blue/10 hover:text-brand-blue text-brand-gray transition" data-i18n="ai.example.2">صفحه آبی CRITICAL_PROCESS</button>
-          <button data-onclick="setAiPromptSnippet('هارد دیسکم صدای تیک‌تیک میده و تسک‌منیجر مصرف ۱۰۰٪ دیسک رو نشون میده')" class="px-3 py-1 rounded-full bg-black/5 dark:bg-white/5 hover:bg-brand-blue/10 hover:text-brand-blue text-brand-gray transition" data-i18n="ai.example.3">صدای تق‌تق هارد دیسک</button>
+          <button data-ask-key="ai.example.1.ask" data-onclick="setAiPromptSnippet(this)" class="px-3 py-1 rounded-full bg-black/5 dark:bg-white/5 hover:bg-brand-blue/10 hover:text-brand-blue text-brand-gray transition" data-i18n="ai.example.1">تصویر ندادن و دور بالای فن</button>
+          <button data-ask-key="ai.example.2.ask" data-onclick="setAiPromptSnippet(this)" class="px-3 py-1 rounded-full bg-black/5 dark:bg-white/5 hover:bg-brand-blue/10 hover:text-brand-blue text-brand-gray transition" data-i18n="ai.example.2">صفحه آبی CRITICAL_PROCESS</button>
+          <button data-ask-key="ai.example.3.ask" data-onclick="setAiPromptSnippet(this)" class="px-3 py-1 rounded-full bg-black/5 dark:bg-white/5 hover:bg-brand-blue/10 hover:text-brand-blue text-brand-gray transition" data-i18n="ai.example.3">صدای تق‌تق هارد دیسک</button>
         </div>
         <!-- W1-10: the local guide's follow-up choices for this tool (filled by renderAiQuickChips) -->
         <div id="aiTriageChips" class="hidden mt-3 flex flex-wrap gap-2"></div>
@@ -935,7 +952,7 @@
           <span class="text-[11px] text-brand-gray" data-i18n="ai.text.hint">علت‌های احتمالی، خطرهای سخت‌افزاری و کارهایی که خودت می‌توانی انجام بدهی</span>
           <button id="aiAnalyzeBtn" data-onclick="runAiTextDiagnosis()" class="shrink-0 whitespace-nowrap px-6 py-2.5 rounded-full bg-gradient-to-r from-brand-blue to-purple-600 hover:opacity-90 text-white text-xs font-bold transition flex items-center gap-2 shadow-md shadow-brand-blue/20">
             <span id="aiBtnSpinner" class="hidden w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-            <span id="aiBtnText">بررسی هوشمند مشکل ✦</span>
+            <span id="aiBtnText" data-en="ai.btn.label">بررسی هوشمند مشکل ✦</span>
           </button>
         </div>
         <div role="status" aria-live="polite">
@@ -986,7 +1003,7 @@
         <div class="mt-5 flex items-center justify-end pt-4 border-t border-black/[0.06] dark:border-white/[0.06]">
           <button id="aiVisionSubmitBtn" data-onclick="runAiVisionDiagnosis()" class="px-6 py-2.5 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-90 text-white text-xs font-bold transition flex items-center gap-2 shadow-md shadow-purple-500/20">
             <span id="aiVisionSpinner" class="hidden w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-            <span id="aiVisionBtnText" class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-camera"/></svg>بررسی عکس</span>
+            <span id="aiVisionBtnText" class="inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-camera"/></svg><span data-en="ai.photo.btn">بررسی عکس</span></span>
           </button>
         </div>
       </div>
@@ -1032,18 +1049,18 @@
         <!-- Live AI Badge indicator -->
         <div id="aiGeneratedBadge" class="hidden mb-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-purple-500/10 to-blue-500/10 text-purple-600 dark:text-purple-400 text-[11px] font-bold border border-purple-500/20">
           <span class="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse"></span>
-          <span>راهنمایی اولیه — برای اطمینان، بررسی کارشناس لازم است</span>
+          <span data-en="ai.badge.placeholder">راهنمایی اولیه — برای اطمینان، بررسی کارشناس لازم است</span>
         </div>
 
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div class="flex-1">
-            <span id="diagBadgeUrgency" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-500 mb-2 inline-block">
+            <span id="diagBadgeUrgency" data-en="diag.badge.initial" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-500 mb-2 inline-block">
               راهنمایی اولیه
             </span>
-            <h3 id="diagReportTitle" class="text-base sm:text-lg font-bold text-brand-dark dark:text-white">
+            <h3 id="diagReportTitle" data-en="" class="text-base sm:text-lg font-bold text-brand-dark dark:text-white">
               نشانه‌های افزایش دما یا افت کارایی
             </h3>
-            <div id="diagReportDesc" class="text-xs text-brand-gray mt-2 leading-relaxed whitespace-pre-line">
+            <div id="diagReportDesc" data-en="" class="text-xs text-brand-gray mt-2 leading-relaxed whitespace-pre-line">
               داغ‌شدن یا افت کارایی می‌تواند علت‌های مختلفی داشته باشد؛ از این نشانه به‌تنهایی علت قطعی مشخص نمی‌شود.
             </div>
             <!-- AI2: «کپی مراحل» and «درخواست ریموت با همین خلاصه» for the guide's answer -->
@@ -1074,7 +1091,7 @@
     <div class="pp-rs-grid">
       <div class="pp-rs-card">
         <h3 class="pp-rs-h" data-i18n="remote.steps.title">سه قدم تا حل مشکل</h3>
-        <p class="pp-sec-hint" id="stepsHint">قدم‌ها خودشان جلو می‌روند؛ روی هر کدام بزن</p>
+        <p class="pp-sec-hint" id="stepsHint" data-en="steps.hint.auto">قدم‌ها خودشان جلو می‌روند؛ روی هر کدام بزن</p>
         <div class="pp-steps" id="remoteSteps"><span class="pp-steps-fill" id="stepsFill" aria-hidden="true"></span>
         <button type="button" class="pp-step" data-step="0" aria-current="step"><span class="pp-step-num" data-i18n="remote.step1.num">۱</span><span class="pp-step-body"><b data-i18n="remote.step1.title">درخواست بده</b><span data-i18n="remote.step1.text">اسم، شماره و مشکلت را بنویس؛ یک کد پیگیری می‌گیری.</span><span class="pp-step-bar" aria-hidden="true"><i></i></span></span></button>
         <button type="button" class="pp-step" data-step="1" aria-current="false"><span class="pp-step-num" data-i18n="remote.step2.num">۲</span><span class="pp-step-body"><b data-i18n="remote.step2.title">اتصال با اجازهٔ تو</b><span data-i18n="remote.step2.text">کارشناس از راهی که خودت انتخاب کردی (تماس یا پیام‌رسان) با تو در ارتباط است؛ AnyDesk یا درسان‌دسک را باز می‌کنی و شناسه و کد یک‌بارمصرف را فقط به همان کارشناس می‌گویی.</span><span class="pp-step-bar" aria-hidden="true"><i></i></span></span></button>
@@ -1187,9 +1204,9 @@
         <div class="pp-bn-res">
           <span id="simStatusPill" class="pp-bn-pill" data-i18n="sim.pill">امتیاز تقریبی سیستم</span>
           <div class="pp-bn-scoreline"><div class="pp-gauge-score" id="simScoreVal">۳۰٪</div><div class="pp-bar pp-bn-bar" aria-hidden="true"><div id="simScoreBar" class="bench-bar"></div></div></div>
-          <h3 id="simBottleneckTitle" class="pp-gauge-title">هارد مکانیکی احتمالاً سیستمت را کند کرده</h3>
-          <p id="simBottleneckDesc" class="pp-gauge-desc">با عوض کردن هارد مکانیکی با SSD، معمولاً بالا آمدن ویندوز و باز شدن برنامه‌ها خیلی سریع‌تر می‌شود.</p>
-          <div class="pp-bn-up"><span id="simUpgradeLabel" class="pp-gauge-uplabel">اگر این قطعه را ارتقا بدهی، تقریباً:</span> <b id="simUpgradeProjectedScore" class="pp-gauge-upval">۷۵٪</b></div>
+          <h3 id="simBottleneckTitle" data-en="sim.storage.title" class="pp-gauge-title">هارد مکانیکی احتمالاً سیستمت را کند کرده</h3>
+          <p id="simBottleneckDesc" data-en="sim.storage.desc" class="pp-gauge-desc">با عوض کردن هارد مکانیکی با SSD، معمولاً بالا آمدن ویندوز و باز شدن برنامه‌ها خیلی سریع‌تر می‌شود.</p>
+          <div class="pp-bn-up"><span id="simUpgradeLabel" data-en="sim.upgrade.label" class="pp-gauge-uplabel">اگر این قطعه را ارتقا بدهی، تقریباً:</span> <b id="simUpgradeProjectedScore" class="pp-gauge-upval">۷۵٪</b></div>
           <button data-onclick="askAiAboutBottleneck()" class="pp-btn-ghost pp-gauge-ask"><span data-i18n="slow.bottleneck.ask">✦ دربارهٔ ارتقا از راهنما بپرس</span></button>
           <p class="pp-bn-small"><b data-i18n="slow.bottleneck.note1.title">تخمین بر اساس انتخاب تو</b> <span data-i18n="slow.bottleneck.note1.text">برای نتیجهٔ دقیق، سیستم باید تست شود.</span></p>
         </div>
@@ -1209,11 +1226,11 @@
           <button type="button" role="radio" id="benchBtnGen5" class="pp-sp-opt" aria-checked="false" tabindex="-1" data-onclick="setStorageBenchmark('gen5')"><b data-i18n="slow.bench.btn.gen5">NVMe نسل ۵</b><span class="pp-sp-v" data-i18n="bench.gen5.read">۱۴,۷۰۰ تا ۱۴,۹۰۰ MB/s</span></button>
         </div>
         <div class="pp-sp-show">
-          <span class="pp-sp-tag"><span id="benchName">NVMe نسل ۴</span> · <span id="benchTag" dir="ltr">PCIe 4.0</span></span>
-          <div class="pp-meter-val pp-sp-big" id="benchReadSpeed">تا ۷,۴۵۰ MB/s</div>
-          <span class="pp-sp-diff" id="benchReadDiff">حدود ۴۰ تا ۵۰ برابر هارد</span>
+          <span class="pp-sp-tag"><span id="benchName" data-en="slow.bench.btn.nvme">NVMe نسل ۴</span> · <span id="benchTag" dir="ltr">PCIe 4.0</span></span>
+          <div class="pp-meter-val pp-sp-big" id="benchReadSpeed" data-en="bench.nvme.read">تا ۷,۴۵۰ MB/s</div>
+          <span class="pp-sp-diff" id="benchReadDiff" data-en="bench.nvme.read.diff">حدود ۴۰ تا ۵۰ برابر هارد</span>
           <div class="pp-sp-bars" aria-hidden="true">
-            <div class="pp-sp-row"><span id="benchBarLabel">NVMe نسل ۴</span><div class="pp-bar"><div id="benchReadBar" class="bench-bar" style="--s: .4967"></div></div></div>
+            <div class="pp-sp-row"><span id="benchBarLabel" data-en="slow.bench.btn.nvme">NVMe نسل ۴</span><div class="pp-bar"><div id="benchReadBar" class="bench-bar" style="--s: .4967"></div></div></div>
             <div class="pp-sp-row" id="benchRefRow"><span data-i18n="slow.bench.ref">هارد مکانیکی (مبنا)</span><div class="pp-bar"><div class="bench-bar" data-base style="--s: .0127"></div></div></div>
             <div class="pp-sp-ticks"><span>0</span><span>5,000</span><span>10,000</span><span>15,000 MB/s</span></div>
           </div>
@@ -1244,8 +1261,8 @@
           <div class="pp-bn-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         </div>
         <div class="pp-sp-show">
-          <span class="pp-sp-tag" id="ramAmtName">۸ گیگابایت</span>
-          <p class="pp-ram-verdict" id="ramVerdict">برای وب‌گردی و کارهای سبک کافی است؛ کمترین مقدار مناسب برای ویندوز.</p>
+          <span class="pp-sp-tag" id="ramAmtName" data-en="ram.amt.8">۸ گیگابایت</span>
+          <p class="pp-ram-verdict" id="ramVerdict" data-en="ram.amt.8.text">برای وب‌گردی و کارهای سبک کافی است؛ کمترین مقدار مناسب برای ویندوز.</p>
         </div>
       </div>
       <h3 class="pp-ram-h" id="ramTypeHead" data-i18n="slow.ram.type.head">نوع رم</h3>
@@ -1265,8 +1282,8 @@
         </div>
         <div class="pp-sp-show">
           <span class="pp-sp-tag" id="ramTypeName" dir="ltr">DDR4</span>
-          <div class="pp-meter-val pp-sp-big" id="ramTypeSpeed">تا ۲۵٫۶ GB/s</div>
-          <span class="pp-sp-diff" id="ramTypeDiff">حدود ۲ برابر DDR3</span>
+          <div class="pp-meter-val pp-sp-big" id="ramTypeSpeed" data-en="ram.ddr4.speed">تا ۲۵٫۶ GB/s</div>
+          <span class="pp-sp-diff" id="ramTypeDiff" data-en="ram.ddr4.diff">حدود ۲ برابر DDR3</span>
           <div class="pp-sp-bars" aria-hidden="true">
             <div class="pp-sp-row"><span id="ramBarLabel" dir="ltr">DDR4</span><div class="pp-bar"><div id="ramTypeBar" class="bench-bar" style="--s: .4267"></div></div></div>
             <div class="pp-sp-row" id="ramRefRow"><span data-i18n="slow.ram.ref">DDR3 (مبنا)</span><div class="pp-bar"><div class="bench-bar" data-base style="--s: .2133"></div></div></div>
@@ -1406,7 +1423,7 @@
   </section>
 
   <!-- Notification Toast: a status region inside the page landmark (fixed, so it still floats; site.css keeps it above the windows) -->
-  <div id="toastBox" role="status" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full frosted-glass border border-black/10 dark:border-white/10 text-xs font-semibold text-brand-dark dark:text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200">
+  <div id="toastBox" data-en="toast.placeholder" role="status" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full frosted-glass border border-black/10 dark:border-white/10 text-xs font-semibold text-brand-dark dark:text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200">
     پیام سایت
   </div>
 
@@ -1429,7 +1446,7 @@
       <div class="pp-foot-brand">
         <span class="pp-foot-logo"><svg viewBox="0 0 24 24" fill="none" stroke="#FFB38A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path><path d="M7 10h2l1.5-2.5L13 12l1.5-2H17"></path></svg><span data-i18n="footer.brand">پشتیبان پی‌سی</span></span>
         <span class="pp-foot-tag" data-i18n="footer.tagline">پشتیبانی رایانه، از راه دور و حضوری</span>
-        <span class="pp-badge pp-foot-badge"><span id="footerPresenceDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span><span id="footerPresenceLine">وضعیت کارشناس‌ها فعلاً معلوم نیست</span></span>
+        <span class="pp-badge pp-foot-badge"><span id="footerPresenceDot" class="pp-dot" data-state="unknown" aria-hidden="true"></span><span id="footerPresenceLine" data-en="presence.long.unknown">وضعیت کارشناس‌ها فعلاً معلوم نیست</span></span>
       </div>
       <nav class="pp-foot-links" aria-label="پیوندهای پایین صفحه" data-i18n-attr="aria-label:footer.links.aria">
         <b data-i18n="footer.help.title">راه‌های کمک</b>
@@ -1566,7 +1583,7 @@
           <p class="pp-win-hint" data-i18n="booking.other.hint">لازم نیست اسم فنی قطعه را بدانی؛ مشکل را ساده بنویس.</p>
         </div>
 
-        <p class="pp-win-count"><span data-i18n="booking.step1.selected">انتخاب‌های تو:</span> <b id="bookSelectedCountText">۱ مورد</b></p>
+        <p class="pp-win-count"><span data-i18n="booking.step1.selected">انتخاب‌های تو:</span> <b id="bookSelectedCountText" data-en="">۱ مورد</b></p>
         <div class="pp-win-ft">
           <button type="button" data-onclick="bookingStep1Next()"><span data-i18n="booking.step1.next">ادامه: محل بررسی</span><svg class="pp-arw" data-arrow="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
         </div>
@@ -1682,7 +1699,7 @@
           <div class="flex items-center gap-2">
             <span class="inline-flex text-brand-blue"><svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-calendar"/></svg></span>
             <span class="text-brand-gray" data-i18n="booking.cal.selected.label">تاریخ انتخابی:</span>
-            <strong id="calSelectedDateBadge" class="text-brand-blue font-bold">شنبه، ۱۱ مهر ۱۴۰۵</strong>
+            <strong id="calSelectedDateBadge" data-en="" class="text-brand-blue font-bold">شنبه، ۱۱ مهر ۱۴۰۵</strong>
           </div>
           <span id="calTodayTag" class="text-[10px] bg-brand-blue text-white px-2 py-0.5 rounded-full font-medium" data-i18n="booking.cal.today">امروز</span>
         </div>
@@ -1731,15 +1748,15 @@
           <div class="p-3 rounded-2xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.06] dark:border-white/[0.06] text-xs space-y-1">
             <div class="flex justify-between">
               <span class="text-brand-gray" data-i18n="booking.summary.time.label">زمان انتخابی:</span>
-              <span id="bookSummaryTime" class="font-bold text-brand-dark dark:text-white">زمان پیشنهادی</span>
+              <span id="bookSummaryTime" data-en="" class="font-bold text-brand-dark dark:text-white">زمان پیشنهادی</span>
             </div>
             <div class="flex justify-between">
               <span class="text-brand-gray" data-i18n="booking.summary.count.label">تعداد موارد:</span>
-              <span id="bookSummaryServiceCount" class="font-bold text-brand-blue">۱ مورد</span>
+              <span id="bookSummaryServiceCount" data-en="" class="font-bold text-brand-blue">۱ مورد</span>
             </div>
             <div class="flex justify-between gap-3">
               <span class="text-brand-gray shrink-0" data-i18n="booking.summary.price.label">هزینه:</span>
-              <span id="bookSummaryPriceText" class="font-bold text-brand-dark dark:text-white">بعد از بررسی دستگاه با تو هماهنگ می‌شود</span>
+              <span id="bookSummaryPriceText" data-en="booking.summary.price" class="font-bold text-brand-dark dark:text-white">بعد از بررسی دستگاه با تو هماهنگ می‌شود</span>
             </div>
             <a id="bookSummaryBuy" class="hidden pp-tap inline-flex items-center underline font-bold text-brand-blue" target="_blank" rel="noopener noreferrer" data-portal hidden data-i18n="booking.visit.buy">خرید اعتبار</a>
             <div id="bookSummaryOtherRow" class="hidden flex justify-between gap-3">
@@ -1753,15 +1770,15 @@
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-1.5 font-bold text-amber-600 dark:text-amber-400 text-[11px]">
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#ic-alert"/></svg>
-                <span id="intakeChecklistTitle">قبل از آوردن دستگاه:</span>
+                <span id="intakeChecklistTitle" data-en="booking.intake.title.office">قبل از آوردن دستگاه:</span>
               </div>
-              <span id="intakeCheckCountText" class="text-[10px] text-amber-600 dark:text-amber-400 font-bold">۰ از ۳</span>
+              <span id="intakeCheckCountText" data-en="" class="text-[10px] text-amber-600 dark:text-amber-400 font-bold">۰ از ۳</span>
             </div>
             
             <div class="space-y-2 text-[11px]">
               <label class="intake-checklist-label flex items-start gap-2.5 cursor-pointer select-none">
                 <input type="checkbox" id="checkIntakeCharger" data-onchange="updateIntakeCheckboxesState()" class="mt-0.5 w-4 h-4 rounded text-brand-blue accent-brand-blue shrink-0">
-                <span><strong data-i18n="booking.intake.charger.title">شارژر و لوازم همراه:</strong> <span id="intakeChargerText">شارژر دستگاه را هم همراهم می‌آورم.</span></span>
+                <span><strong data-i18n="booking.intake.charger.title">شارژر و لوازم همراه:</strong> <span id="intakeChargerText" data-en="booking.intake.charger.office">شارژر دستگاه را هم همراهم می‌آورم.</span></span>
               </label>
 
               <label class="intake-checklist-label flex items-start gap-2.5 cursor-pointer select-none">
@@ -1791,7 +1808,7 @@
       <div id="bookingStep4" class="hidden text-center">
         <div class="w-14 h-14 rounded-full bg-emerald-500/10 text-emerald-500 mx-auto flex items-center justify-center text-2xl font-black mb-4"><svg class="pp-ic" aria-hidden="true" focusable="false"><use href="#ic-check"/></svg></div>
         <h3 class="text-xl font-bold text-brand-dark dark:text-white" data-i18n="booking.done.title">درخواستت ثبت شد</h3>
-        <p id="bookSuccessLine" class="text-xs text-brand-gray mt-1">کارشناس برای قطعی کردن زمان با تو تماس می‌گیرد؛ تا آن موقع لطفاً به دفتر نیا.</p>
+        <p id="bookSuccessLine" data-en="booking.success.office" class="text-xs text-brand-gray mt-1">کارشناس برای قطعی کردن زمان با تو تماس می‌گیرد؛ تا آن موقع لطفاً به دفتر نیا.</p>
 
         <div class="my-6 p-4 rounded-2xl bg-brand-lightGray dark:bg-[#161617] border border-black/[0.08] dark:border-white/[0.08] inline-block w-full text-right text-xs space-y-2">
           <div class="flex justify-between items-center pb-2 border-b border-black/[0.06] dark:border-white/[0.06]">
@@ -1805,7 +1822,7 @@
           </div>
           <div class="flex justify-between items-center">
             <span class="text-brand-gray" data-i18n="booking.done.services.label">انتخاب‌های تو:</span>
-            <span id="bookSuccessServicesCount" class="font-bold text-brand-blue">۱ مورد</span>
+            <span id="bookSuccessServicesCount" data-en="" class="font-bold text-brand-blue">۱ مورد</span>
           </div>
           <div class="flex justify-between items-center">
             <span class="text-brand-gray" data-i18n="booking.done.time.label">زمان پیشنهادی:</span>
@@ -1902,7 +1919,7 @@
       <!-- Request form: the problem, the contact, the permission -->
       <div id="remoteFormView">
         <h3 id="remoteModalTitle" data-i18n="rform.title">درخواست پشتیبانی ریموت</h3>
-        <p id="remoteModalPresence" class="text-brand-gray">وضعیت کارشناس‌ها فعلاً معلوم نیست</p>
+        <p id="remoteModalPresence" data-en="presence.long.unknown" class="text-brand-gray">وضعیت کارشناس‌ها فعلاً معلوم نیست</p>
 
         <form id="remoteForm" data-onsubmit="handleRemoteSubmit(event)" class="pp-win-body" novalidate>
           <section class="pp-part" aria-labelledby="remotePart1">
@@ -1918,7 +1935,7 @@
               <div class="relative" id="remoteOsSelectContainer">
                 <input type="hidden" id="remoteOsSelect" value="ویندوز ۱۰ / ۱۱">
                 <button type="button" data-onclick="toggleModalDropdown('remoteOsSelect')" id="remoteOsSelect-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="remoteOsSelect-menu" class="pp-drop">
-                  <span id="remoteOsSelect-label">ویندوز ۱۰ / ۱۱</span>
+                  <span id="remoteOsSelect-label" data-en="rform.os.win10">ویندوز ۱۰ / ۱۱</span>
                   <svg id="remoteOsSelect-arrow" class="w-4 h-4 text-brand-gray transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
                   </svg>
@@ -2065,7 +2082,7 @@
         <p id="phoneCodeError" role="alert" class="hidden text-sm font-semibold text-rose-500 dark:text-rose-400 leading-relaxed"></p>
         <button type="submit" id="phoneCodeSubmit" class="pp-tap w-full py-3 bg-brand-blue hover:bg-brand-blueHover text-white rounded-full text-xs font-bold transition" data-i18n="phonecode.submit">تأیید و ارسال درخواست</button>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <button type="button" id="phoneCodeResend" data-onclick="sendPhoneCode()" class="pp-tap px-3 py-2 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-brand-dark dark:text-white text-xs font-bold transition">ارسال دوباره</button>
+          <button type="button" id="phoneCodeResend" data-en="phonecode.resend" data-onclick="sendPhoneCode()" class="pp-tap px-3 py-2 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-brand-dark dark:text-white text-xs font-bold transition">ارسال دوباره</button>
           <button type="button" id="phoneCodeEdit" data-onclick="closePhoneCode(false, true)" class="pp-tap px-3 py-2 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/15 text-brand-dark dark:text-white text-xs font-bold transition" data-i18n="phonecode.edit">شماره را اشتباه زدم</button>
         </div>
       </form>
@@ -2087,9 +2104,22 @@
         <button type="button" role="tab" id="legalTab-terms" aria-controls="legalPanel-terms" aria-selected="false" tabindex="-1" data-i18n="legal.tab.terms">شرایط استفاده</button>
         <button type="button" role="tab" id="legalTab-cookies" aria-controls="legalPanel-cookies" aria-selected="false" tabindex="-1" data-i18n="legal.tab.cookies">کوکی‌ها</button>
       </div>
+      <p class="pp-en-only" lang="en" dir="ltr">These texts are in Persian only.</p>
       <div class="pp-legal" role="tabpanel" id="legalPanel-privacy" lang="fa" dir="rtl" aria-labelledby="legalTab-privacy" tabindex="0"><!-- LEGAL:customer-privacy --></div>
       <div class="pp-legal" role="tabpanel" id="legalPanel-terms" lang="fa" dir="rtl" aria-labelledby="legalTab-terms" tabindex="0" hidden><!-- LEGAL:customer-terms --></div>
       <div class="pp-legal" role="tabpanel" id="legalPanel-cookies" lang="fa" dir="rtl" aria-labelledby="legalTab-cookies" tabindex="0" hidden><!-- LEGAL:cookies --></div>
+    </div>
+  </div>
+
+  <!-- The two languages are two pages on the built site: asked first when something typed would be lost (confirmLangLeave in app.js) -->
+  <div id="langLeaveModal" role="dialog" aria-modal="true" aria-labelledby="langLeaveTitle" aria-describedby="langLeaveText" class="fixed inset-0 modal-glass-blur hidden z-50 place-items-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-[#1c1c1e] text-brand-dark dark:text-white rounded-[28px] max-w-md w-full p-6 sm:p-8 shadow-2xl relative my-auto border border-black/[0.08] dark:border-white/[0.08]">
+      <h3 id="langLeaveTitle" class="text-xl font-bold" data-i18n="lang.leave.title">زبان سایت عوض شود؟</h3>
+      <p id="langLeaveText" class="text-sm text-brand-gray mt-2 leading-relaxed" data-i18n="lang.leave.text">صفحه از نو باز می‌شود و چیزی که در فرم‌ها یا گفتگو نوشته‌ای پاک می‌شود.</p>
+      <div class="flex flex-col gap-2 mt-6">
+        <button type="button" class="pp-btn" data-onclick="closeLangLeave()" data-i18n="lang.leave.stay">همین‌جا می‌مانم</button>
+        <button type="button" class="pp-btn-ghost" data-onclick="closeLangLeave(true)" data-i18n="lang.leave.go">زبان را عوض کن</button>
+      </div>
     </div>
   </div>
 
@@ -2178,7 +2208,7 @@
 
         <div id="apiKeyStatusBadge" class="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-black/[0.04] dark:border-white/[0.04] text-[11px] text-brand-gray flex items-center justify-between">
           <span data-i18n="aisettings.status.label">وضعیت فعلی:</span>
-          <b id="apiKeyStatusText" class="text-emerald-700 dark:text-emerald-400">راهنمای خود سایت فعال است</b>
+          <b id="apiKeyStatusText" data-en="aikey.status.guide" class="text-emerald-700 dark:text-emerald-400">راهنمای خود سایت فعال است</b>
         </div>
         <div id="legacyApiKeyMigrationNotice" class="hidden p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-brand-gray leading-relaxed" role="alert" aria-live="polite">
           <p data-i18n="aisettings.legacy.text">یک کلید قدیمی در این مرورگر ذخیره شده است. سایت از آن استفاده نمی‌کند و جایی نمی‌فرستدش. اگر بخواهی، می‌توانی پاکش کنی.</p>

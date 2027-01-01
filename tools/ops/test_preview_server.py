@@ -1,5 +1,6 @@
 import json
 import sys
+import tempfile
 import threading
 import unittest
 import urllib.error
@@ -90,6 +91,18 @@ class PreviewServerAuthTest(unittest.TestCase):
         for path in ("/assets/vendor/neshan-leaflet-1.0.8/README.md", "/assets/vendor/neshan-leaflet-1.0.8/../../../DESIGN.md", "/assets/js/site/app.js"):
             with self.assertRaises(urllib.error.HTTPError):
                 self._call("GET", path)
+
+    def test_two_addresses(self):
+        text = '<html lang="fa" dir="rtl"><head><title>خانه</title></head><body><h1 data-i18n="hero.lead">سلام</h1></body></html>'
+        built = Path(self.enterContext(tempfile.TemporaryDirectory())) / "offline.html"
+        built.write_text(text, encoding="utf-8")
+        with mock.patch.object(preview_server, "OFFLINE", built):
+            pages = {p: self._call("GET", p).read().decode() for p in ("/", "/en/")}
+        self.assertIn("سلام", pages["/"])
+        self.assertIn('<html lang="en" dir="ltr">', pages["/en/"])
+        self.assertNotRegex(pages["/en/"], "[آ-ی]")
+        for page in pages.values():
+            self.assertIn('{"i18n": {"page": "/en/"}}', page)
 
     def test_unknown_route_404(self):
         with self.assertRaises(urllib.error.HTTPError) as cm:

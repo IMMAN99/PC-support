@@ -12,18 +12,25 @@ needs the session cookie both ways, so Cookie and Origin go upstream and every
 upstream Set-Cookie comes back to the browser.
 """
 from http.server import BaseHTTPRequestHandler
+import functools
 import os
+import re
+import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
 import socketserver
 from urllib.parse import unquote, urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from english_page import english_page, english_table  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 OFFLINE = ROOT / "پیش‌نمایش_آفلاین.html"
 HOST = os.environ.get("PREVIEW_HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "8899"))
 ALLOWED_PATHS = {"", "/", "/index.html", "/پیش‌نمایش_آفلاین.html"}
+ENGLISH_PATHS = {"/en/", "/en/index.html"}
 API_UPSTREAM = os.environ.get("API_UPSTREAM", "http://127.0.0.1:3000").rstrip("/")
 MAP_FOLDER = "/assets/vendor/neshan-leaflet-1.0.8/"
 MAP_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".png": "image/png"}
@@ -36,6 +43,16 @@ API_ROUTES = {
 MAX_API_BODY = 16 * 1024
 # Talk to the local backend directly, never through an outbound proxy from the environment.
 _api_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+@functools.lru_cache(maxsize=2)
+def _page(english: bool, _built: int) -> bytes:
+    """The preview at two addresses, like the real site: the config names /en/, and /en/ has its English text in the HTML. _built: the file's mtime."""
+    page = OFFLINE.read_text(encoding="utf-8")
+    page, n = re.subn(r'(<script type="application/json" id="poshtiban-config">\{)', r'\1"i18n": {"page": "/en/"}, ', page, count=1)
+    if not n:
+        page = page.replace("<head>", '<head>\n<script type="application/json" id="poshtiban-config">{"i18n": {"page": "/en/"}}</script>', 1)
+    return (english_page(page, english_table((ROOT / "assets/i18n/en.js").read_text(encoding="utf-8"))) if english else page).encode("utf-8")
 
 
 class PreviewHandler(BaseHTTPRequestHandler):
@@ -108,12 +125,12 @@ class PreviewHandler(BaseHTTPRequestHandler):
         if map_file:
             self._respond(200, *map_file, head_only)
             return
-        if path not in ALLOWED_PATHS:
+        if path not in ALLOWED_PATHS | ENGLISH_PATHS:
             self._respond(404, b"Not found\n", "text/plain; charset=utf-8", head_only)
             return
 
         try:
-            body = OFFLINE.read_bytes()
+            body = _page(path in ENGLISH_PATHS, OFFLINE.stat().st_mtime_ns)
         except FileNotFoundError:
             self._respond(
                 503,

@@ -246,6 +246,8 @@ class Site:
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
     def url(self, query=""):
+        if query.startswith("?lang=en") and (self.root / "en/index.html").exists():   # the built site: English is its own page
+            return f"{self.origin}/en/{query[8:].replace('&', '?', 1)}"
         name = "index.html" if (self.root / "index.html").exists() and not (self.root / SOURCE_HTML.name).exists() else SOURCE_HTML.name
         return f"{self.origin}/{urllib.parse.quote(name)}{query}"
 
@@ -3610,7 +3612,7 @@ def run_faq(ctx):
 # ----------------------------------------------------------------------------------------------- layers: windows, drawer, focus stack (task 13, spec 9)
 # One test per spec 9 row, N-01...N-09 in order, at 1280 and 375. A layer is open when its root has neither `hidden` nor `pp-drawer-closed`.
 # The stack itself is read through layerTop() (app.js); every other assertion is on the DOM: inert, focus, visibility.
-LAYER_IDS = ["remoteModal", "bookingModal", "trackingModal", "aiSettingsModal", "aiChatDrawer", "phoneCodeModal", "legalModal"]
+LAYER_IDS = ["remoteModal", "bookingModal", "trackingModal", "aiSettingsModal", "aiChatDrawer", "phoneCodeModal", "legalModal", "langLeaveModal"]
 LAYER_JS = r"""() => { const IDS = """ + json.dumps(LAYER_IDS) + r""", a = document.activeElement, el = id => document.getElementById(id);
   const open = id => !!el(id) && !el(id).classList.contains('hidden') && !el(id).classList.contains('pp-drawer-closed');
   const top = typeof layerTop === 'function' ? (layerTop() ? layerTop().id : null) : 'no layerTop()';
@@ -5762,6 +5764,8 @@ def en07(page):
 
 def run_en(ctx):
     out = run_en_probes(ctx)
+    if ctx.target == "prod":   # EN-05 and EN-07 switch in place; the built site's own switch is tested by tools/test_production_build.py two_addresses
+        return out
     for w, theme in ((375, "light"), (1280, "light"), (375, "dark")):
         out.append(en05(ctx, f"EN-05a-{w}-{theme}", True, w, theme))
         out.append(en05(ctx, f"EN-05b-{w}-{theme}", False, w, theme))
@@ -5771,11 +5775,10 @@ def run_en(ctx):
 
 
 def run_lang(ctx):
+    if ctx.target == "prod":
+        return [{"id": "lang-in-place", "status": "n/a", "outcome": "not applicable", "failed_checks": [], "detail": "dev target only: the built site has two addresses instead of a switch in place (tools/test_production_build.py two_addresses)"}] + run_en(ctx)
     out = [_lang_case(ctx, tid, fn) for tid, fn in LANG_SMOKE]
     for tid, (fn, init, query, route, allowed, lang, arm) in _i_browser(ctx).items():
-        if ctx.target == "prod":    # the I tests inject by the unhashed source path (assets/js/site/i18n.js); production names it with a hash
-            out.append({"id": tid, "status": "n/a", "outcome": "not applicable", "failed_checks": [], "detail": "dev target only: injects by the unhashed script path (failed the same way at BASE bb8fd59 on --target prod)"})
-            continue
         out.append(_i_case(ctx, tid, fn, init, query, route, allowed, lang, arm))
     return out + run_u(ctx) + run_en(ctx)
 
@@ -6576,7 +6579,7 @@ def prod_error_pages(ctx):
             checks = {"status_code": _ck(resp.status == status and resp.headers.get("x-w2-inject") == tid, f"{resp.status}"),
                       "persian_line": _ck(page.get_by_text(fa).first.is_visible() and page.locator("html").get_attribute("lang") == "fa", fa),
                       "english_line": _ck(page.locator("div.en[lang=en]").get_by_text(en).first.is_visible(), en),
-                      "english_links_keep_language": _ck(page.locator("div.en a[href^='/?lang=en'], div.en a[href^='tel:']").count() >= 2, "links in the English block"),
+                      "english_links_keep_language": _ck(page.locator("div.en a[href^='/en/'], div.en a[href^='tel:']").count() >= 2, "links in the English block"),
                       "no_script": _ck(page.locator("script").count() == 0, "no script element"),
                       "caddy_maps_status_to_page": _ck(f"rewrite * /{name}" in caddy, f"deploy/Caddyfile rewrites to /{name}"),
                       "health": hc}
@@ -6606,7 +6609,7 @@ def prod_fixture_not_shipped(ctx):
 
 
 def prod_english_hashed(ctx):
-    """PROD-EN: --target prod only. An English visit loads the hashed dictionary named by the config block, once, from the same origin."""
+    """PROD-EN: --target prod only. An old ?lang=en link leads to /en/, which loads the hashed dictionary named by the config block, once, from the same origin."""
     tid = "PROD-EN"
     if ctx.target != "prod":
         return {"id": tid, "status": "n/a", "outcome": "not applicable", "failed_checks": [], "detail": "production target only (--target prod)"}
@@ -6623,7 +6626,7 @@ def prod_english_hashed(ctx):
     try:
         c, page, health = ctx.page(1280, 900, lang="en", test_id=tid)
         page.on("request", lambda r: page_reqs.append(r.url))
-        page.goto(ctx.site.url("?lang=en"), wait_until="load"); settle(page); _settled_en(page)
+        page.goto(ctx.site.origin + "/?lang=en", wait_until="commit"); page.wait_for_url("**/en/"); settle(page); _settled_en(page)   # an old link leads to the English page
         checks = fn(page); checks["health"] = health_check(health.finish())[0]
         return result(tid, checks)
     except Exception as e:
